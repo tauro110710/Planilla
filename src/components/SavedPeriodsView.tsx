@@ -1,0 +1,122 @@
+import React from 'react';
+import { FolderOpen, Trash2, FilePlus2 } from 'lucide-react';
+import { PlanillaDocument } from '../types/planilla';
+import { computePlanillaTotals, formatNumberVE, rowHasData } from '../utils/calculations';
+
+interface SavedPeriodsViewProps {
+  savedDocs: PlanillaDocument[];
+  activeDocId: string;
+  onLoadDoc: (doc: PlanillaDocument) => void;
+  onDeleteDoc: (id: string) => void;
+  onCreateNew: () => void;
+}
+
+export const SavedPeriodsView: React.FC<SavedPeriodsViewProps> = ({
+  savedDocs,
+  activeDocId,
+  onLoadDoc,
+  onDeleteDoc,
+  onCreateNew,
+}) => {
+  return (
+    <div className="bg-white border border-slate-200 p-6 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">Historial de Planillas Guardadas</h1>
+          <p className="text-sm text-slate-600 mt-1">
+            Acceda a sus períodos registrados localmente para editarlos o volver a exportarlos en PDF y Excel.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onCreateNew}
+          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-md hover:bg-slate-800 transition-colors whitespace-nowrap"
+        >
+          <FilePlus2 className="w-4 h-4" />
+          <span>Nueva Planilla en Blanco</span>
+        </button>
+      </div>
+
+      {savedDocs.length === 0 ? (
+        <div className="py-12 text-center space-y-2 border border-dashed border-slate-200">
+          <p className="text-sm font-medium text-slate-800">
+            Aún no hay planillas guardadas en este navegador.
+          </p>
+          <p className="text-xs text-slate-500">
+            Haga clic en &ldquo;Guardar Período&rdquo; desde la vista de la planilla oficial para conservar una copia.
+          </p>
+        </div>
+      ) : (
+        <div className="overflow-x-auto border border-slate-200">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-700">
+                <th className="py-2.5 px-3">Empresa</th>
+                <th className="py-2.5 px-3">RIF</th>
+                <th className="py-2.5 px-3">Período</th>
+                <th className="py-2.5 px-3 text-right">Artículos</th>
+                <th className="py-2.5 px-3 text-right">Inv. Final Total</th>
+                <th className="py-2.5 px-3">Actualizado</th>
+                <th className="py-2.5 px-3 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200 text-xs">
+              {savedDocs.map((doc) => {
+                const activeItems = doc.rows.filter(rowHasData);
+                const totals = computePlanillaTotals(activeItems);
+                const isCurrent = doc.id === activeDocId;
+                return (
+                  <tr key={doc.id} className="hover:bg-slate-50 transition-colors">
+                    <td className="py-2.5 px-3 font-medium text-slate-900">
+                      {doc.header.empresa || 'Sin razón social'}
+                      {isCurrent && (
+                        <span className="ml-2 text-[11px] font-normal text-slate-500">
+                          (Activa)
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono text-slate-700">
+                      {doc.header.rif || '—'}
+                    </td>
+                    <td className="py-2.5 px-3 text-slate-700 font-mono">
+                      {doc.header.periodoDesde || '—'} / {doc.header.periodoHasta || '—'}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-800">
+                      {activeItems.length}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-mono tabular-nums font-medium text-slate-900">
+                      {formatNumberVE(totals.inventarioFinal.costoTotal)}
+                    </td>
+                    <td className="py-2.5 px-3 text-slate-500 font-mono tabular-nums">
+                      {new Date(doc.updatedAt).toLocaleDateString('es-VE')}
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onLoadDoc(doc)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-md hover:bg-slate-100 transition-colors"
+                        >
+                          <FolderOpen className="w-3.5 h-3.5" />
+                          <span>Abrir</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteDoc(doc.id)}
+                          aria-label="Eliminar planilla guardada"
+                          className="p-1.5 text-slate-400 hover:text-red-700 rounded-md transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+};

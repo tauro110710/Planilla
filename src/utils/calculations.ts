@@ -1,0 +1,397 @@
+import {
+  CostBasis,
+  InventoryProduct,
+  PlanillaDocument,
+  PlanillaRow,
+  ProductEntryBatch,
+  RetirosColumn,
+  TripleColumn,
+} from '../types/planilla';
+
+export function createEmptyTriple(): TripleColumn {
+  return { unid: null, costoUnit: null, costoTotal: null };
+}
+
+export function createEmptyRetiros(): RetirosColumn {
+  return { unid: null, total: null };
+}
+
+export function createEmptyRow(index?: number): PlanillaRow {
+  const id =
+    typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${index ?? 0}`;
+  return {
+    id,
+    codigo: '',
+    descripcion: '',
+    existenciaInicial: createEmptyTriple(),
+    entradas: createEmptyTriple(),
+    salidas: createEmptyTriple(),
+    autoconsumo: createEmptyTriple(),
+    retiros: createEmptyRetiros(),
+    inventarioFinal: createEmptyTriple(),
+  };
+}
+
+export function createEmptyDocument(defaultHeader?: {
+  empresa?: string;
+  rif?: string;
+}): PlanillaDocument {
+  return {
+    id:
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `doc-${Date.now()}`,
+    updatedAt: new Date().toISOString(),
+    header: {
+      empresa: defaultHeader?.empresa ?? '',
+      rif: defaultHeader?.rif ?? '',
+      periodoDesde: '',
+      periodoHasta: '',
+    },
+    rows: Array.from({ length: 12 }, (_, idx) => createEmptyRow(idx)),
+  };
+}
+
+export function round2(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+export function formatNumberVE(value: number | null | undefined, decimals = 2): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return '';
+  return new Intl.NumberFormat('es-VE', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(value);
+}
+
+export function formatUnitsVE(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return '';
+  const hasDecimals = Math.abs(value - Math.round(value)) > 0.0001;
+  return new Intl.NumberFormat('es-VE', {
+    minimumFractionDigits: hasDecimals ? 2 : 0,
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
+export function parseFlexibleNumber(raw: string): number | null {
+  const cleaned = raw.trim().replace(/\s+/g, '');
+  if (!cleaned) return null;
+
+  const hasComma = cleaned.includes(',');
+  const hasDot = cleaned.includes('.');
+
+  let normalized = cleaned;
+  if (hasComma && hasDot) {
+    if (cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')) {
+      normalized = cleaned.replace(/\./g, '').replace(',', '.');
+    } else {
+      normalized = cleaned.replace(/,/g, '');
+    }
+  } else if (hasComma) {
+    normalized = cleaned.replace(',', '.');
+  } else if (hasDot) {
+    const parts = cleaned.split('.');
+    if (parts.length > 2 || (parts.length === 2 && parts[1].length === 3 && parts[0].length >= 1)) {
+      normalized = cleaned.replace(/\./g, '');
+    }
+  }
+
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function recalculateTripleTotal(col: TripleColumn): TripleColumn {
+  if (col.unid !== null && col.costoUnit !== null) {
+    return {
+      ...col,
+      costoTotal: round2(col.unid * col.costoUnit),
+    };
+  }
+  return col;
+}
+
+export function computeProductCPP(
+  entradas: ProductEntryBatch[],
+  fallbackCost: number
+): number {
+  let totalUnid = 0;
+  let totalCosto = 0;
+
+  for (const batch of entradas) {
+    if (batch.unidades > 0 && batch.costoUnitario >= 0) {
+      totalUnid += batch.unidades;
+      totalCosto += batch.unidades * batch.costoUnitario;
+    }
+  }
+
+  if (totalUnid > 0) {
+    return round2(totalCosto / totalUnid);
+  }
+  return round2(fallbackCost);
+}
+
+export function computeWeightedAverageCostFromRow(row: PlanillaRow): number | null {
+  const eiU = row.existenciaInicial.unid ?? 0;
+  const entU = row.entradas.unid ?? 0;
+  const eiTot =
+    row.existenciaInicial.costoTotal ??
+    (row.existenciaInicial.unid !== null && row.existenciaInicial.costoUnit !== null
+      ? eiU * row.existenciaInicial.costoUnit
+      : 0);
+  const entTot =
+    row.entradas.costoTotal ??
+    (row.entradas.unid !== null && row.entradas.costoUnit !== null
+      ? entU * row.entradas.costoUnit
+      : 0);
+
+  const totalAvailableUnits = eiU + entU;
+  if (totalAvailableUnits > 0 && (eiTot > 0 || entTot > 0)) {
+    return round2((eiTot + entTot) / totalAvailableUnits);
+  }
+  if (row.entradas.costoUnit !== null) return row.entradas.costoUnit;
+  if (row.existenciaInicial.costoUnit !== null) return row.existenciaInicial.costoUnit;
+  return null;
+}
+
+export function findMatchingProduct(
+  row: PlanillaRow,
+  products: InventoryProduct[]
+): InventoryProduct | undefined {
+  if (row.productId) {
+    const byId = products.find((p) => p.id === row.productId);
+    if (byId) return byId;
+  }
+  const codeNorm = row.codigo.trim().toLowerCase();
+  const descNorm = row.descripcion.trim().toLowerCase();
+  if (!codeNorm && !descNorm) return undefined;
+
+  return products.find((p) => {
+    if (codeNorm && p.codigo.trim().toLowerCase() === codeNorm) return true;
+    return descNorm !== '' && p.descripcion.trim().toLowerCase() === descNorm;
+  });
+}
+
+export function recalculateInventarioFinal(
+  row: PlanillaRow,
+  costBasis: CostBasis = 'cpp',
+  linkedProduct?: InventoryProduct
+): PlanillaRow {
+  const eiU = row.existenciaInicial.unid ?? 0;
+  const entU = row.entradas.unid ?? 0;
+  const salU = row.salidas.unid ?? 0;
+  const autU = row.autoconsumo.unid ?? 0;
+  const retU = row.retiros.unid ?? 0;
+
+  const hasAnyMovement =
+    row.existenciaInicial.unid !== null ||
+    row.entradas.unid !== null ||
+    row.salidas.unid !== null ||
+    row.autoconsumo.unid !== null ||
+    row.retiros.unid !== null;
+
+  if (!hasAnyMovement) return row;
+
+  const finalUnid = round2(eiU + entU - salU - autU - retU);
+  const rowCmp = computeWeightedAverageCostFromRow(row);
+
+  let effectiveUnitCost: number | null = null;
+  if (linkedProduct) {
+    effectiveUnitCost =
+      costBasis === 'cpp'
+        ? linkedProduct.cpp > 0
+          ? linkedProduct.cpp
+          : rowCmp ?? linkedProduct.costoUnit
+        : linkedProduct.costoUnit;
+  } else if (costBasis === 'cpp') {
+    effectiveUnitCost = rowCmp;
+  } else {
+    effectiveUnitCost =
+      row.entradas.costoUnit ??
+      row.existenciaInicial.costoUnit ??
+      row.salidas.costoUnit ??
+      row.inventarioFinal.costoUnit;
+  }
+
+  let nextSalidas = row.salidas;
+  let nextAutoconsumo = row.autoconsumo;
+  let nextRetiros = row.retiros;
+
+  if (effectiveUnitCost !== null) {
+    if (row.salidas.unid !== null) {
+      nextSalidas = {
+        unid: row.salidas.unid,
+        costoUnit: effectiveUnitCost,
+        costoTotal: round2(row.salidas.unid * effectiveUnitCost),
+      };
+    }
+    if (row.autoconsumo.unid !== null) {
+      nextAutoconsumo = {
+        unid: row.autoconsumo.unid,
+        costoUnit: effectiveUnitCost,
+        costoTotal: round2(row.autoconsumo.unid * effectiveUnitCost),
+      };
+    }
+    if (row.retiros.unid !== null) {
+      nextRetiros = {
+        unid: row.retiros.unid,
+        total: round2(row.retiros.unid * effectiveUnitCost),
+      };
+    }
+  }
+
+  const finalCostoUnit =
+    effectiveUnitCost ?? row.inventarioFinal.costoUnit ?? nextSalidas.costoUnit;
+  const finalCostoTotal =
+    finalCostoUnit !== null
+      ? round2(finalUnid * finalCostoUnit)
+      : row.inventarioFinal.costoTotal;
+
+  return {
+    ...row,
+    salidas: nextSalidas,
+    autoconsumo: nextAutoconsumo,
+    retiros: nextRetiros,
+    inventarioFinal: {
+      unid: finalUnid,
+      costoUnit: finalCostoUnit,
+      costoTotal: finalCostoTotal,
+    },
+  };
+}
+
+export function syncPlanillaWithCostBasis(
+  rows: PlanillaRow[],
+  products: InventoryProduct[],
+  costBasis: CostBasis
+): PlanillaRow[] {
+  return rows.map((row) => {
+    if (!rowHasData(row)) return row;
+    const linked = findMatchingProduct(row, products);
+
+    // If linked to an inventory product, update outgoing/final/initial costs strictly per costBasis
+    let updatedRow: PlanillaRow = { ...row };
+    if (linked) {
+      const targetCost = costBasis === 'cpp' ? linked.cpp : linked.costoUnit;
+
+      if (updatedRow.existenciaInicial.unid !== null) {
+        updatedRow.existenciaInicial = {
+          unid: updatedRow.existenciaInicial.unid,
+          costoUnit: targetCost,
+          costoTotal: round2(updatedRow.existenciaInicial.unid * targetCost),
+        };
+      }
+      if (updatedRow.salidas.unid !== null) {
+        updatedRow.salidas = {
+          unid: updatedRow.salidas.unid,
+          costoUnit: targetCost,
+          costoTotal: round2(updatedRow.salidas.unid * targetCost),
+        };
+      }
+      if (updatedRow.autoconsumo.unid !== null) {
+        updatedRow.autoconsumo = {
+          unid: updatedRow.autoconsumo.unid,
+          costoUnit: targetCost,
+          costoTotal: round2(updatedRow.autoconsumo.unid * targetCost),
+        };
+      }
+      if (updatedRow.retiros.unid !== null) {
+        updatedRow.retiros = {
+          unid: updatedRow.retiros.unid,
+          total: round2(updatedRow.retiros.unid * targetCost),
+        };
+      }
+      if (updatedRow.inventarioFinal.unid !== null) {
+        updatedRow.inventarioFinal = {
+          unid: updatedRow.inventarioFinal.unid,
+          costoUnit: targetCost,
+          costoTotal: round2(updatedRow.inventarioFinal.unid * targetCost),
+        };
+      }
+      return updatedRow;
+    }
+
+    // For unlinked rows, recalculate via row values
+    return recalculateInventarioFinal(updatedRow, costBasis);
+  });
+}
+
+export function recalculateRowWithMethod(
+  row: PlanillaRow,
+  costBasis: CostBasis,
+  products: InventoryProduct[] = []
+): PlanillaRow {
+  const withTriples: PlanillaRow = {
+    ...row,
+    existenciaInicial: recalculateTripleTotal(row.existenciaInicial),
+    entradas: recalculateTripleTotal(row.entradas),
+    salidas: recalculateTripleTotal(row.salidas),
+    autoconsumo: recalculateTripleTotal(row.autoconsumo),
+    inventarioFinal: recalculateTripleTotal(row.inventarioFinal),
+  };
+  const linked = findMatchingProduct(withTriples, products);
+  return recalculateInventarioFinal(withTriples, costBasis, linked);
+}
+
+export interface PlanillaTotals {
+  existenciaInicial: { unid: number; costoTotal: number };
+  entradas: { unid: number; costoTotal: number };
+  salidas: { unid: number; costoTotal: number };
+  autoconsumo: { unid: number; costoTotal: number };
+  retiros: { unid: number; total: number };
+  inventarioFinal: { unid: number; costoTotal: number };
+}
+
+export function computePlanillaTotals(rows: PlanillaRow[]): PlanillaTotals {
+  return rows.reduce<PlanillaTotals>(
+    (acc, row) => {
+      acc.existenciaInicial.unid += row.existenciaInicial.unid ?? 0;
+      acc.existenciaInicial.costoTotal += row.existenciaInicial.costoTotal ?? 0;
+      acc.entradas.unid += row.entradas.unid ?? 0;
+      acc.entradas.costoTotal += row.entradas.costoTotal ?? 0;
+      acc.salidas.unid += row.salidas.unid ?? 0;
+      acc.salidas.costoTotal += row.salidas.costoTotal ?? 0;
+      acc.autoconsumo.unid += row.autoconsumo.unid ?? 0;
+      acc.autoconsumo.costoTotal += row.autoconsumo.costoTotal ?? 0;
+      acc.retiros.unid += row.retiros.unid ?? 0;
+      acc.retiros.total += row.retiros.total ?? 0;
+      acc.inventarioFinal.unid += row.inventarioFinal.unid ?? 0;
+      acc.inventarioFinal.costoTotal += row.inventarioFinal.costoTotal ?? 0;
+      return acc;
+    },
+    {
+      existenciaInicial: { unid: 0, costoTotal: 0 },
+      entradas: { unid: 0, costoTotal: 0 },
+      salidas: { unid: 0, costoTotal: 0 },
+      autoconsumo: { unid: 0, costoTotal: 0 },
+      retiros: { unid: 0, total: 0 },
+      inventarioFinal: { unid: 0, costoTotal: 0 },
+    }
+  );
+}
+
+export function rowHasData(row: PlanillaRow): boolean {
+  return Boolean(
+    row.codigo.trim() ||
+      row.descripcion.trim() ||
+      row.existenciaInicial.unid !== null ||
+      row.existenciaInicial.costoTotal !== null ||
+      row.entradas.unid !== null ||
+      row.entradas.costoTotal !== null ||
+      row.salidas.unid !== null ||
+      row.salidas.costoTotal !== null ||
+      row.autoconsumo.unid !== null ||
+      row.autoconsumo.costoTotal !== null ||
+      row.retiros.unid !== null ||
+      row.retiros.total !== null ||
+      row.inventarioFinal.unid !== null ||
+      row.inventarioFinal.costoTotal !== null
+  );
+}
+
+export function getTripleMismatch(col: TripleColumn): boolean {
+  if (col.unid === null || col.costoUnit === null || col.costoTotal === null) return false;
+  const expected = round2(col.unid * col.costoUnit);
+  return Math.abs(expected - col.costoTotal) > 0.05;
+}
