@@ -448,27 +448,33 @@ export default function App() {
     const extracted = extractProductsFromPlanillaRows(doc.rows);
     if (extracted.length === 0) return;
 
-    let importedCount = 0;
+    const keys = new Set(
+      products.map((p) => `${p.codigo.trim().toLowerCase()}::${p.descripcion.trim().toLowerCase()}`)
+    );
+    const unique = extracted.filter((item) => {
+      const key = `${item.codigo.trim().toLowerCase()}::${item.descripcion.trim().toLowerCase()}`;
+      if (keys.has(key)) return false;
+      keys.add(key);
+      return true;
+    });
     setProducts((prev) => {
-      const existingKeys = new Set(
+      const currentKeys = new Set(
         prev.map((p) => `${p.codigo.trim().toLowerCase()}::${p.descripcion.trim().toLowerCase()}`)
       );
-      const unique = extracted.filter((item) => {
+      const newItems = unique.filter((item) => {
         const key = `${item.codigo.trim().toLowerCase()}::${item.descripcion.trim().toLowerCase()}`;
-        if (existingKeys.has(key)) return false;
-        existingKeys.add(key);
+        if (currentKeys.has(key)) return false;
+        currentKeys.add(key);
         return true;
       });
-      importedCount = unique.length;
-      return [...unique, ...prev];
+      return [...newItems, ...prev];
     });
     showFeedback(
-      importedCount > 0
-        ? `Se importaron ${importedCount} artículos nuevos al catálogo POS`
+      unique.length > 0
+        ? `Se importaron ${unique.length} artículos nuevos al catálogo POS`
         : 'No había artículos nuevos para importar: todos ya existen en el catálogo POS'
     );
   };
-
   const applyStockUpdates = (items: DispatchLineRequest[]) => {
     const today = new Date().toISOString().slice(0, 10);
     setProducts((prev) => {
