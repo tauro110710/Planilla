@@ -7,6 +7,33 @@ const router = Router();
 const scrypt = promisify(scryptCallback);
 const SESSION_DAYS = 30;
 const SESSION_COOKIE = 'planilla_session';
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_LOCK_MS = 15 * 60 * 1000;
+const LOGIN_MAX_ATTEMPTS = 5;
+const loginAttempts = new Map<string, { count: number; windowStart: number; lockedUntil: number }>();
+
+function clientKey(req: Request) {
+  return String(req.ip || req.socket.remoteAddress || 'local').slice(0, 80);
+}
+function loginLocked(key: string) {
+  const state = loginAttempts.get(key);
+  if (!state) return false;
+  if (state.lockedUntil > Date.now()) return true;
+  if (Date.now() - state.windowStart > LOGIN_WINDOW_MS) loginAttempts.delete(key);
+  return false;
+}
+function recordLoginFailure(key: string) {
+  const now = Date.now();
+  const current = loginAttempts.get(key);
+  const state = !current || now - current.windowStart > LOGIN_WINDOW_MS
+    ? { count: 1, windowStart: now, lockedUntil: 0 }
+    : { ...current, count: current.count + 1 };
+  if (state.count >= LOGIN_MAX_ATTEMPTS) state.lockedUntil = now + LOGIN_LOCK_MS;
+  loginAttempts.set(key, state);
+}
+function clearLoginFailures(key: string) {
+  loginAttempts.delete(key);
+}
 
 function hashToken(token: string) {
   return createHash('sha256').update(token).digest('hex');
@@ -54,12 +81,12 @@ router.post('/login', async (req, res) => {
   const username = String(req.body?.username || '').trim();
   const password = String(req.body?.password || '');
   const user = findUser(username);
-  if (!user || !user.password_hash.startsWith('scrypt:')) return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
+  if (!user || !user.password_hash.startsWith('scrypt:')) { recordLoginFailure(key); return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' }); }
   const [, saltHex, hashHex] = user.password_hash.split(':');
   try {
     const computed = await scrypt(password, Buffer.from(saltHex, 'hex'), 64) as Buffer;
     const expected = Buffer.from(hashHex, 'hex');
-    if (computed.length !== expected.length || !timingSafeEqual(computed, expected)) return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
+    if (computed.length !== expected.length || !timingSafeEqual(computed, expected)) { recordLoginFailure(key); return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' }); }\n    clearLoginFailures(key);
     const token = randomBytes(32).toString('hex');
     db.prepare('INSERT INTO sessions (token_hash,user_id,expires_at) VALUES (?,?,?)').run(hashToken(token), user.id, new Date(Date.now() + SESSION_DAYS * 86400000).toISOString());
     setSessionCookie(res, token);
