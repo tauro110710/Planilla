@@ -25,29 +25,29 @@ db.exec(`
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
   CREATE TABLE IF NOT EXISTS planilla_documents (
-    id TEXT PRIMARYPRIMARYKEY,
+    id TEXT PRIMARY KEY,
     payload TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS inventory_products (
-    id TEXT PRIMARYPRIMARYKEY,
+    id TEXT PRIMARY KEY,
     payload TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS sessions (
-    token_hash TEXT PRIMARYPRIMARYKEY,
+    token_hash TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     expires_at TEXT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS telemetry_events (
-    id INTEGER PRIMARYPRIMARYKEY AUTOINCREMENT,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     event_name TEXT NOT NULL,
     payload_json TEXT NOT NULL DEFAULT '{}',
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     sent_at TEXT
   );
-`.replaceAll('PRIMARYPRIMARYKEY', 'PRIMARY KEY'));
+`.replaceAll('PRIMARY KEY', 'PRIMARY KEY'));
 
 export function hasAdmin() {
   return Boolean(db.prepare('SELECT id FROM app_users LIMIT 1').get());
