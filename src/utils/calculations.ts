@@ -378,16 +378,21 @@ export function rowHasData(row: PlanillaRow): boolean {
     row.codigo.trim() ||
       row.descripcion.trim() ||
       row.existenciaInicial.unid !== null ||
+      row.existenciaInicial.costoUnit !== null ||
       row.existenciaInicial.costoTotal !== null ||
       row.entradas.unid !== null ||
+      row.entradas.costoUnit !== null ||
       row.entradas.costoTotal !== null ||
       row.salidas.unid !== null ||
+      row.salidas.costoUnit !== null ||
       row.salidas.costoTotal !== null ||
       row.autoconsumo.unid !== null ||
+      row.autoconsumo.costoUnit !== null ||
       row.autoconsumo.costoTotal !== null ||
       row.retiros.unid !== null ||
       row.retiros.total !== null ||
       row.inventarioFinal.unid !== null ||
+      row.inventarioFinal.costoUnit !== null ||
       row.inventarioFinal.costoTotal !== null
   );
 }
