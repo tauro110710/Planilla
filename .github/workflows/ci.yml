@@ -34,3 +34,41 @@ jobs:
           name: planilla177-web-build
           path: dist/
           retention-days: 7
+  portable-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install Windows dependencies
+        run: bun install --frozen-lockfile
+      - name: Validate and build
+        run: |
+          bun run lint
+          bun run build
+      - name: Package portable Windows ZIP
+        shell: pwsh
+        run: |
+          $root = Join-Path $PWD "Planilla177"
+          New-Item -ItemType Directory -Force $root | Out-Null
+          Copy-Item "dist" $root -Recurse
+          Copy-Item "src/server" $root -Recurse
+          Copy-Item "server.ts" $root
+          Copy-Item "package.json" $root
+          Copy-Item "bun.lock" $root
+          Copy-Item "README.md" $root
+          Copy-Item "node_modules" $root -Recurse
+          Copy-Item (Get-Command bun).Source (Join-Path $root "bun.exe")
+          @'
+          @echo off
+          cd /d "%~dp0"
+          bun.exe run start
+          pause
+          '@ | Set-Content -Encoding ASCII (Join-Path $root "Iniciar-Planilla177.bat")
+          Compress-Archive -Path "$root\*" -DestinationPath "Planilla177-Windows-Portable.zip" -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Planilla177-Windows-Portable-v1.0.0
+          path: Planilla177-Windows-Portable.zip
+          retention-days: 30
