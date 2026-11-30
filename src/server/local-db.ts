@@ -59,6 +59,9 @@ export function getTrialStatus() {
   const configuredStart = db.prepare("SELECT value FROM app_state WHERE key='trial_started_at'").get()?.value;
   const configuredDays = Number(db.prepare("SELECT value FROM app_state WHERE key='trial_days'").get()?.value);
   const days = Number.isInteger(configuredDays) && configuredDays > 0 && configuredDays <= 30 ? configuredDays : 5;
+  if (configuredDays !== days) {
+    db.prepare("INSERT INTO app_state (key,value,updated_at) VALUES ('trial_days',?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP").run(String(days));
+  }
   let started = configuredStart;
   let startMs = started ? Date.parse(started) : NaN;
 
