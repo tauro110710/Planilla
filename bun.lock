@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "react-example",
+      "name": "planilla-177-seniat",
       "dependencies": {
         
         "@tailwindcss/vite": "^4.3.3",
