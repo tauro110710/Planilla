@@ -218,7 +218,10 @@ export function recalculateInventarioFinal(
 
   if (!hasAnyMovement) return row;
 
-  const finalUnid = round2(eiU + entU - salU - autU - retU);
+  // Outgoing movements cannot exceed available stock; keep computed ending inventory non-negative.
+  const availableUnits = round2(Math.max(0, eiU + entU));
+  const requestedOutgoing = round2(Math.max(0, salU) + Math.max(0, autU) + Math.max(0, retU));
+  const finalUnid = round2(Math.max(0, availableUnits - requestedOutgoing));
   const rowCmp = computeWeightedAverageCostFromRow(row);
 
   let effectiveUnitCost: number | null = null;
