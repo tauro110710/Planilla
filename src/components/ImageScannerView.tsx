@@ -27,7 +27,6 @@ export const ImageScannerView: React.FC<ImageScannerViewProps> = ({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [mimeType, setMimeType] = useState<string>('image/jpeg');
-  const [isSample, setIsSample] = useState(false);
   const [rotation, setRotation] = useState(0);
   const [importMode, setImportMode] = useState<'replace' | 'append'>('replace');
   const [isExtracting, setIsExtracting] = useState(false);
@@ -48,8 +47,7 @@ export const ImageScannerView: React.FC<ImageScannerViewProps> = ({
       setPreviewUrl(result);
       setImageBase64(result);
       setMimeType(file.type || 'image/jpeg');
-      setIsSample(false);
-      setRotation(0);
+        setRotation(0);
     };
     reader.onerror = () => {
       setErrorMessage('No se pudo leer el archivo seleccionado.');
@@ -57,18 +55,8 @@ export const ImageScannerView: React.FC<ImageScannerViewProps> = ({
     reader.readAsDataURL(file);
   };
 
-  const handleLoadAttachedSample = () => {
-    setErrorMessage(null);
-    setExtractedSummary(null);
-    setPreviewUrl('/assets/aistudio/IMG-20261123-WA0016_2a4f5433.jpg');
-    setImageBase64(null);
-    setMimeType('image/jpeg');
-    setIsSample(true);
-    setRotation(-90);
-  };
-
   const handleExtract = async () => {
-    if (!isSample && !imageBase64) {
+    if (!imageBase64) {
       setErrorMessage('Adjunte una imagen de la planilla antes de iniciar la lectura.');
       return;
     }
@@ -82,9 +70,7 @@ export const ImageScannerView: React.FC<ImageScannerViewProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
-          isSample
-            ? { useSampleImage: true }
-            : { imageBase64, mimeType }
+          { imageBase64, mimeType }
         ),
       });
 
@@ -215,13 +201,6 @@ export const ImageScannerView: React.FC<ImageScannerViewProps> = ({
               >
                 Seleccionar Archivo
               </button>
-              <button
-                type="button"
-                onClick={handleLoadAttachedSample}
-                className="px-4 py-2 text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-md hover:bg-slate-100 transition-colors whitespace-nowrap"
-              >
-                Usar Planilla de Muestra
-              </button>
             </div>
           </div>
 
@@ -275,7 +254,7 @@ export const ImageScannerView: React.FC<ImageScannerViewProps> = ({
 
           <button
             type="button"
-            disabled={isExtracting || (!previewUrl && !isSample)}
+            disabled={isExtracting || (!previewUrl)}
             onClick={handleExtract}
             className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-slate-900 rounded-md hover:bg-slate-800 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
           >
