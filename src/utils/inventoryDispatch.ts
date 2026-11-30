@@ -85,11 +85,13 @@ export function applyDispatchToRows(
   let nextRows = currentRows.filter(rowHasData);
 
   for (const item of items) {
+    // Ignore malformed dispatch values so NaN/Infinity cannot contaminate a planilla.
+    if (!Number.isFinite(item.quantity) || !Number.isFinite(item.unitCost) || item.unitCost < 0) continue;
     const qty = round2(item.quantity);
     const unit = round2(item.unitCost);
     const total = round2(qty * unit);
 
-    if (qty <= 0) continue;
+    if (!Number.isFinite(qty) || !Number.isFinite(unit) || !Number.isFinite(total) || qty <= 0) continue;
 
     let targetIndex = -1;
     if (options.mergeByProduct) {
