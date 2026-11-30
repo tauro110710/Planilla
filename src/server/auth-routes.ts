@@ -120,6 +120,17 @@ router.get('/license-status', (_req, res) => {
 
 // Authenticated local SQLite backup. It intentionally bypasses the trial gate
 // so owners can recover their data even after the trial expires.
+router.get('/database/integrity', (req, res) => {
+  if (!sessionUser(req)) return res.status(401).json({ error: 'Sesión requerida.' });
+  try {
+    const rows = db.pragma('integrity_check') as Array<{ integrity_check: string }>;
+    const ok = rows.length > 0 && rows.every((row) => row.integrity_check === 'ok');
+    res.json({ ok, checkedAt: new Date().toISOString(), message: ok ? 'SQLite está íntegra.' : 'SQLite reportó inconsistencias.' });
+  } catch {
+    res.status(500).json({ ok: false, message: 'No se pudo verificar la integridad de SQLite.' });
+  }
+});
+
 router.get('/backup/download', async (req, res) => {
   if (!sessionUser(req)) return res.status(401).json({ error: 'Sesión requerida.' });
   const backupPath = path.join(os.tmpdir(), `planilla177-backup-${randomBytes(12).toString('hex')}.sqlite3`);
