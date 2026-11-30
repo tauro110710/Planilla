@@ -70,6 +70,30 @@ jobs:
           New-Item -ItemType Directory -Force runtime | Out-Null
           Copy-Item (Get-Command bun).Source "runtime/bun.exe" -Force
           if (!(Test-Path "runtime/bun.exe")) { throw "Bun runtime was not staged." }
+      - name: Smoke test local SQLite server
+        shell: pwsh
+        run: |
+          node --check electron/main.cjs
+          $env:NODE_ENV = "production"
+          $env:PORT = "39871"
+          $env:PLANILLA_DATA_DIR = Join-Path $PWD ".smoke-data"
+          $bun = (Resolve-Path "runtime/bun.exe").Path
+          $server = Start-Process -FilePath $bun -ArgumentList @("run", "server.ts") -WorkingDirectory $PWD -PassThru -WindowStyle Hidden
+          try {
+            $ready = $false
+            for ($i = 0; $i -lt 30; $i++) {
+              if ($server.HasExited) { throw "Local Bun server exited before becoming ready." }
+              try {
+                $status = Invoke-RestMethod -Uri "http://127.0.0.1:39871/api/licensing/license-status" -TimeoutSec 2
+                if ($null -ne $status) { $ready = $true; break }
+              } catch {}
+              Start-Sleep -Seconds 1
+            }
+            if (!$ready) { throw "Local SQLite server did not become ready." }
+          } finally {
+            if (!$server.HasExited) { Stop-Process -Id $server.Id -Force }
+            Remove-Item ".smoke-data" -Recurse -Force -ErrorAction SilentlyContinue
+          }
       - name: Build Windows desktop installer (NSIS)
         run: node ./node_modules/electron-builder/cli.js --win nsis --x64 --publish never
       - name: Verify installer output
