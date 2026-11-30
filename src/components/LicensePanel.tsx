@@ -33,6 +33,7 @@ export function LicensePanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [activated, setActivated] = useState(false);
 
   const refresh = async () => {
     if (!window.planillaDesktop) return;
@@ -52,6 +53,7 @@ export function LicensePanel() {
       const next = await window.planillaDesktop.licenseActivate(key);
       setStatus(next as LicenseStatus);
       setKey('');
+      setActivated(true);
       setNotice('Licencia validada correctamente en CRM-SICOVEN.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo activar la licencia.');
@@ -78,6 +80,7 @@ export function LicensePanel() {
       </div>
       <button type="button" onClick={() => window.planillaDesktop?.licenseOpenPlans()} className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 underline"><ExternalLink className="w-3.5 h-3.5"/>Ver planes y comprar</button>
       {notice && <p role="status" className="text-xs text-emerald-700 flex items-center gap-1"><CheckCircle2 className="w-4 h-4"/>{notice}</p>}
+      {activated && <button type="button" onClick={() => window.location.reload()} className="w-full px-4 py-2 bg-emerald-700 text-white text-sm font-semibold rounded-md">Continuar con Planilla</button>}
       {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
       {status?.connectionError && <p className="text-xs text-amber-700">{status.connectionError}</p>}
     </section>
