@@ -90,4 +90,42 @@ router.post('/telemetry/local-event', (req, res) => {
   res.status(202).json({ stored: true });
 });
 
+
+function requireSession(req: Request, res: Response, next: () => void) {
+  if (!sessionUser(req)) return res.status(401).json({ error: 'Sesión requerida.' });
+  next();
+}
+router.get('/documents', requireSession, (_req, res) => {
+  const rows = db.prepare('SELECT id, payload, updated_at FROM planilla_documents ORDER BY updated_at DESC').all();
+  res.json(rows.map((row: { id: string; payload: string; updated_at: string }) => ({ id: row.id, document: JSON.parse(row.payload), updatedAt: row.updated_at })));
+});
+router.put('/documents/:id', requireSession, (req, res) => {
+  const id = String(req.params.id || '').slice(0, 120);
+  const payload = req.body?.document;
+  if (!id || !payload || typeof payload !== 'object') return res.status(400).json({ error: 'Documento inválido.' });
+  const updatedAt = new Date().toISOString();
+  db.prepare('INSERT INTO planilla_documents (id,payload,updated_at) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at').run(id, JSON.stringify(payload), updatedAt);
+  res.json({ saved: true, id, updatedAt });
+});
+router.delete('/documents/:id', requireSession, (req, res) => {
+  db.prepare('DELETE FROM planilla_documents WHERE id=?').run(String(req.params.id).slice(0, 120));
+  res.json({ deleted: true });
+});
+router.get('/inventory', requireSession, (_req, res) => {
+  const rows = db.prepare('SELECT id,payload,updated_at FROM inventory_products ORDER BY updated_at DESC').all();
+  res.json(rows.map((row: { id: string; payload: string; updated_at: string }) => ({ id: row.id, product: JSON.parse(row.payload), updatedAt: row.updated_at })));
+});
+router.put('/inventory/:id', requireSession, (req, res) => {
+  const id = String(req.params.id || '').slice(0, 120);
+  const payload = req.body?.product;
+  if (!id || !payload || typeof payload !== 'object') return res.status(400).json({ error: 'Producto inválido.' });
+  const updatedAt = new Date().toISOString();
+  db.prepare('INSERT INTO inventory_products (id,payload,updated_at) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at').run(id, JSON.stringify(payload), updatedAt);
+  res.json({ saved: true, id, updatedAt });
+});
+router.delete('/inventory/:id', requireSession, (req, res) => {
+  db.prepare('DELETE FROM inventory_products WHERE id=?').run(String(req.params.id).slice(0, 120));
+  res.json({ deleted: true });
+});
+
 export default router;
