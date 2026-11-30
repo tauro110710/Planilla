@@ -64,12 +64,11 @@ jobs:
         run: bun run lint
       - name: Build production interface
         run: bun run build
-      - name: Include Bun runtime for local SQLite server
+      - name: Validate Node SQLite runtime and desktop launcher
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force runtime | Out-Null
-          Copy-Item (Get-Command bun).Source "runtime/bun.exe" -Force
-          if (!(Test-Path "runtime/bun.exe")) { throw "Bun runtime was not staged." }
+          node --check electron/main.cjs
+          node -e "const {DatabaseSync}=require('node:sqlite'); const db=new DatabaseSync(':memory:'); db.exec('CREATE TABLE smoke (id INTEGER PRIMARY KEY, value TEXT); db.prepare('INSERT INTO smoke(value) VALUES (?)').run('ok'); if(db.prepare('SELECT value FROM smoke').get().value -ne 'ok') throw new Error('Node SQLite smoke failed'); db.close();"
       - name: Validate desktop updater and packaging config
         shell: pwsh
         run: |
@@ -89,7 +88,7 @@ jobs:
           try {
             $ready = $false
             for ($i = 0; $i -lt 30; $i++) {
-              if ($server.HasExited) { $details = Get-Content ".smoke-err.log" -Raw -ErrorAction SilentlyContinue; throw "Local Bun server exited before becoming ready. $details" }
+              if ($server.HasExited) { $details = Get-Content ".smoke-err.log" -Raw -ErrorAction SilentlyContinue; throw "Local Node server exited before becoming ready. $details" }
               try {
                 $status = Invoke-RestMethod -Uri "http://127.0.0.1:39871/api/licensing/license-status" -TimeoutSec 2
                 if ($null -ne $status) { $ready = $true; break }
