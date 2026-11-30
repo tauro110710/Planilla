@@ -27,8 +27,9 @@ async function requestLicenseBridge(path: string, method = 'GET', body?: unknown
   return payload;
 }
 app.get('/api/licensing/license-status', async (_req, res) => {
+  if (!bridgePort || !bridgeToken) return res.json({ ...getTrialStatus(), adminConfigured: hasAdmin() });
   try { return res.json(await requestLicenseBridge('/status')); }
-  catch { return res.json({ ...getTrialStatus(), adminConfigured: hasAdmin() }); }
+  catch (error) { return res.status(503).json({ error: error instanceof Error ? error.message : 'Licensing service unavailable.' }); }
 });
 app.post('/api/licensing/activate', async (req, res) => {
   try { return res.json(await requestLicenseBridge('/activate', 'POST', { licenseKey: req.body?.licenseKey })); }
