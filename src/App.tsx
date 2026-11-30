@@ -55,7 +55,7 @@ type ActiveView = 'editor' | 'inventory' | 'scanner' | 'history' | 'settings';
 export default function App() {
   const [sessionUser, setSessionUser] = useState<string | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
-  const [dataLoaded, setDataLoaded] = useState(false);
+  const [dataLoaded, setDataLoaded] = useState(false);\n  const [dataLoadError, setDataLoadError] = useState<string | null>(null);
   const [licenseInfo, setLicenseInfo] = useState<{expiresAt: string | null; remainingDays: number; expired: boolean; trialDays: number} | null>(null);
   const [activeView, setActiveView] = useState<ActiveView>('editor');
   const [companySettings, setCompanySettings] = useState<CompanySettings>({ empresa: '', rif: '', alwaysOverrideOnScan: true });
@@ -110,7 +110,7 @@ export default function App() {
       setAutoCalculate(readStored(state.auto_calculate, true) as boolean);
       setExportOptions(readStored(state.export_options, { includeTotalsRow: true, padBlankRows: true, minRowsPerSheet: 27 }) as ExportOptions);
       setDataLoaded(true);
-    }).catch(error => { if (!cancelled) setFeedback(error instanceof Error ? error.message : 'Error leyendo SQLite local.'); });
+    }).catch(error => { if (!cancelled) setDataLoadError(error instanceof Error ? error.message : 'Error leyendo SQLite local.'); });
     return () => { cancelled = true; };
   }, [sessionUser]);
 
@@ -642,6 +642,17 @@ export default function App() {
 
   if (!authChecked) return <div className="min-h-screen flex items-center justify-center text-sm text-slate-600">Verificando sesión local...</div>;
   if (!sessionUser) return <LoginPage onLogin={handleLogin} onSetupAdmin={handleSetupAdmin} />;
+  if (dataLoadError && sessionUser && !dataLoaded) return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="max-w-md w-full bg-white border border-red-200 p-7 text-center space-y-4">
+        <h1 className="text-xl font-bold">No se pudo leer la base SQLite local</h1>
+        <p className="text-sm text-slate-600">{dataLoadError}</p>
+        <p className="text-xs text-slate-500">No se abrirá la aplicación con valores iniciales ni datos de demostración.</p>
+        <button type="button" onClick={() => window.location.reload()} className="inline-flex w-full justify-center px-4 py-3 bg-slate-900 text-white text-sm font-semibold rounded-md">Reintentar lectura</button>
+        <button type="button" onClick={handleLogout} className="text-sm text-slate-600 underline">Cerrar sesión</button>
+      </div>
+    </div>
+  );
   if (licenseInfo?.expired) return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-white border border-slate-200 p-7 text-center space-y-4">
