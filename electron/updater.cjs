@@ -42,16 +42,24 @@ async function downloadAsset(asset, target) {
   if (!response.ok || !response.body) throw new Error('No se pudo descargar el instalador.');
   const length = Number(response.headers.get('content-length') || 0);
   if (length > 300 * 1024 * 1024) throw new Error('El instalador excede el tamaño permitido.');
-  const file = fs.createWriteStream(target, { flags: 'wx' });
-  await pipeline(response.body, file);
-  if (asset.digest && asset.digest.startsWith('sha256:')) {
-    const crypto = require('node:crypto');
-    const hash = crypto.createHash('sha256');
-    for await (const chunk of fs.createReadStream(target)) hash.update(chunk);
-    if ('sha256:' + hash.digest('hex') !== asset.digest) {
-      fs.unlinkSync(target);
-      throw new Error('La verificación SHA-256 del instalador falló.');
+  const temporary = target + '.part';
+  try {
+    fs.rmSync(temporary, { force: true });
+    const file = fs.createWriteStream(temporary, { flags: 'wx' });
+    await pipeline(response.body, file);
+    if (asset.digest && asset.digest.startsWith('sha256:')) {
+      const crypto = require('node:crypto');
+      const hash = crypto.createHash('sha256');
+      for await (const chunk of fs.createReadStream(temporary)) hash.update(chunk);
+      if ('sha256:' + hash.digest('hex') !== asset.digest) {
+        throw new Error('La verificación SHA-256 del instalador falló.');
+      }
     }
+    fs.rmSync(target, { force: true });
+    fs.renameSync(temporary, target);
+  } catch (error) {
+    fs.rmSync(temporary, { force: true });
+    throw error;
   }
 }
 async function promptInstall(release) {
