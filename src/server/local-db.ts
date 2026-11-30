@@ -55,18 +55,21 @@ export function hasAdmin() {
 
 export function getTrialStatus() {
   const started = db.prepare("SELECT value FROM app_state WHERE key='trial_started_at'").get()?.value;
-  const days = Number(db.prepare("SELECT value FROM app_state WHERE key='trial_days'").get()?.value || 5);
+  const days = 5;
   const startMs = started ? Date.parse(started) : null;
-  const endMs = startMs === null ? null : startMs + days * 86400000;
-  const remainingMs = endMs === null ? days * 86400000 : Math.max(0, endMs - Date.now());
+  const validStart = startMs !== null && Number.isFinite(startMs);
+  const endMs = validStart ? startMs + days * 86400000 : null;
+  // Fail closed if the trial timestamp is missing or corrupted.
+  const expired = !validStart || Date.now() >= (endMs as number);
+  const remainingMs = validStart && !expired ? Math.max(0, (endMs as number) - Date.now()) : 0;
   return {
     type: 'trial',
-    startedAt: started || null,
-    expiresAt: endMs === null ? null : new Date(endMs).toISOString(),
+    startedAt: validStart ? started : null,
+    expiresAt: validStart ? new Date(endMs as number).toISOString() : null,
     trialDays: days,
     remainingMilliseconds: remainingMs,
     remainingDays: Math.ceil(remainingMs / 86400000),
-    expired: endMs !== null && Date.now() >= endMs,
+    expired,
   };
 }
 
