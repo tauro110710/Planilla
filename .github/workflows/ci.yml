@@ -68,7 +68,7 @@ jobs:
         shell: pwsh
         run: |
           node --check electron/main.cjs
-          node -e "const {DatabaseSync}=require('node:sqlite'); const db=new DatabaseSync(':memory:'); db.exec('CREATE TABLE smoke (id INTEGER PRIMARY KEY, value TEXT); db.prepare('INSERT INTO smoke(value) VALUES (?)').run('ok'); if(db.prepare('SELECT value FROM smoke').get().value -ne 'ok') throw new Error('Node SQLite smoke failed'); db.close();"
+          node -e 'const {DatabaseSync}=require("node:sqlite"); const db=new DatabaseSync(":memory:"); db.exec("CREATE TABLE smoke (value TEXT)"); db.prepare("INSERT INTO smoke(value) VALUES (?)").run("ok"); if(db.prepare("SELECT value FROM smoke").get().value !== "ok") throw new Error("Node SQLite smoke failed"); db.close();'
       - name: Validate desktop updater and packaging config
         shell: pwsh
         run: |
@@ -83,8 +83,9 @@ jobs:
           $env:NODE_ENV = "production"
           $env:PORT = "39871"
           $env:PLANILLA_DATA_DIR = Join-Path $PWD ".smoke-data"
-          $bun = (Resolve-Path "runtime/bun.exe").Path
-          $server = Start-Process -FilePath $bun -ArgumentList @("run", "server.ts") -WorkingDirectory $PWD -PassThru -WindowStyle Hidden -RedirectStandardOutput ".smoke-out.log" -RedirectStandardError ".smoke-err.log"
+          $node = (Get-Command node).Source
+          $tsx = (Resolve-Path "node_modules/tsx/dist/cli.mjs").Path
+          $server = Start-Process -FilePath $node -ArgumentList @($tsx, "server.ts") -WorkingDirectory $PWD -PassThru -WindowStyle Hidden -RedirectStandardOutput ".smoke-out.log" -RedirectStandardError ".smoke-err.log"
           try {
             $ready = $false
             for ($i = 0; $i -lt 30; $i++) {
