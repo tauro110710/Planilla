@@ -180,7 +180,7 @@ export async function requireSession(req: Request, res: Response, next: () => vo
       if (license.blocked === true) return res.status(402).json({ error: 'Prueba vencida o licencia no válida. Consulte los planes para continuar.' });
       return next();
     } catch {
-      // Fail closed to the existing local trial if the secure desktop bridge cannot be reached.
+      return res.status(503).json({ error: 'No se pudo comprobar la licencia de forma segura. Reinicie la aplicación o conecte el equipo para revalidar.' });
     }
   }
   const trial = getTrialStatus();
