@@ -346,9 +346,6 @@ export interface PlanillaTotals {
 export function computePlanillaTotals(rows: PlanillaRow[]): PlanillaTotals {
   const valueOfTriple = (col: TripleColumn) =>
     col.costoTotal ?? (col.unid !== null && col.costoUnit !== null ? round2(col.unid * col.costoUnit) : 0);
-  const valueOfRetiros = (col: RetirosColumn) =>
-    col.total ?? (col.unid !== null && col.unid !== undefined ? 0 : 0);
-
   return rows.reduce<PlanillaTotals>(
     (acc, row) => {
       acc.existenciaInicial.unid += row.existenciaInicial.unid ?? 0;
