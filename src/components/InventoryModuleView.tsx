@@ -173,11 +173,19 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
       return;
     }
 
-    const stock = parseFlexibleNumber(formStock) ?? 0;
-    const costoUnit = parseFlexibleNumber(formCosto) ?? 0;
-    const precioVenta = parseFlexibleNumber(formVenta) ?? costoUnit;
-    if (stock < 0 || costoUnit < 0 || precioVenta < 0) {
-      setFormError('Stock, costo y precio de venta no pueden ser negativos.');
+    const stockParsed = parseFlexibleNumber(formStock);
+    const costoParsed = parseFlexibleNumber(formCosto);
+    const precioParsed = formVenta.trim() === '' ? null : parseFlexibleNumber(formVenta);
+    if (stockParsed === null || costoParsed === null || (formVenta.trim() !== '' && precioParsed === null)) {
+      setFormError('Ingrese valores numéricos válidos para stock y costo; el precio de venta puede dejarse vacío.');
+      return;
+    }
+    const stock = stockParsed;
+    const costoUnit = costoParsed;
+    const precioVenta = precioParsed ?? costoUnit;
+    if (!Number.isFinite(stock) || !Number.isFinite(costoUnit) || !Number.isFinite(precioVenta) ||
+        stock < 0 || costoUnit < 0 || precioVenta < 0) {
+      setFormError('Stock, costo y precio de venta deben ser valores válidos no negativos.');
       return;
     }
 
