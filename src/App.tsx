@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { OfficialPlanillaGrid } from './components/OfficialPlanillaGrid';
 import { SavedPeriodsView } from './components/SavedPeriodsView';
+import { MonthlyReportView } from './components/MonthlyReportView';
 import { InventoryModuleView } from './components/InventoryModuleView';
 import { QuickPosDispatchBar } from './components/QuickPosDispatchBar';
 import { LoginPage } from './components/LoginPage';
@@ -49,7 +50,7 @@ import {
   extractProductsFromPlanillaRows,
 } from './utils/inventoryDispatch';
 
-type ActiveView = 'editor' | 'inventory' | 'history' | 'settings';
+type ActiveView = 'editor' | 'inventory' | 'history' | 'monthly' | 'settings';
 
 // Serialize SQLite writes per key so stale requests cannot overwrite newer state.
 const localStateWriteQueues = new Map<string, Promise<void>>();
@@ -776,6 +777,8 @@ export default function App() {
             >
               Historial
             </button>
+            <button type="button" onClick={() => navigateTo('monthly')} className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${activeView === 'monthly' ? 'text-slate-950 border-slate-950' : 'border-transparent hover:text-slate-950'}>Reporte Mensual</button>
+            <button type="button" onClick={() => navigateTo('monthly')} className={`px-3 py-2.5 rounded-md text-left border ${activeView === 'monthly' ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200'}>Reporte Mensual</button>
             <button
               type="button"
               onClick={() => navigateTo('settings')}
@@ -1115,6 +1118,8 @@ export default function App() {
             }}
           />
         )}
+
+        {activeView === 'monthly' && <MonthlyReportView savedDocs={savedDocs} />}
 
         {activeView === 'settings' && (
           <SettingsView
