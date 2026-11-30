@@ -56,8 +56,8 @@ export function hasAdmin() {
 }
 
 export function getTrialStatus() {
-  const configuredStart = db.prepare("SELECT value FROM app_state WHERE key='trial_started_at'").get()?.value;
-  const configuredDays = Number(db.prepare("SELECT value FROM app_state WHERE key='trial_days'").get()?.value);
+  const configuredStart = (db.prepare("SELECT value FROM app_state WHERE key='trial_started_at'").get() as {value:string} | undefined)?.value;
+  const configuredDays = Number((db.prepare("SELECT value FROM app_state WHERE key='trial_days'").get() as {value:string} | undefined)?.value);
   const days = Number.isInteger(configuredDays) && configuredDays > 0 && configuredDays <= 30 ? configuredDays : 5;
   if (configuredDays !== days) {
     db.prepare("INSERT INTO app_state (key,value,updated_at) VALUES ('trial_days',?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP").run(String(days));
@@ -93,9 +93,9 @@ export function getTrialStatus() {
   };
 }
 
-export function createFirstAdmin(username, passwordHash) {
+export function createFirstAdmin(username: string, passwordHash: string) {
   const tx = db.transaction(() => {
-    const count = db.prepare('SELECT COUNT(*) AS count FROM app_users').get().count;
+    const count = (db.prepare('SELECT COUNT(*) AS count FROM app_users').get() as {count:number}).count;
     if (count > 0) return null;
     const result = db.prepare('INSERT INTO app_users (username, password_hash) VALUES (?, ?)').run(username.trim(), passwordHash);
     const now = new Date().toISOString();
@@ -109,11 +109,11 @@ export function createFirstAdmin(username, passwordHash) {
   return tx();
 }
 
-export function findUser(username) {
+export function findUser(username: string): {id:number;username:string;password_hash:string} | undefined {
   return db.prepare('SELECT id, username, password_hash FROM app_users WHERE username = ? COLLATE NOCASE').get(username.trim());
 }
 
-export function saveState(key, value) {
+export function saveState(key: string, value: string) {
   db.prepare(`INSERT INTO app_state (key, value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)
     ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=CURRENT_TIMESTAMP`).run(key, value);
 }
