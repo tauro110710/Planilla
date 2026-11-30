@@ -16,6 +16,8 @@ let backend = null;
 let mainWindow = null;
 let serverPort = null;
 let backendErrorOutput = '';
+let backendSpawnError = null;
+let backendReady = false;
 let isQuitting = false;
 
 app.setName(PRODUCT_NAME);
@@ -107,13 +109,24 @@ async function startBackend() {
   backend.stderr.on('data', (chunk) => {
     backendErrorOutput = (backendErrorOutput + chunk.toString()).slice(-5000);
   });
+  backend.on('error', (error) => { backendSpawnError = error; });
+  backend.on('exit', (code) => {
+    if (backendReady && !isQuitting) {
+      dialog.showErrorBox(PRODUCT_NAME, 'El servidor local se detuvo inesperadamente (código ' + code + '). Reinicie la aplicación.');
+      app.quit();
+    }
+  });
 
   const startedAt = Date.now();
   while (Date.now() - startedAt < 45000) {
+    if (backendSpawnError) throw backendSpawnError;
     if (backend.exitCode !== null) {
       throw new Error('El servidor local se cerró durante el inicio. ' + backendErrorOutput);
     }
-    if (await probeServer(serverPort)) return serverPort;
+    if (await probeServer(serverPort)) {
+      backendReady = true;
+      return serverPort;
+    }
     await new Promise((resolve) => setTimeout(resolve, 300));
   }
   throw new Error('El servidor local no respondió en 45 segundos. ' + backendErrorOutput);
@@ -174,11 +187,3 @@ app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0 && serverPort) createMainWindow();
 });
 
-if (backend) {
-  backend.on('exit', (code) => {
-    if (!isQuitting && code !== 0 && mainWindow) {
-      dialog.showErrorBox(PRODUCT_NAME, 'El servidor local se detuvo inesperadamente. Reinicie la aplicación.');
-      app.quit();
-    }
-  });
-}
