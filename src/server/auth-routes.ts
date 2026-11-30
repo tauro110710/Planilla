@@ -47,10 +47,10 @@ function setSessionCookie(res: Response, token: string) {
 function clearSessionCookie(res: Response) {
   res.clearCookie(SESSION_COOKIE, { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production', path: '/' });
 }
-function sessionUser(req: Request) {
+function sessionUser(req: Request): { id: number; username: string } | null {
   const token = req.cookies?.[SESSION_COOKIE];
   if (!token) return null;
-  return db.prepare(`SELECT u.id, u.username FROM sessions s JOIN app_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at > ?`).get(hashToken(token), new Date().toISOString());
+  return db.prepare(`SELECT u.id, u.username FROM sessions s JOIN app_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at > ?`).get(hashToken(token), new Date().toISOString()) as { id: number; username: string } | undefined ?? null;
 }
 function event(name: string, payload: Record<string, unknown> = {}) {
   db.prepare('INSERT INTO telemetry_events (event_name, payload_json) VALUES (?,?)').run(name, JSON.stringify(payload));
