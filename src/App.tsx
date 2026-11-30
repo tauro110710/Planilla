@@ -6,13 +6,11 @@ import {
   Menu,
   Plus,
   Save,
-  ScanLine,
   Search,
   RotateCcw,
   X,
 } from 'lucide-react';
 import { OfficialPlanillaGrid } from './components/OfficialPlanillaGrid';
-import { ImageScannerView } from './components/ImageScannerView';
 import { SavedPeriodsView } from './components/SavedPeriodsView';
 import { InventoryModuleView } from './components/InventoryModuleView';
 import { QuickPosDispatchBar } from './components/QuickPosDispatchBar';
@@ -50,7 +48,7 @@ import {
   extractProductsFromPlanillaRows,
 } from './utils/inventoryDispatch';
 
-type ActiveView = 'editor' | 'inventory' | 'scanner' | 'history' | 'settings';
+type ActiveView = 'editor' | 'inventory' | 'history' | 'settings';
 
 export default function App() {
   const [sessionUser, setSessionUser] = useState<string | null>(null);
@@ -61,7 +59,7 @@ export default function App() {
   const [licenseChecked, setLicenseChecked] = useState(false);
   const [licenseError, setLicenseError] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<ActiveView>('editor');
-  const [companySettings, setCompanySettings] = useState<CompanySettings>({ empresa: '', rif: '', alwaysOverrideOnScan: true });
+  const [companySettings, setCompanySettings] = useState<CompanySettings>({ empresa: '', rif: '' });
   const [doc, setDoc] = useState<PlanillaDocument>(() => createEmptyDocument());
   const [savedDocs, setSavedDocs] = useState<PlanillaDocument[]>([]);
   const [products, setProducts] = useState<InventoryProduct[]>([]);
@@ -104,7 +102,7 @@ export default function App() {
       const data = await response.json();
       if (cancelled) return;
       const state = data.state || {};
-      const settings = readStored(state.company_settings, { empresa: '', rif: '', alwaysOverrideOnScan: true }) as CompanySettings;
+      const settings = readStored(state.company_settings, { empresa: '', rif: '' }) as CompanySettings;
       setCompanySettings(settings);
       setDoc(readStored(state.draft, createEmptyDocument(settings)) as PlanillaDocument);
       setSavedDocs(readStored(state.history, []) as PlanillaDocument[]);
@@ -313,57 +311,6 @@ export default function App() {
       return [updatedDoc, ...prev];
     });
     showFeedback('Período guardado en el historial');
-  };
-
-  const handleApplyExtracted = (
-    extractedHeader: PlanillaHeader,
-    extractedRows: PlanillaRow[],
-    mode: 'replace' | 'append'
-  ) => {
-    setDoc((prev) => {
-      if (mode === 'replace') {
-        const empresa = companySettings.alwaysOverrideOnScan
-          ? companySettings.empresa || extractedHeader.empresa || prev.header.empresa
-          : extractedHeader.empresa || prev.header.empresa || companySettings.empresa;
-        const rif = companySettings.alwaysOverrideOnScan
-          ? companySettings.rif || extractedHeader.rif || prev.header.rif
-          : extractedHeader.rif || prev.header.rif || companySettings.rif;
-
-        return {
-          ...prev,
-          updatedAt: new Date().toISOString(),
-          header: {
-            empresa,
-            rif,
-            periodoDesde: extractedHeader.periodoDesde || prev.header.periodoDesde,
-            periodoHasta: extractedHeader.periodoHasta || prev.header.periodoHasta,
-          },
-          rows: extractedRows.length > 0 ? extractedRows : [createEmptyRow(0)],
-        };
-      }
-
-      const existingFilled = prev.rows.filter(rowHasData);
-      const empresa = companySettings.alwaysOverrideOnScan
-        ? companySettings.empresa || prev.header.empresa || extractedHeader.empresa
-        : prev.header.empresa || extractedHeader.empresa || companySettings.empresa;
-      const rif = companySettings.alwaysOverrideOnScan
-        ? companySettings.rif || prev.header.rif || extractedHeader.rif
-        : prev.header.rif || extractedHeader.rif || companySettings.rif;
-
-      return {
-        ...prev,
-        updatedAt: new Date().toISOString(),
-        header: {
-          empresa,
-          rif,
-          periodoDesde: prev.header.periodoDesde || extractedHeader.periodoDesde,
-          periodoHasta: prev.header.periodoHasta || extractedHeader.periodoHasta,
-        },
-        rows: [...existingFilled, ...extractedRows],
-      };
-    });
-    setActiveView('editor');
-    showFeedback(`Se importaron ${extractedRows.length} artículos desde la imagen`);
   };
 
   // POS Inventory Handlers
@@ -742,17 +689,7 @@ export default function App() {
             >
               Inventario POS
             </button>
-            <button
-              type="button"
-              onClick={() => navigateTo('scanner')}
-              className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${
-                activeView === 'scanner'
-                  ? 'text-slate-950 border-slate-950'
-                  : 'border-transparent hover:text-slate-950'
-              }`}
-            >
-              Escanear Imagen
-            </button>
+            
             <button
               type="button"
               onClick={() => navigateTo('history')}
@@ -834,17 +771,7 @@ export default function App() {
             >
               Inventario POS
             </button>
-            <button
-              type="button"
-              onClick={() => navigateTo('scanner')}
-              className={`px-3 py-2.5 rounded-md text-left border ${
-                activeView === 'scanner'
-                  ? 'bg-slate-900 text-white border-slate-900'
-                  : 'bg-slate-50 text-slate-700 border-slate-200'
-              }`}
-            >
-              Escanear Imagen
-            </button>
+            
             <button
               type="button"
               onClick={() => navigateTo('history')}
@@ -902,14 +829,7 @@ export default function App() {
                     <span>{isExportingExcel ? 'Generando...' : 'Exportar Excel'}</span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setActiveView('scanner')}
-                    className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
-                  >
-                    <ScanLine className="w-4 h-4" />
-                    <span>Subir Imagen (OCR)</span>
-                  </button>
+                  
 
                   <button
                     type="button"
@@ -1087,13 +1007,6 @@ export default function App() {
             onDeleteProduct={handleDeleteProduct}
             onImportFromPlanilla={handleImportFromPlanilla}
             onDispatchToPlanilla={handleDispatchToPlanilla}
-          />
-        )}
-
-        {activeView === 'scanner' && (
-          <ImageScannerView
-            onApplyExtracted={handleApplyExtracted}
-            onCancel={() => setActiveView('editor')}
           />
         )}
 
