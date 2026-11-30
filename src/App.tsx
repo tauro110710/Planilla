@@ -46,7 +46,6 @@ import { exportPlanillaToExcel } from './utils/exportExcel';
 import { exportPlanillaToPdf } from './utils/exportPdf';
 import {
   applyDispatchToRows,
-  createStarterCatalog,
   DispatchLineRequest,
   extractProductsFromPlanillaRows,
   normalizeInventoryProduct,
@@ -574,18 +573,6 @@ export default function App() {
       return [...unique, ...prev];
     });
     showFeedback(`Se importaron ${extracted.length} artículos de la planilla al catálogo POS`);
-  };
-
-  const handleLoadStarterCatalog = () => {
-    setProducts((prev) => {
-      const starter = createStarterCatalog();
-      const existingNames = new Set(prev.map((p) => p.descripcion.toLowerCase()));
-      const additions = starter.filter(
-        (s) => !existingNames.has(s.descripcion.toLowerCase())
-      );
-      return [...prev, ...additions];
-    });
-    showFeedback('Catálogo base de repuestos, lubricantes y servicios cargado');
   };
 
   const applyStockUpdates = (items: DispatchLineRequest[]) => {
@@ -1141,7 +1128,6 @@ export default function App() {
             onRegisterEntry={handleRegisterEntry}
             onDeleteProduct={handleDeleteProduct}
             onImportFromPlanilla={handleImportFromPlanilla}
-            onLoadStarterCatalog={handleLoadStarterCatalog}
             onDispatchToPlanilla={handleDispatchToPlanilla}
           />
         )}
