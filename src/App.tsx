@@ -642,7 +642,6 @@ export default function App() {
 
   if (!authChecked) return <div className="min-h-screen flex items-center justify-center text-sm text-slate-600">Verificando sesión local...</div>;
   if (!sessionUser) return <LoginPage onLogin={handleLogin} onSetupAdmin={handleSetupAdmin} />;
-  if (!dataLoaded) return <div className="min-h-screen flex items-center justify-center text-sm text-slate-600">Cargando datos desde SQLite local...</div>;
   if (licenseInfo?.expired) return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-white border border-slate-200 p-7 text-center space-y-4">
