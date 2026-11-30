@@ -221,7 +221,7 @@ app.whenReady().then(async () => {
     await startBackend();
     let legacyTrialStartedAt = null;
     try {
-      const response = await fetch('http://127.0.0.1:' + serverPort + '/api/licensing/license-status', { signal: AbortSignal.timeout(2500 });
+      const response = await fetch('http://127.0.0.1:' + serverPort + '/api/licensing/license-status', { signal: AbortSignal.timeout(2500) });
       if (response.ok) { const trial = await response.json(); legacyTrialStartedAt = trial.startedAt || null; }
     } catch { /* license client falls back to current local trial if metadata is unavailable */ }
     licensing = createLicensing({ app, safeStorage, shell, initialTrialStartedAt: legacyTrialStartedAt });
