@@ -75,18 +75,6 @@ export function getTrialStatus() {
   };
 }
 
-export function startTrialIfNeeded() {
-  const exists = db.prepare("SELECT value FROM app_state WHERE key='trial_started_at'").get();
-  if (exists) return;
-  const now = new Date().toISOString();
-  const tx = db.transaction(() => {
-    db.prepare("INSERT OR IGNORE INTO app_state (key,value) VALUES ('trial_started_at',?)").run(now);
-    db.prepare("INSERT OR IGNORE INTO app_state (key,value) VALUES ('trial_days','5')").run();
-    db.prepare("INSERT OR IGNORE INTO app_state (key,value) VALUES ('license_status','trial')").run();
-  });
-  tx();
-}
-
 export function createFirstAdmin(username, passwordHash) {
   const tx = db.transaction(() => {
     const count = db.prepare('SELECT COUNT(*) AS count FROM app_users').get().count;
