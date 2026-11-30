@@ -1,30 +1,45 @@
 # Planilla Art.177
 
-**Planilla Art.177** — Aplicación local para el Control de Entradas y Salidas de Inventarios (Art. 177 Reglamento ISLR).
+**Planilla Art.177** es una aplicación de escritorio para el Control de Entradas y Salidas de Inventarios conforme al Artículo 177 del Reglamento de la Ley de ISLR.
+
+## Instalación de escritorio (Windows)
+
+Descargue y ejecute `Planilla-Art177-Setup-vX.Y.Z.exe`. El instalador crea los accesos directos de escritorio y del menú Inicio. La aplicación abre en su propia ventana y levanta el servidor exclusivamente en `127.0.0.1`; no requiere Vercel ni una base de datos remota.
 
 ## Datos y privacidad
-- **SQLite local exclusivamente**: base `planilla-art-177.sqlite3` ubicada en `~/.planilla-art-177` (o `PLANILLA_DATA_DIR` si se configura).
+
+- **SQLite local exclusivamente**: en Windows, la base se guarda en `%APPDATA%\Planilla Art.177\planilla177.sqlite3`.
+- En ejecución directa con Bun, la ruta predeterminada es `~/.planilla177/planilla177.sqlite3` (o `PLANILLA_DATA_DIR` si se configura).
+- La primera ejecución de escritorio migra automáticamente la base anterior `~/.planilla177/planilla177.sqlite3`, incluidos sus archivos WAL/SHM si existen.
 - El servidor escucha únicamente en `127.0.0.1`, no expone la aplicación a la red local.
 - No usa localStorage ni IndexedDB como fuente de datos operativa.
 - No contiene catálogo de inventario de demostración ni planilla de muestra.
-- No incorpora reconocimiento OCR ni procesamiento de imágenes con IA; el ingreso de datos es manual.
-- Telemetría prevista debe excluir RIF, empresa, inventario, filas de planilla, documentos e imágenes; no está habilitada la transmisión remota en esta etapa.
+- El ingreso de datos es manual; no incorpora OCR ni procesamiento de imágenes con IA.
+- No se transmiten datos operativos a servicios remotos.
 
-## Instalación / desarrollo
-Requiere Node.js compatible con Vite 8 y dependencias nativas de SQLite.
+## Desarrollo
+
+Requiere Bun y Windows para construir el instalador de Windows.
 
 ```bash
 bun install
 bun run dev
 ```
 
-La primera visita presenta configuración inicial: crear el primer usuario administrador (contraseña mínimo 10 caracteres). Solo puede ejecutarse mientras no exista usuario. Inicio de sesión se valida contra SQLite; la contraseña se almacena usando scrypt.
+Para generar localmente el instalador NSIS de Windows, primero compile la interfaz y copie el ejecutable de Bun a `runtime/bun.exe`; luego ejecute:
 
-## Prueba local
+```bash
+bun run build
+bun run build:installer
+```
+
+GitHub Actions realiza estos pasos automáticamente y publica el instalador `.exe` como artefacto de la ejecución.
+
+La primera visita presenta la configuración inicial: crear el primer usuario administrador (contraseña mínima de 10 caracteres). El inicio de sesión se valida contra SQLite y la contraseña se almacena usando scrypt.
+
+## Prueba local y licencia
+
 - La prueba de 5 días comienza al crear el primer administrador.
 - El estado y vencimiento se conservan en SQLite.
 - Al vencer la prueba se bloquean las API operativas y se muestra el botón **VER PLANES** al CRM SICOVEN.
 - El enlace comercial apunta al CRM: https://crm-sicoven.vercel.app/
-
-## Estado de esta rama
-La migración a SQLite y la nueva autenticación están en proceso. No se considera lista para producción hasta completar integración, regenerar bun.lock, pruebas de build, verificación de persistencia, recuperación de backups y revisión de seguridad.
