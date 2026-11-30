@@ -344,20 +344,25 @@ export interface PlanillaTotals {
 }
 
 export function computePlanillaTotals(rows: PlanillaRow[]): PlanillaTotals {
+  const valueOfTriple = (col: TripleColumn) =>
+    col.costoTotal ?? (col.unid !== null && col.costoUnit !== null ? round2(col.unid * col.costoUnit) : 0);
+  const valueOfRetiros = (col: RetirosColumn) =>
+    col.total ?? (col.unid !== null && col.unid !== undefined ? 0 : 0);
+
   return rows.reduce<PlanillaTotals>(
     (acc, row) => {
       acc.existenciaInicial.unid += row.existenciaInicial.unid ?? 0;
-      acc.existenciaInicial.costoTotal += row.existenciaInicial.costoTotal ?? 0;
+      acc.existenciaInicial.costoTotal += valueOfTriple(row.existenciaInicial);
       acc.entradas.unid += row.entradas.unid ?? 0;
-      acc.entradas.costoTotal += row.entradas.costoTotal ?? 0;
+      acc.entradas.costoTotal += valueOfTriple(row.entradas);
       acc.salidas.unid += row.salidas.unid ?? 0;
-      acc.salidas.costoTotal += row.salidas.costoTotal ?? 0;
+      acc.salidas.costoTotal += valueOfTriple(row.salidas);
       acc.autoconsumo.unid += row.autoconsumo.unid ?? 0;
-      acc.autoconsumo.costoTotal += row.autoconsumo.costoTotal ?? 0;
+      acc.autoconsumo.costoTotal += valueOfTriple(row.autoconsumo);
       acc.retiros.unid += row.retiros.unid ?? 0;
       acc.retiros.total += row.retiros.total ?? 0;
       acc.inventarioFinal.unid += row.inventarioFinal.unid ?? 0;
-      acc.inventarioFinal.costoTotal += row.inventarioFinal.costoTotal ?? 0;
+      acc.inventarioFinal.costoTotal += valueOfTriple(row.inventarioFinal);
       return acc;
     },
     {
