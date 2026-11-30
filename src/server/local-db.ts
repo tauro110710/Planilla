@@ -66,7 +66,7 @@ export function getTrialStatus() {
   // the first administrator record instead of incorrectly expiring the product.
   if (!Number.isFinite(startMs)) {
     const admin = db.prepare('SELECT created_at FROM app_users ORDER BY id ASC LIMIT 1').get() as { created_at?: string } | undefined;
-    const recoveredMs = admin?.created_at ? Date.parse(/Z|[+-]\\d{2}:?\\d{2}$/.test(admin.created_at) ? admin.created_at : `${admin.created_at.replace(' ', 'T')}Z`) : NaN;
+    const recoveredMs = admin?.created_at ? Date.parse(/Z|[+-]\d{2}:?\d{2}$/.test(admin.created_at) ? admin.created_at : `${admin.created_at.replace(' ', 'T')}Z`) : NaN;
     if (Number.isFinite(recoveredMs)) {
       started = new Date(recoveredMs).toISOString();
       startMs = recoveredMs;
