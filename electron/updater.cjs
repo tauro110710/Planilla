@@ -63,9 +63,15 @@ async function promptInstall(release) {
     buttons: ['Instalar ahora', 'Recordar más tarde'], defaultId: 1, cancelId: 1, noLink: true
   });
   if (choice.response === 0) {
-    app.quit();
     const installer = downloadedInstaller;
-    setTimeout(() => shell.openPath(installer), 500);
+    // Open installer first; quit only after Windows has accepted the launch request.
+    const launchError = await shell.openPath(installer);
+    if (launchError) {
+      dialog.showErrorBox(PRODUCT, 'No se pudo abrir el instalador: ' + launchError);
+      dismissedThisSession = false;
+      return;
+    }
+    app.quit();
   }
 }
 async function checkForUpdate() {
