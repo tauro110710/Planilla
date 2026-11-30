@@ -40,6 +40,7 @@ const CATEGORIES: ProductCategory[] = [
 
 interface QueueItem {
   productId: string;
+  section: PlanillaSectionKey;
   quantity: number;
   unitCost: number;
 }
@@ -228,14 +229,14 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
 
   const addToQueue = (product: InventoryProduct) => {
     setQueue((prev) => {
-      const existing = prev.find((item) => item.productId === product.id);
+      const existing = prev.find((item) => item.productId === product.id && item.section === targetSection);
       if (existing) {
         if (targetSection === 'existenciaInicial' || targetSection === 'inventarioFinal') {
           // Snapshot quantities are set values; repeated selection must not increment them.
           return prev;
         }
         return prev.map((item) =>
-          item.productId === product.id
+          item.productId === product.id && item.section === targetSection
             ? { ...item, quantity: round2(item.quantity + 1) }
             : item
         );
@@ -250,6 +251,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
         ...prev,
         {
           productId: product.id,
+          section: targetSection,
           quantity: defaultQty,
           unitCost: getProductCostByBasis(product, costBasis),
         },
@@ -259,15 +261,16 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
 
   const updateQueueItem = (
     productId: string,
+    section: PlanillaSectionKey,
     patch: Partial<{ quantity: number; unitCost: number }>
   ) => {
     setQueue((prev) =>
-      prev.map((item) => (item.productId === productId ? { ...item, ...patch } : item))
+      prev.map((item) => (item.productId === productId && item.section === section ? { ...item, ...patch } : item))
     );
   };
 
-  const removeFromQueue = (productId: string) => {
-    setQueue((prev) => prev.filter((item) => item.productId !== productId));
+  const removeFromQueue = (productId: string, section: PlanillaSectionKey) => {
+    setQueue((prev) => prev.filter((item) => item.productId !== productId || item.section !== section));
   };
 
   const queueResolved = useMemo(() => {
@@ -300,9 +303,9 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
     }
     if (
       updateCatalogStock &&
-      ['salidas', 'autoconsumo', 'retiros'].includes(targetSection)
+      queueResolved.some((item) => updateCatalogStock && ['salidas', 'autoconsumo', 'retiros'].includes(item.section))
     ) {
-      const insufficient = queueResolved.filter((item) => item.quantity > item.product.stock);
+      const insufficient = queueResolved.filter((item) => ['salidas', 'autoconsumo', 'retiros'].includes(item.section) && item.quantity > item.product.stock);
       if (insufficient.length > 0) {
         setQueueError(
           'Stock insuficiente: ' +
@@ -316,7 +319,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
 
     const dispatchItems: DispatchLineRequest[] = queueResolved.map((item) => ({
       product: item.product,
-      section: targetSection,
+      section: item.section,
       quantity: item.quantity,
       unitCost: item.unitCost,
     }));
@@ -691,7 +694,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                   </tr>
                 ) : (
                   filteredProducts.map((product) => {
-                    const inQueue = queue.some((q) => q.productId === product.id);
+                    const inQueue = queue.some((q) => q.productId === product.id && q.section === targetSection);
                     return (
                       <tr
                         key={product.id}
@@ -896,7 +899,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
           ) : (
             <div className="border border-slate-200 divide-y divide-slate-200 max-h-[280px] overflow-y-auto">
               {queueResolved.map((item) => (
-                <div key={item.productId} className="p-2.5 space-y-2 bg-white">
+                <div key={`${item.productId}-${item.section}`} className="p-2.5 space-y-2 bg-white">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-slate-900 truncate">
@@ -929,7 +932,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                         value={item.quantity}
                         onChange={(e) => {
                           const val = Number(e.target.value);
-                          updateQueueItem(item.productId, {
+                          updateQueueItem(item.productId, item.section, {
                             quantity: Number.isFinite(val) && val >= 0 ? val : 0,
                           });
                         }}
