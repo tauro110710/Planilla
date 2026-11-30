@@ -294,6 +294,20 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
       setQueueError('Revise las cantidades y costos: las unidades deben ser mayores que cero y los costos no pueden ser negativos.');
       return;
     }
+    if (
+      updateCatalogStock &&
+      ['salidas', 'autoconsumo', 'retiros'].includes(targetSection)
+    ) {
+      const insufficient = queueResolved.filter((item) => item.quantity > item.product.stock);
+      if (insufficient.length > 0) {
+        setQueueError(
+          'Stock insuficiente: ' +
+            insufficient.map((item) => `${item.product.descripcion} (disponible: ${formatUnitsVE(item.product.stock)})`).join('; ') +
+            '. Ajuste las cantidades o desactive la actualización del stock del catálogo.'
+        );
+        return;
+      }
+    }
     setQueueError(null);
 
     const dispatchItems: DispatchLineRequest[] = queueResolved.map((item) => ({
