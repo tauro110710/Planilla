@@ -59,7 +59,6 @@ interface InventoryModuleViewProps {
   ) => void;
   onDeleteProduct: (id: string) => void;
   onImportFromPlanilla: () => void;
-  onLoadStarterCatalog: () => void;
   onDispatchToPlanilla: (
     items: DispatchLineRequest[],
     options: { mergeByProduct: boolean; updateCatalogStock: boolean }
@@ -76,7 +75,6 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
   onRegisterEntry,
   onDeleteProduct,
   onImportFromPlanilla,
-  onLoadStarterCatalog,
   onDispatchToPlanilla,
 }) => {
   const [search, setSearch] = useState('');
@@ -590,8 +588,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
               Su catálogo POS de repuestos, lubricantes y servicios está vacío
             </p>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Registre sus productos manualmente, impórtelos desde la planilla que ya tiene
-              abierta o cargue un catálogo base del ramo automotriz para comenzar.
+              Registre sus productos manualmente o impórtelos desde la planilla que ya tiene abierta.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
               <button
@@ -600,13 +597,6 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                 className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-md hover:bg-slate-800"
               >
                 Registrar Primer Producto
-              </button>
-              <button
-                type="button"
-                onClick={onLoadStarterCatalog}
-                className="px-4 py-2 text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-md hover:bg-slate-50"
-              >
-                Cargar Catálogo de Ejemplo
               </button>
               {hasPlanillaRows && (
                 <button
