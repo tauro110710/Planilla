@@ -30,9 +30,15 @@ jobs:
         run: bun install
       - name: Production web build
         run: bun run build
+      - name: Read product version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          "version=$version" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
         with:
-          name: Planilla-Art177-Web-v${{ fromJSON(file('package.json')).version }}
+          name: Planilla-Art177-Web-v${{ steps.version.outputs.version }}
           path: dist/
           retention-days: 7
 
