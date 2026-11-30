@@ -16,8 +16,21 @@ export const SavedPeriodsView: React.FC<SavedPeriodsViewProps> = ({
   activeDocId,
   onLoadDoc,
   onDeleteDoc,
-  onCreateNew,
+    onCreateNew,
 }) => {
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const toISO = (value: string) => {
+    if (!value) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+    const match = value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    return match ? `${match[3]}-${match[2]}-${match[1]}` : '';
+  };
+  const filteredDocs = useMemo(() => savedDocs.filter((d) => {
+    const start = toISO(d.header.periodoDesde);
+    const end = toISO(d.header.periodoHasta) || start;
+    return (!fromDate || (end && end >= fromDate)) && (!toDate || (start && start <= toDate));
+  }), [savedDocs, fromDate, toDate]);
   return (
     <div className="bg-white border border-slate-200 p-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
