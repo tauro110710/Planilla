@@ -135,7 +135,9 @@ export function applyDispatchToRows(
     } else {
       const prev = row[item.section];
       const prevUnid = targetIndex >= 0 ? prev.unid ?? 0 : 0;
-      const prevTotal = targetIndex >= 0 ? prev.costoTotal ?? 0 : 0;
+      const prevTotal = targetIndex >= 0
+        ? prev.costoTotal ?? (prev.unid !== null && prev.costoUnit !== null ? round2(prev.unid * prev.costoUnit) : 0)
+        : 0;
       const combinedUnid = round2(prevUnid + qty);
       const combinedTotal = round2(prevTotal + total);
       const weightedUnit =
