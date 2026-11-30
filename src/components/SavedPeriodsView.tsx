@@ -102,7 +102,9 @@ export const SavedPeriodsView: React.FC<SavedPeriodsViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={() => {\n                            if (window.confirm('¿Eliminar esta planilla guardada? Esta acción no se puede deshacer.')) onDeleteDoc(doc.id);\n                          }}
+                          onClick={() => {
+                            if (window.confirm('¿Eliminar esta planilla guardada? Esta acción no se puede deshacer.')) onDeleteDoc(doc.id);
+                          }}
                           aria-label="Eliminar planilla guardada"
                           className="p-1.5 text-slate-400 hover:text-red-700 rounded-md transition-colors"
                         >
