@@ -104,9 +104,13 @@ export function parseFlexibleNumber(raw: string): number | null {
 
 export function recalculateTripleTotal(col: TripleColumn): TripleColumn {
   if (col.unid !== null && col.costoUnit !== null) {
+    if (!Number.isFinite(col.unid) || !Number.isFinite(col.costoUnit) || col.costoUnit < 0) {
+      return { ...col, costoTotal: null };
+    }
+    const total = col.unid * col.costoUnit;
     return {
       ...col,
-      costoTotal: round2(col.unid * col.costoUnit),
+      costoTotal: Number.isFinite(total) ? round2(total) : null,
     };
   }
   return col;
