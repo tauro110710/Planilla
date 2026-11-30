@@ -7,7 +7,7 @@ Aplicación local para el Control de Entradas y Salidas de Inventarios (Art. 177
 - El servidor escucha únicamente en `127.0.0.1`, no expone la aplicación a la red local.
 - No usa localStorage ni IndexedDB como fuente de datos operativa.
 - No contiene catálogo de inventario de demostración ni planilla de muestra.
-- Las imágenes OCR se envían al servicio Gemini únicamente al solicitar extracción y no son parte de los datos SQLite.
+- No incorpora reconocimiento OCR ni procesamiento de imágenes con IA; el ingreso de datos es manual.
 - Telemetría prevista debe excluir RIF, empresa, inventario, filas de planilla, documentos e imágenes; no está habilitada la transmisión remota en esta etapa.
 
 ## Instalación / desarrollo
