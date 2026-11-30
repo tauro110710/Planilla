@@ -1,6 +1,6 @@
 import express from 'express';
 import cookieParser from 'cookie-parser';
-import authRoutes from './src/server/auth-routes.js';
+import authRoutes, { requireSession } from './src/server/auth-routes.js';
 import { getTrialStatus, hasAdmin } from './src/server/local-db.js';
 import dotenv from 'dotenv';
 import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
@@ -118,7 +118,7 @@ Instrucciones estrictas de lectura:
    - Si una celda está completamente vacía o en blanco, devuelve null para ese campo numérico.
 6. Transcribe las descripciones manuscritas con la mayor fidelidad ortográfica posible (productos automotrices, ferretería, lubricantes, repuestos, etc.).`;
 
-app.post('/api/extract-planilla', async (req, res) => {
+app.post('/api/extract-planilla', requireSession, async (req, res) => {
   try {
     const { imageBase64, mimeType } = req.body as { imageBase64?: string; mimeType?: string };
     if (!imageBase64 || typeof imageBase64 !== 'string') {
