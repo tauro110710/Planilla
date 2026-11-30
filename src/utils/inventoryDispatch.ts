@@ -97,7 +97,8 @@ export function applyDispatchToRows(
       const descNorm = item.product.descripcion.trim().toLowerCase();
       targetIndex = nextRows.findIndex((r) => {
         if (r.productId && r.productId === item.product.id) return true;
-        if (codeNorm && r.codigo.trim().toLowerCase() === codeNorm) return true;
+        const rowCode = r.codigo.trim().toLowerCase();
+        if (codeNorm && rowCode) return rowCode === codeNorm;
         return descNorm !== '' && r.descripcion.trim().toLowerCase() === descNorm;
       });
     }
