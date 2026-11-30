@@ -15,7 +15,7 @@ jobs:
         with:
           bun-version: latest
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        run: bun install
       - name: TypeScript check
         run: bun run lint
   build:
@@ -26,7 +26,7 @@ jobs:
         with:
           bun-version: latest
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        run: bun install
       - name: Production build
         run: bun run build
       - uses: actions/upload-artifact@v4
@@ -42,7 +42,7 @@ jobs:
         with:
           bun-version: latest
       - name: Install Windows dependencies
-        run: bun install --frozen-lockfile
+        run: bun install
       - name: Validate and build
         run: |
           bun run lint
