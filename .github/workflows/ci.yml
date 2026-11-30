@@ -56,7 +56,7 @@ jobs:
       - name: Package portable Windows ZIP
         shell: pwsh
         run: |
-          $root = Join-Path $PWD "Planilla177"
+          $root = Join-Path $PWD "Planilla Art.177"
           New-Item -ItemType Directory -Force $root | Out-Null
           Copy-Item "dist" $root -Recurse
           Copy-Item "src/server" $root -Recurse
@@ -72,10 +72,10 @@ jobs:
           set NODE_ENV=production
           bun.exe run start
           pause
-          '@ | Set-Content -Encoding ASCII (Join-Path $root "Iniciar-Planilla177.bat")
-          Compress-Archive -Path "$root\*" -DestinationPath "Planilla177-Windows-Portable.zip" -Force
+          '@ | Set-Content -Encoding ASCII (Join-Path $root "Iniciar-Planilla-Art177.bat")
+          Compress-Archive -Path "$root\*" -DestinationPath "Planilla-Art177-Windows-Portable.zip" -Force
       - uses: actions/upload-artifact@v4
         with:
-          name: Planilla177-Windows-Portable-v${{ steps.version.outputs.version }}
-          path: Planilla177-Windows-Portable.zip
+          name: Planilla-Art177-Windows-Portable-v${{ steps.version.outputs.version }}
+          path: Planilla-Art177-Windows-Portable.zip
           retention-days: 30
