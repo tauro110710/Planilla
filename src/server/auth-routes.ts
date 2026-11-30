@@ -94,6 +94,8 @@ router.post('/telemetry/local-event', (req, res) => {
 
 function requireSession(req: Request, res: Response, next: () => void) {
   if (!sessionUser(req)) return res.status(401).json({ error: 'Sesión requerida.' });
+  const trial = getTrialStatus();
+  if (trial.expired) return res.status(402).json({ error: 'Prueba vencida. Consulte los planes para continuar.' });
   next();
 }
 router.get('/documents', requireSession, (_req, res) => {
