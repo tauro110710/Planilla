@@ -170,6 +170,8 @@ export function findMatchingProduct(
   return products.find((p) => {
     const productCode = p.codigo.trim().toLowerCase();
     if (codeNorm && productCode) return productCode === codeNorm;
+    // Do not use description as a fallback if either side has a code.
+    if (codeNorm || productCode) return false;
     return descNorm !== '' && p.descripcion.trim().toLowerCase() === descNorm;
   });
 }
