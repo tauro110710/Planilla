@@ -47,7 +47,7 @@ async function downloadAsset(asset, target) {
   if (asset.digest && asset.digest.startsWith('sha256:')) {
     const crypto = require('node:crypto');
     const hash = crypto.createHash('sha256');
-    await pipeline(fs.createReadStream(target), hash);
+    for await (const chunk of fs.createReadStream(target)) hash.update(chunk);
     if ('sha256:' + hash.digest('hex') !== asset.digest) {
       fs.unlinkSync(target);
       throw new Error('La verificación SHA-256 del instalador falló.');
