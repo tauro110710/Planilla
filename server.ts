@@ -1,8 +1,6 @@
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import authRoutes from './src/server/auth-routes.js';
-import fs from 'fs';
-import path from 'path';
 import dotenv from 'dotenv';
 import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
 
@@ -121,37 +119,18 @@ Instrucciones estrictas de lectura:
 
 app.post('/api/extract-planilla', async (req, res) => {
   try {
-    const { imageBase64, mimeType, useSampleImage } = req.body as {
-      imageBase64?: string;
-      mimeType?: string;
-      useSampleImage?: boolean;
-    };
-
-    let base64Data = '';
-    let resolvedMimeType = mimeType || 'image/jpeg';
-
-    if (useSampleImage) {
-      const samplePath = path.resolve(
-        process.cwd(),
-        'public/assets/aistudio/IMG-20261123-WA0016_2a4f5433.jpg'
-      );
-      if (!fs.existsSync(samplePath)) {
-        res.status(404).json({ error: 'No se encontró la imagen de muestra en el servidor.' });
-        return;
-      }
-      base64Data = fs.readFileSync(samplePath).toString('base64');
-      resolvedMimeType = 'image/jpeg';
-    } else if (imageBase64) {
-      const cleaned = imageBase64.includes(',') ? imageBase64.split(',')[1] : imageBase64;
-      if (!cleaned) {
-        res.status(400).json({ error: 'La imagen enviada está vacía o tiene un formato inválido.' });
-        return;
-      }
-      base64Data = cleaned;
-    } else {
-      res.status(400).json({ error: 'Debe adjuntar una imagen de la planilla para extraer los datos.' });
+    const { imageBase64, mimeType } = req.body as { imageBase64?: string; mimeType?: string };
+    if (!imageBase64 || typeof imageBase64 !== 'string') {
+      res.status(400).json({ error: 'Debe adjuntar una imagen real para procesar.' });
       return;
     }
+    const cleaned = imageBase64.includes(',') ? imageBase64.split(',')[1] : imageBase64;
+    if (!cleaned || cleaned.length > 30_000_000) {
+      res.status(413).json({ error: 'Imagen vacía o demasiado grande.' });
+      return;
+    }
+    const base64Data = cleaned;
+    const resolvedMimeType = ['image/jpeg','image/png','image/webp'].includes(mimeType || '') ? (mimeType as string) : 'image/jpeg';
 
     const ai = getAiClient();
     const response = await ai.models.generateContent({
