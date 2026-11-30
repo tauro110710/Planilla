@@ -777,7 +777,7 @@ export default function App() {
             >
               Historial
             </button>
-            <button type="button" onClick={() => navigateTo('monthly')} className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${activeView === 'monthly' ? 'text-slate-950 border-slate-950' : 'border-transparent hover:text-slate-950'}\`}>Reporte Mensual</button>
+            <button type="button" onClick={() => navigateTo('monthly')} className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${activeView === 'monthly' ? 'text-slate-950 border-slate-950' : 'border-transparent hover:text-slate-950'}`}>Reporte Mensual</button>
             <button type="button" onClick={() => navigateTo('monthly')} className={`px-3 py-2.5 rounded-md text-left border ${activeView === 'monthly' ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200'}\`}>Reporte Mensual</button>
             <button
               type="button"
