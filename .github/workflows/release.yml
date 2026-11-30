@@ -1,4 +1,4 @@
-name: Release Planilla 177
+name: Release Planilla Art.177
 on:
   push:
     tags:
@@ -6,19 +6,36 @@ on:
 permissions:
   contents: write
 jobs:
-  windows-portable:
+  windows-release:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: 1.4.5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Install dependencies
         run: bun install
       - name: TypeScript validation
         run: bun run lint
       - name: Build frontend
         run: bun run build
+      - name: Include Bun runtime for local SQLite server
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force runtime | Out-Null
+          Copy-Item (Get-Command bun).Source "runtime/bun.exe" -Force
+      - name: Build Windows NSIS installer
+        run: node ./node_modules/electron-builder/cli.js --win nsis --x64 --publish never
+      - name: Verify release assets
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem "release" -Filter "Planilla-Art177-Setup-v*.exe" | Select-Object -First 1
+          if (!$installer) { throw "Installer missing." }
+          if ($installer.Length -lt 30000000) { throw "Installer size invalid." }
+          Write-Host "Installer: $($installer.Name), $($installer.Length) bytes"
       - name: Assemble portable package
         shell: pwsh
         run: |
@@ -31,8 +48,7 @@ jobs:
           Copy-Item "bun.lock" $root
           Copy-Item "README.md" $root
           Copy-Item "node_modules" $root -Recurse
-          $bunExe = (Get-Command bun).Source
-          Copy-Item $bunExe (Join-Path $root "bun.exe")
+          Copy-Item "runtime/bun.exe" (Join-Path $root "bun.exe")
           @'
           @echo off
           cd /d "%~dp0"
@@ -44,5 +60,7 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: Planilla177-Windows-Portable.zip
+          files: |
+            release/Planilla-Art177-Setup-v*.exe
+            Planilla177-Windows-Portable.zip
           generate_release_notes: true
