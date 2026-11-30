@@ -60,6 +60,8 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
       - name: Install dependencies
         run: bun install
+      - name: Install Electron runtime
+        run: node ./node_modules/electron/install.js
       - name: TypeScript validation
         run: bun run lint
       - name: Build production interface
@@ -88,7 +90,7 @@ jobs:
           $env:PLANILLA_DATA_DIR = Join-Path $PWD ".smoke-data"
           $node = (Get-Command node).Source
           $tsx = (Resolve-Path "node_modules/tsx/dist/cli.mjs").Path
-          $server = Start-Process -FilePath $node -ArgumentList @($tsx, "server.ts") -WorkingDirectory $PWD -PassThru -WindowStyle Hidden -RedirectStandardOutput ".smoke-out.log" -RedirectStandardError ".smoke-err.log"
+          $server = Start-Process -FilePath $node -ArgumentList @("--experimental-sqlite", $tsx, "server.ts") -WorkingDirectory $PWD -PassThru -WindowStyle Hidden -RedirectStandardOutput ".smoke-out.log" -RedirectStandardError ".smoke-err.log"
           try {
             $ready = $false
             for ($i = 0; $i -lt 30; $i++) {
