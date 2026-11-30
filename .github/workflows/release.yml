@@ -1,0 +1,47 @@
+name: Release Planilla 177
+on:
+  push:
+    tags:
+      - 'v*'
+permissions:
+  contents: write
+jobs:
+  windows-portable:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: TypeScript validation
+        run: bun run lint
+      - name: Build frontend
+        run: bun run build
+      - name: Assemble portable package
+        shell: pwsh
+        run: |
+          $root = Join-Path $PWD "Planilla177"
+          New-Item -ItemType Directory -Force $root | Out-Null
+          Copy-Item "dist" $root -Recurse
+          Copy-Item "src/server" $root -Recurse
+          Copy-Item "server.ts" $root
+          Copy-Item "package.json" $root
+          Copy-Item "bun.lock" $root
+          Copy-Item "README.md" $root
+          Copy-Item "node_modules" $root -Recurse
+          $bunExe = (Get-Command bun).Source
+          Copy-Item $bunExe (Join-Path $root "bun.exe")
+          @'
+          @echo off
+          cd /d "%~dp0"
+          bun.exe run start
+          pause
+          '@ | Set-Content -Encoding ASCII (Join-Path $root "Iniciar-Planilla177.bat")
+          Compress-Archive -Path "$root\*" -DestinationPath "Planilla177-Windows-Portable.zip" -Force
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Planilla177-Windows-Portable.zip
+          generate_release_notes: true
