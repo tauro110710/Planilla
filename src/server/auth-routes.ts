@@ -1,6 +1,9 @@
 import { Router, Request, Response } from 'express';
 import { randomBytes, scrypt as scryptCallback, timingSafeEqual, createHash } from 'node:crypto';
 import { promisify } from 'node:util';
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { db, createFirstAdmin, findUser, getTrialStatus, hasAdmin, startTrialIfNeeded } from './local-db.js';
 
 const router = Router();
@@ -113,6 +116,23 @@ router.get('/session', (req, res) => {
 });
 router.get('/license-status', (_req, res) => {
   res.json({ ...getTrialStatus(), adminConfigured: hasAdmin() });
+});
+
+// Authenticated local SQLite backup. It intentionally bypasses the trial gate
+// so owners can recover their data even after the trial expires.
+router.get('/backup/download', async (req, res) => {
+  if (!sessionUser(req)) return res.status(401).json({ error: 'Sesión requerida.' });
+  const backupPath = path.join(os.tmpdir(), `planilla177-backup-${randomBytes(12).toString('hex')}.sqlite3`);
+  try {
+    await db.backup(backupPath);
+    res.download(backupPath, `planilla177-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.sqlite3`, async (error) => {
+      try { await fs.unlink(backupPath); } catch { /* temporary file may already be gone */ }
+      if (error && !res.headersSent) res.status(500).json({ error: 'No se pudo descargar la copia SQLite.' });
+    });
+  } catch {
+    try { await fs.unlink(backupPath); } catch { /* cleanup best-effort */ }
+    res.status(500).json({ error: 'No se pudo generar la copia SQLite.' });
+  }
 });
 router.post('/telemetry/local-event', requireSession, (req, res) => {
   const allowed = new Set(['app_opened', 'trial_notice_shown', 'license_screen_opened', 'app_error', 'installation_setup_completed']);
