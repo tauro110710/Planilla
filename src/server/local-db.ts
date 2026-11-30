@@ -92,6 +92,12 @@ export function createFirstAdmin(username, passwordHash) {
     const count = db.prepare('SELECT COUNT(*) AS count FROM app_users').get().count;
     if (count > 0) return null;
     const result = db.prepare('INSERT INTO app_users (username, password_hash) VALUES (?, ?)').run(username.trim(), passwordHash);
+    const now = new Date().toISOString();
+    // Create administrator and trial metadata atomically, so an interrupted
+    // first-install flow cannot leave a configured app with an expired trial.
+    db.prepare("INSERT OR IGNORE INTO app_state (key,value) VALUES ('trial_started_at',?)").run(now);
+    db.prepare("INSERT OR IGNORE INTO app_state (key,value) VALUES ('trial_days','5')").run();
+    db.prepare("INSERT OR IGNORE INTO app_state (key,value) VALUES ('license_status','trial')").run();
     return Number(result.lastInsertRowid);
   });
   return tx();
