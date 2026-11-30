@@ -21,6 +21,7 @@ let backendReady = false;
 let isQuitting = false;
 
 app.setName(PRODUCT_NAME);
+app.setAppUserModelId('com.sicoven.planillaart177');
 const dataDirectory = path.join(app.getPath('appData'), PRODUCT_NAME);
 app.setPath('userData', dataDirectory);
 
