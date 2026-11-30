@@ -48,7 +48,6 @@ import {
   applyDispatchToRows,
   DispatchLineRequest,
   extractProductsFromPlanillaRows,
-  normalizeInventoryProduct,
 } from './utils/inventoryDispatch';
 
 type ActiveView = 'editor' | 'inventory' | 'scanner' | 'history' | 'settings';
@@ -57,6 +56,7 @@ export default function App() {
   const [sessionUser, setSessionUser] = useState<string | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [dataLoaded, setDataLoaded] = useState(false);
+  const [licenseInfo, setLicenseInfo] = useState<{expiresAt: string | null; remainingDays: number; expired: boolean; trialDays: number} | null>(null);
   const [activeView, setActiveView] = useState<ActiveView>('editor');
   const [companySettings, setCompanySettings] = useState<CompanySettings>({ empresa: '', rif: '', alwaysOverrideOnScan: true });
   const [doc, setDoc] = useState<PlanillaDocument>(() => createEmptyDocument());
@@ -121,6 +121,11 @@ export default function App() {
   useEffect(() => { if (sessionUser && dataLoaded) void writeLocalDbState('cost_basis', costBasis).catch(e => setFeedback(e.message)); }, [sessionUser, dataLoaded, costBasis]);
   useEffect(() => { if (sessionUser && dataLoaded) void writeLocalDbState('auto_calculate', autoCalculate).catch(e => setFeedback(e.message)); }, [sessionUser, dataLoaded, autoCalculate]);
   useEffect(() => { if (sessionUser && dataLoaded) void writeLocalDbState('export_options', exportOptions).catch(e => setFeedback(e.message)); }, [sessionUser, dataLoaded, exportOptions]);
+
+  useEffect(() => {
+    if (!sessionUser) { setLicenseInfo(null); return; }
+    fetch('/api/licensing/license-status').then(r => r.json()).then(data => setLicenseInfo(data)).catch(() => setLicenseInfo(null));
+  }, [sessionUser]);
 
   const showFeedback = (msg: string) => {
     setFeedback(msg);
@@ -638,6 +643,16 @@ export default function App() {
   if (!authChecked) return <div className="min-h-screen flex items-center justify-center text-sm text-slate-600">Verificando sesión local...</div>;
   if (!sessionUser) return <LoginPage onLogin={handleLogin} onSetupAdmin={handleSetupAdmin} />;
   if (!dataLoaded) return <div className="min-h-screen flex items-center justify-center text-sm text-slate-600">Cargando datos desde SQLite local...</div>;
+  if (licenseInfo?.expired) return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="max-w-md w-full bg-white border border-slate-200 p-7 text-center space-y-4">
+        <h1 className="text-xl font-bold">Prueba de Planilla 177 finalizada</h1>
+        <p className="text-sm text-slate-600">La prueba de 5 días ha vencido. Sus datos permanecen en esta computadora, dentro de SQLite local.</p>
+        <a href="https://crm-sicoven.vercel.app/" target="_blank" rel="noreferrer" className="inline-flex w-full justify-center px-4 py-3 bg-slate-900 text-white text-sm font-semibold rounded-md">VER PLANES</a>
+        <button type="button" onClick={handleLogout} className="text-sm text-slate-600 underline">Cerrar sesión</button>
+      </div>
+    </div>
+  );
 
   const navigateTo = (view: ActiveView) => {
     setActiveView(view);
@@ -819,6 +834,7 @@ export default function App() {
         )}
       </header>
 
+      {licenseInfo && <div className="mx-3 sm:mx-6 mt-3 flex flex-wrap items-center justify-between gap-2 border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"><span>Prueba gratuita: {licenseInfo.remainingDays} día(s) restante(s) · vence {licenseInfo.expiresAt ? new Date(licenseInfo.expiresAt).toLocaleDateString('es-VE') : '—'}</span><a href="https://crm-sicoven.vercel.app/" target="_blank" rel="noreferrer" className="font-bold underline whitespace-nowrap">VER PLANES</a></div>}
       <main className="flex-1 w-full max-w-[1440px] min-w-0 mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4">
         {activeView === 'editor' && (
           <>
