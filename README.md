@@ -19,7 +19,7 @@ Descargue y ejecute `Planilla-Art177-Setup-vX.Y.Z.exe`. El instalador crea los a
 
 ## Desarrollo
 
-Requiere Bun y Windows para construir el instalador de Windows.
+Requiere Bun 1.4.5 y Windows para construir el instalador de Windows. SQLite se ejecuta con el motor integrado `bun:sqlite`, sin módulos nativos externos.
 
 ```bash
 bun install
