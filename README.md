@@ -1,9 +1,9 @@
 # Planilla Art.177
 
-Aplicación local para el Control de Entradas y Salidas de Inventarios (Art. 177 Reglamento ISLR).
+**Planilla Art.177** — Aplicación local para el Control de Entradas y Salidas de Inventarios (Art. 177 Reglamento ISLR).
 
 ## Datos y privacidad
-- **SQLite local exclusivamente**: base `planilla177.sqlite3` ubicada en `~/.planilla177` (o `PLANILLA_DATA_DIR` si se configura).
+- **SQLite local exclusivamente**: base `planilla-art-177.sqlite3` ubicada en `~/.planilla-art-177` (o `PLANILLA_DATA_DIR` si se configura).
 - El servidor escucha únicamente en `127.0.0.1`, no expone la aplicación a la red local.
 - No usa localStorage ni IndexedDB como fuente de datos operativa.
 - No contiene catálogo de inventario de demostración ni planilla de muestra.
