@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, dialog, shell } = require('electron');
+const { app, BrowserWindow, dialog, shell, ipcMain, safeStorage } = require('electron');
 const { spawn } = require('node:child_process');
 const http = require('node:http');
 const net = require('node:net');
@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { startUpdateChecks } = require('./updater.cjs');
+const { createLicensing } = require('./licensing.cjs');
 
 const PRODUCT_NAME = 'Planilla Art.177';
 const APP_ROOT = app.isPackaged ? app.getAppPath() : path.resolve(__dirname, '..');
@@ -20,6 +21,7 @@ let backendErrorOutput = '';
 let backendSpawnError = null;
 let backendReady = false;
 let isQuitting = false;
+let licensing = null;
 
 app.setName(PRODUCT_NAME);
 app.setAppUserModelId('com.sicoven.planillaart177');
@@ -148,6 +150,7 @@ function createMainWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      preload: path.join(__dirname, 'preload.cjs'),
     },
   });
 
@@ -169,6 +172,12 @@ function createMainWindow() {
 app.whenReady().then(async () => {
   if (!app.requestSingleInstanceLock()) return;
   try {
+    licensing = createLicensing({ app, safeStorage, shell });
+    await licensing.initialize();
+    ipcMain.handle('license:status', () => licensing.status());
+    ipcMain.handle('license:refresh', () => licensing.refresh(true));
+    ipcMain.handle('license:activate', (_event, key) => licensing.activate(key));
+    ipcMain.handle('license:open-plans', () => licensing.openPlans());
     await startBackend();
     createMainWindow();
     startUpdateChecks();
