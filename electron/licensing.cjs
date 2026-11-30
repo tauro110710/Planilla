@@ -76,12 +76,13 @@ function createLicensing(options = {}) {
       state = loaded;
       return { created: false };
     }
-    const timestamp = new Date(now()).toISOString();
+    const inheritedStart = Date.parse(options.initialTrialStartedAt || '');
+    const timestamp = Number.isFinite(inheritedStart) ? new Date(inheritedStart).toISOString() : new Date(now()).toISOString();
     state = {
       version: 1,
       installationId: crypto.randomUUID(),
       trialStartedAt: timestamp,
-      lastSeenAt: timestamp,
+      lastSeenAt: new Date(now()).toISOString(),
       licenseKey: null,
       licenseId: null,
       lastVerifiedAt: null,
