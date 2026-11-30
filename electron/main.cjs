@@ -141,7 +141,7 @@ async function startBackend() {
     throw new Error('No se encontró el servidor local de Planilla Art.177.');
   }
 
-  backend = spawn(process.execPath, [tsxCli, serverEntry], {
+  backend = spawn(process.execPath, ['--experimental-sqlite', tsxCli, serverEntry], {
     cwd: APP_ROOT,
     windowsHide: true,
     stdio: ['ignore', 'ignore', 'pipe'],
