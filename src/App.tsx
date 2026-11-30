@@ -699,6 +699,7 @@ export default function App() {
       <div className="max-w-md w-full bg-white border border-slate-200 p-7 text-center space-y-4">
         <h1 className="text-xl font-bold">Prueba de Planilla Art.177 finalizada</h1>
         <p className="text-sm text-slate-600">La prueba de 5 días ha vencido. Sus datos permanecen en esta computadora, dentro de SQLite local.</p>
+        <LicensePanel />
         <a href="https://crm-sicoven.vercel.app/" target="_blank" rel="noreferrer" className="inline-flex w-full justify-center px-4 py-3 bg-slate-900 text-white text-sm font-semibold rounded-md">VER PLANES</a>
         <button type="button" disabled={expiredBackupBusy} onClick={async () => {
           setExpiredBackupBusy(true);
