@@ -20,6 +20,7 @@ export const NumericCell: React.FC<NumericCellProps> = ({
 }) => {
   const [focused, setFocused] = useState(false);
   const [draft, setDraft] = useState('');
+  const [validationError, setValidationError] = useState(false);
 
   const formatted = isUnit ? formatUnitsVE(value) : formatNumberVE(value);
 
@@ -30,6 +31,7 @@ export const NumericCell: React.FC<NumericCellProps> = ({
   }, [formatted, focused]);
 
   const handleFocus = () => {
+    setValidationError(false);
     setFocused(true);
     setDraft(value !== null && value !== undefined ? String(value).replace('.', ',') : '');
   };
@@ -37,6 +39,12 @@ export const NumericCell: React.FC<NumericCellProps> = ({
   const commit = () => {
     setFocused(false);
     const parsed = parseFlexibleNumber(draft);
+    if (parsed !== null && parsed < 0) {
+      setValidationError(true);
+      setDraft(formatted);
+      return;
+    }
+    setValidationError(false);
     onChange(parsed);
   };
 
@@ -69,7 +77,8 @@ export const NumericCell: React.FC<NumericCellProps> = ({
         type="text"
         inputMode="decimal"
         aria-label={ariaLabel}
-        title={hasMismatch ? mismatchTitle : undefined}
+        aria-invalid={validationError}
+        title={validationError ? 'No se permiten valores negativos.' : hasMismatch ? mismatchTitle : undefined}
         value={activeText}
         onChange={(e) => setDraft(e.target.value)}
         onFocus={handleFocus}
@@ -79,6 +88,7 @@ export const NumericCell: React.FC<NumericCellProps> = ({
           hasMismatch ? 'bg-amber-50/80 text-amber-900' : 'text-slate-950'
         }`}
       />
+      {validationError && <span role="alert" className="col-start-1 row-start-2 px-1 text-[9px] text-red-700 text-right">No negativos</span>}
     </div>
   );
 };
