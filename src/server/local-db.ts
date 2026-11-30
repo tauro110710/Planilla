@@ -110,7 +110,7 @@ export function createFirstAdmin(username: string, passwordHash: string) {
 }
 
 export function findUser(username: string): {id:number;username:string;password_hash:string} | undefined {
-  return db.prepare('SELECT id, username, password_hash FROM app_users WHERE username = ? COLLATE NOCASE').get(username.trim());
+  return db.prepare('SELECT id, username, password_hash FROM app_users WHERE username = ? COLLATE NOCASE').get(username.trim()) as {id:number;username:string;password_hash:string} | undefined;
 }
 
 export function saveState(key: string, value: string) {
