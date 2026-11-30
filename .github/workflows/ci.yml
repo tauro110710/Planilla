@@ -63,6 +63,7 @@ jobs:
           @'
           @echo off
           cd /d "%~dp0"
+          set NODE_ENV=production
           bun.exe run start
           pause
           '@ | Set-Content -Encoding ASCII (Join-Path $root "Iniciar-Planilla177.bat")
