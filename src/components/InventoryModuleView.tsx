@@ -40,6 +40,7 @@ const CATEGORIES: ProductCategory[] = [
 
 interface QueueItem {
   productId: string;
+  section: PlanillaSectionKey;
   quantity: number;
   unitCost: number;
 }
@@ -59,7 +60,6 @@ interface InventoryModuleViewProps {
   ) => void;
   onDeleteProduct: (id: string) => void;
   onImportFromPlanilla: () => void;
-  onLoadStarterCatalog: () => void;
   onDispatchToPlanilla: (
     items: DispatchLineRequest[],
     options: { mergeByProduct: boolean; updateCatalogStock: boolean }
@@ -76,7 +76,6 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
   onRegisterEntry,
   onDeleteProduct,
   onImportFromPlanilla,
-  onLoadStarterCatalog,
   onDispatchToPlanilla,
 }) => {
   const [search, setSearch] = useState('');
@@ -89,6 +88,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
   const [entryUnits, setEntryUnits] = useState('10');
   const [entryCost, setEntryCost] = useState('');
   const [entryNote, setEntryNote] = useState('');
+  const [entryError, setEntryError] = useState('');
 
   // New / Edit product form state
   const [formCodigo, setFormCodigo] = useState('');
@@ -102,6 +102,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
   // POS Dispatch Queue State
   const [targetSection, setTargetSection] = useState<PlanillaSectionKey>('salidas');
   const [queue, setQueue] = useState<QueueItem[]>([]);
+  const [queueError, setQueueError] = useState<string | null>(null);
   const [mergeByProduct, setMergeByProduct] = useState(true);
   const [updateCatalogStock, setUpdateCatalogStock] = useState(true);
 
@@ -147,13 +148,18 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
     setEntryUnits('10');
     setEntryCost(String(product.costoUnit).replace('.', ','));
     setEntryNote('');
+    setEntryError('');
   };
 
   const handleSaveEntry = (e: React.FormEvent, product: InventoryProduct) => {
     e.preventDefault();
-    const qty = parseFlexibleNumber(entryUnits) ?? 0;
-    const cost = parseFlexibleNumber(entryCost) ?? 0;
-    if (qty <= 0) return;
+    const qty = parseFlexibleNumber(entryUnits);
+    const cost = parseFlexibleNumber(entryCost);
+    if (qty === null || cost === null || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(cost) || cost < 0) {
+      setEntryError('Ingrese una cantidad mayor que cero y un costo numérico válido (cero o mayor).');
+      return;
+    }
+    setEntryError('');
     onRegisterEntry(product.id, round2(qty), round2(cost), entryNote.trim() || undefined);
     setEntryProductId(null);
   };
@@ -167,13 +173,40 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
       return;
     }
 
-    const stock = parseFlexibleNumber(formStock) ?? 0;
-    const costoUnit = parseFlexibleNumber(formCosto) ?? 0;
-    const precioVenta = parseFlexibleNumber(formVenta) ?? costoUnit;
+    const stockParsed = parseFlexibleNumber(formStock);
+    const costoParsed = parseFlexibleNumber(formCosto);
+    const precioParsed = formVenta.trim() === '' ? null : parseFlexibleNumber(formVenta);
+    if (stockParsed === null || costoParsed === null || (formVenta.trim() !== '' && precioParsed === null)) {
+      setFormError('Ingrese valores numéricos válidos para stock y costo; el precio de venta puede dejarse vacío.');
+      return;
+    }
+    const stock = stockParsed;
+    const costoUnit = costoParsed;
+    const precioVenta = precioParsed ?? costoUnit;
+    if (!Number.isFinite(stock) || !Number.isFinite(costoUnit) || !Number.isFinite(precioVenta) ||
+        stock < 0 || costoUnit < 0 || precioVenta < 0) {
+      setFormError('Stock, costo y precio de venta deben ser valores válidos no negativos.');
+      return;
+    }
+
+    let codigo = formCodigo.trim();
+    if (!codigo) {
+      let sequence = products.length + 1;
+      do {
+        codigo = `ART-${String(sequence++).padStart(3, '0')}`;
+      } while (products.some((p) => p.codigo.trim().toLowerCase() === codigo.toLowerCase()));
+    }
+    const duplicateCode = products.some(
+      (p) => p.id !== editingId && codigo !== '' && p.codigo.trim().toLowerCase() === codigo.toLowerCase()
+    );
+    if (duplicateCode) {
+      setFormError('Ese código ya existe en el inventario. Use un código único.');
+      return;
+    }
 
     if (editingId) {
       onUpdateProduct(editingId, {
-        codigo: formCodigo.trim(),
+        codigo,
         descripcion: formDesc.trim(),
         categoria: formCat,
         stock: round2(stock),
@@ -182,8 +215,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
       });
     } else {
       onAddProduct({
-        codigo:
-          formCodigo.trim() || `ART-${String(products.length + 1).padStart(3, '0')}`,
+        codigo,
         descripcion: formDesc.trim(),
         categoria: formCat,
         stock: round2(stock),
@@ -211,10 +243,14 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
 
   const addToQueue = (product: InventoryProduct) => {
     setQueue((prev) => {
-      const existing = prev.find((item) => item.productId === product.id);
+      const existing = prev.find((item) => item.productId === product.id && item.section === targetSection);
       if (existing) {
+        if (targetSection === 'existenciaInicial' || targetSection === 'inventarioFinal') {
+          // Snapshot quantities are set values; repeated selection must not increment them.
+          return prev;
+        }
         return prev.map((item) =>
-          item.productId === product.id
+          item.productId === product.id && item.section === targetSection
             ? { ...item, quantity: round2(item.quantity + 1) }
             : item
         );
@@ -229,6 +265,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
         ...prev,
         {
           productId: product.id,
+          section: targetSection,
           quantity: defaultQty,
           unitCost: getProductCostByBasis(product, costBasis),
         },
@@ -238,15 +275,16 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
 
   const updateQueueItem = (
     productId: string,
+    section: PlanillaSectionKey,
     patch: Partial<{ quantity: number; unitCost: number }>
   ) => {
     setQueue((prev) =>
-      prev.map((item) => (item.productId === productId ? { ...item, ...patch } : item))
+      prev.map((item) => (item.productId === productId && item.section === section ? { ...item, ...patch } : item))
     );
   };
 
-  const removeFromQueue = (productId: string) => {
-    setQueue((prev) => prev.filter((item) => item.productId !== productId));
+  const removeFromQueue = (productId: string, section: PlanillaSectionKey) => {
+    setQueue((prev) => prev.filter((item) => item.productId !== productId || item.section !== section));
   };
 
   const queueResolved = useMemo(() => {
@@ -270,10 +308,42 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
 
   const handleSubmitDispatch = () => {
     if (queueResolved.length === 0) return;
+    const invalid = queueResolved.some(
+      (item) => !Number.isFinite(item.quantity) || item.quantity <= 0 || !Number.isFinite(item.unitCost) || item.unitCost < 0
+    );
+    if (invalid) {
+      setQueueError('Revise las cantidades y costos: las unidades deben ser mayores que cero y los costos no pueden ser negativos.');
+      return;
+    }
+    if (
+      updateCatalogStock &&
+      queueResolved.some((item) => updateCatalogStock && ['salidas', 'autoconsumo', 'retiros'].includes(item.section))
+    ) {
+      const outgoingByProduct = new Map<string, number>();
+      for (const item of queueResolved) {
+        if (['salidas', 'autoconsumo', 'retiros'].includes(item.section)) {
+          outgoingByProduct.set(item.productId, (outgoingByProduct.get(item.productId) ?? 0) + item.quantity);
+        }
+      }
+      const insufficient = queueResolved.filter((item) =>
+        outgoingByProduct.has(item.productId) &&
+        queueResolved.findIndex((candidate) => candidate.productId === item.productId) === queueResolved.indexOf(item) &&
+        (outgoingByProduct.get(item.productId) ?? 0) > item.product.stock
+      );
+      if (insufficient.length > 0) {
+        setQueueError(
+          'Stock insuficiente: ' +
+            insufficient.map((item) => `${item.product.descripcion} (disponible: ${formatUnitsVE(item.product.stock)})`).join('; ') +
+            '. Ajuste las cantidades o desactive la actualización del stock del catálogo.'
+        );
+        return;
+      }
+    }
+    setQueueError(null);
 
     const dispatchItems: DispatchLineRequest[] = queueResolved.map((item) => ({
       product: item.product,
-      section: targetSection,
+      section: item.section,
       quantity: item.quantity,
       unitCost: item.unitCost,
     }));
@@ -284,7 +354,9 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
     });
 
     setQueue([]);
+    setQueueError(null);
   };
+
 
   const currentSectionMeta = PLANILLA_SECTION_OPTIONS.find(
     (s) => s.key === targetSection
@@ -351,6 +423,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
             onSubmit={handleSaveProduct}
             className="bg-slate-50 border border-slate-300 p-4 space-y-3"
           >
+            {entryError && <p role="alert" className="text-xs text-red-700 font-medium">{entryError}</p>}
             <div className="flex items-center justify-between">
               <h2 className="text-xs font-bold text-slate-900">
                 {editingId ? 'Editar Producto o Servicio' : 'Registrar Nuevo Producto o Servicio'}
@@ -590,8 +663,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
               Su catálogo POS de repuestos, lubricantes y servicios está vacío
             </p>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Registre sus productos manualmente, impórtelos desde la planilla que ya tiene
-              abierta o cargue un catálogo base del ramo automotriz para comenzar.
+              Registre sus productos manualmente o impórtelos desde la planilla que ya tiene abierta.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
               <button
@@ -600,13 +672,6 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                 className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-md hover:bg-slate-800"
               >
                 Registrar Primer Producto
-              </button>
-              <button
-                type="button"
-                onClick={onLoadStarterCatalog}
-                className="px-4 py-2 text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-md hover:bg-slate-50"
-              >
-                Cargar Catálogo de Ejemplo
               </button>
               {hasPlanillaRows && (
                 <button
@@ -654,7 +719,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                   </tr>
                 ) : (
                   filteredProducts.map((product) => {
-                    const inQueue = queue.some((q) => q.productId === product.id);
+                    const inQueue = queue.some((q) => q.productId === product.id && q.section === targetSection);
                     return (
                       <tr
                         key={product.id}
@@ -859,7 +924,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
           ) : (
             <div className="border border-slate-200 divide-y divide-slate-200 max-h-[280px] overflow-y-auto">
               {queueResolved.map((item) => (
-                <div key={item.productId} className="p-2.5 space-y-2 bg-white">
+                <div key={`${item.productId}-${item.section}`} className="p-2.5 space-y-2 bg-white">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-slate-900 truncate">
@@ -872,7 +937,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                     </div>
                     <button
                       type="button"
-                      onClick={() => removeFromQueue(item.productId)}
+                      onClick={() => removeFromQueue(item.productId, item.section)}
                       aria-label={`Quitar ${item.product.descripcion}`}
                       className="text-slate-400 hover:text-red-700 shrink-0"
                     >
@@ -892,7 +957,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                         value={item.quantity}
                         onChange={(e) => {
                           const val = Number(e.target.value);
-                          updateQueueItem(item.productId, {
+                          updateQueueItem(item.productId, item.section, {
                             quantity: Number.isFinite(val) && val >= 0 ? val : 0,
                           });
                         }}
@@ -910,7 +975,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                         value={item.unitCost}
                         onChange={(e) => {
                           const val = Number(e.target.value);
-                          updateQueueItem(item.productId, {
+                          updateQueueItem(item.productId, item.section, {
                             unitCost: Number.isFinite(val) && val >= 0 ? val : 0,
                           });
                         }}
@@ -957,6 +1022,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
         </div>
 
         <div className="pt-2 border-t border-slate-200 space-y-3">
+          {queueError && <div role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded">{queueError}</div>}
           <div className="flex items-center justify-between text-xs">
             <span className="text-slate-600 font-medium">Total a registrar</span>
             <span className="font-mono tabular-nums text-sm font-bold text-slate-950">

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Building2, Check, Copy, LogOut } from 'lucide-react';
+import { Building2, Check, Copy, LogOut, Download, Database, ShieldCheck } from 'lucide-react';
 import { CompanySettings } from '../types/planilla';
 
 interface SettingsViewProps {
@@ -21,15 +21,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 }) => {
   const [empresa, setEmpresa] = useState(settings.empresa);
   const [rif, setRif] = useState(settings.rif);
-  const [alwaysOverrideOnScan, setAlwaysOverrideOnScan] = useState(
-    settings.alwaysOverrideOnScan
-  );
   const [savedBanner, setSavedBanner] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupError, setBackupError] = useState<string | null>(null);
+  const [integrityBusy, setIntegrityBusy] = useState(false);
+  const [integrityResult, setIntegrityResult] = useState<{ok: boolean; message: string; checkedAt?: string} | null>(null);
 
   useEffect(() => {
     setEmpresa(settings.empresa);
     setRif(settings.rif);
-    setAlwaysOverrideOnScan(settings.alwaysOverrideOnScan);
   }, [settings]);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -37,7 +37,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     onSaveSettings({
       empresa: empresa.trim(),
       rif: rif.trim().toUpperCase(),
-      alwaysOverrideOnScan,
     });
     setSavedBanner(true);
     window.setTimeout(() => setSavedBanner(false), 3000);
@@ -114,18 +113,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          <label className="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer select-none pt-1">
-            <input
-              type="checkbox"
-              checked={alwaysOverrideOnScan}
-              onChange={(e) => setAlwaysOverrideOnScan(e.target.checked)}
-              className="mt-0.5 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
-            />
-            <span>
-              Aplicar siempre este Nombre y RIF aunque se importe una imagen escaneada (OCR)
-            </span>
-          </label>
-
           {savedBanner && (
             <div
               role="status"
@@ -177,6 +164,72 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               CONTROL DE ENTRADAS Y SALIDAS DE INVENTARIOS · 177 REGLAMENTO DE LA LEY DE ISLR
             </p>
           </div>
+        </div>
+
+        {/* SQLite integrity verification */}
+        <div className="bg-white border border-slate-200 p-4 sm:p-5 space-y-3">
+          <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
+            <ShieldCheck className="w-4 h-4 text-slate-600 shrink-0" />
+            <h2 className="text-xs font-bold text-slate-900">Integridad de la base de datos</h2>
+          </div>
+          <p className="text-xs text-slate-600">Ejecute una comprobación de SQLite para detectar inconsistencias en el archivo local antes de realizar respaldos.</p>
+          {integrityResult && <p role="status" className={`text-xs font-medium ${integrityResult.ok ? 'text-emerald-700' : 'text-red-700'}`}>{integrityResult.message}{integrityResult.checkedAt ? ` · ${new Date(integrityResult.checkedAt).toLocaleString('es-VE')}` : ''}</p>}
+          <button type="button" disabled={integrityBusy} onClick={async () => {
+            setIntegrityBusy(true);
+            setIntegrityResult(null);
+            try {
+              const response = await fetch('/api/auth/database/integrity');
+              const result = await response.json();
+              if (!response.ok) throw new Error(result.message || 'No se pudo verificar SQLite.');
+              setIntegrityResult(result);
+            } catch (error) {
+              setIntegrityResult({ ok: false, message: error instanceof Error ? error.message : 'Error de integridad.' });
+            } finally {
+              setIntegrityBusy(false);
+            }
+          }} className="inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-white bg-slate-900 rounded-md hover:bg-slate-800 disabled:opacity-50">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>{integrityBusy ? 'Verificando…' : 'Verificar integridad SQLite'}</span>
+          </button>
+        </div>
+
+        {/* Local database backup */}
+        <div className="bg-white border border-slate-200 p-4 sm:p-5 space-y-3">
+          <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
+            <Database className="w-4 h-4 text-slate-600 shrink-0" />
+            <h2 className="text-xs font-bold text-slate-900">Respaldo de datos locales</h2>
+          </div>
+          <p className="text-xs text-slate-600">Descargue una copia de la base SQLite completa. El respaldo contiene sus planillas, inventario y configuración. Guárdelo en un lugar seguro.</p>
+          {backupError && <p role="alert" className="text-xs text-red-700">{backupError}</p>}
+          <button
+            type="button"
+            disabled={backupBusy}
+            onClick={async () => {
+              setBackupBusy(true);
+              setBackupError(null);
+              try {
+                const response = await fetch('/api/auth/backup/download');
+                if (!response.ok) throw new Error('El servidor no pudo generar el respaldo.');
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+                const anchor = document.createElement('a');
+                anchor.href = url;
+                anchor.download = `Planilla177-backup-${new Date().toISOString().slice(0,10)}.sqlite3`;
+                document.body.appendChild(anchor);
+                anchor.click();
+                anchor.remove();
+                window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+              } catch (error) {
+                setBackupError(error instanceof Error ? error.message : 'No se pudo descargar el respaldo.');
+              } finally {
+                setBackupBusy(false);
+              }
+            }}
+            className="inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-white bg-slate-900 rounded-md hover:bg-slate-800 disabled:opacity-50"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>{backupBusy ? 'Generando respaldo…' : 'Descargar copia SQLite'}</span>
+          </button>
         </div>
 
         {/* Active Session Box */}

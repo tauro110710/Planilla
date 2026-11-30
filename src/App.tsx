@@ -1,18 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Download,
   FileDown,
   FileSpreadsheet,
   LogOut,
   Menu,
   Plus,
   Save,
-  ScanLine,
   Search,
   RotateCcw,
   X,
 } from 'lucide-react';
 import { OfficialPlanillaGrid } from './components/OfficialPlanillaGrid';
-import { ImageScannerView } from './components/ImageScannerView';
 import { SavedPeriodsView } from './components/SavedPeriodsView';
 import { InventoryModuleView } from './components/InventoryModuleView';
 import { QuickPosDispatchBar } from './components/QuickPosDispatchBar';
@@ -46,135 +45,31 @@ import { exportPlanillaToExcel } from './utils/exportExcel';
 import { exportPlanillaToPdf } from './utils/exportPdf';
 import {
   applyDispatchToRows,
-  createStarterCatalog,
   DispatchLineRequest,
   extractProductsFromPlanillaRows,
-  normalizeInventoryProduct,
 } from './utils/inventoryDispatch';
 
-type ActiveView = 'editor' | 'inventory' | 'scanner' | 'history' | 'settings';
+type ActiveView = 'editor' | 'inventory' | 'history' | 'settings';
 
-const DRAFT_STORAGE_KEY = 'planilla177_draft_v1';
-const HISTORY_STORAGE_KEY = 'planilla177_history_v1';
-const INVENTORY_STORAGE_KEY = 'planilla177_inventory_v1';
-const COST_BASIS_STORAGE_KEY = 'planilla177_cost_basis_v1';
-const SESSION_STORAGE_KEY = 'planilla177_session_v1';
-const COMPANY_SETTINGS_STORAGE_KEY = 'planilla177_company_settings_v1';
-
-function loadCompanySettings(): CompanySettings {
-  try {
-    const raw = localStorage.getItem(COMPANY_SETTINGS_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<CompanySettings>;
-      return {
-        empresa: typeof parsed.empresa === 'string' ? parsed.empresa : '',
-        rif: typeof parsed.rif === 'string' ? parsed.rif : '',
-        alwaysOverrideOnScan:
-          typeof parsed.alwaysOverrideOnScan === 'boolean'
-            ? parsed.alwaysOverrideOnScan
-            : true,
-      };
-    }
-  } catch {
-    // Ignore invalid storage
-  }
-  return {
-    empresa: '',
-    rif: '',
-    alwaysOverrideOnScan: true,
-  };
-}
-
-function loadInitialDraft(defaultCompany: CompanySettings): PlanillaDocument {
-  try {
-    const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as PlanillaDocument;
-      if (parsed && parsed.header && Array.isArray(parsed.rows)) {
-        return {
-          ...parsed,
-          header: {
-            ...parsed.header,
-            empresa: parsed.header.empresa || defaultCompany.empresa,
-            rif: parsed.header.rif || defaultCompany.rif,
-          },
-        };
-      }
-    }
-  } catch {
-    // Ignore invalid storage
-  }
-  return createEmptyDocument({
-    empresa: defaultCompany.empresa,
-    rif: defaultCompany.rif,
-  });
-}
-
-function loadHistory(): PlanillaDocument[] {
-  try {
-    const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as PlanillaDocument[];
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch {
-    // Ignore invalid storage
-  }
-  return [];
-}
-
-function loadInventory(): InventoryProduct[] {
-  try {
-    const raw = localStorage.getItem(INVENTORY_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Array<
-        Partial<InventoryProduct> & { id: string; descripcion: string }
-      >;
-      if (Array.isArray(parsed)) {
-        return parsed.map(normalizeInventoryProduct);
-      }
-    }
-  } catch {
-    // Ignore invalid storage
-  }
-  return [];
-}
-
-function loadCostBasis(): CostBasis {
-  try {
-    const raw = localStorage.getItem(COST_BASIS_STORAGE_KEY);
-    if (raw === 'precio_costo' || raw === 'cpp') return raw;
-  } catch {
-    // Ignore
-  }
-  return 'cpp';
-}
-
-function loadSessionUser(): string | null {
-  try {
-    const raw = localStorage.getItem(SESSION_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as { username?: string };
-      if (parsed?.username) return parsed.username;
-    }
-  } catch {
-    // Ignore
-  }
-  return null;
-}
+// Serialize SQLite writes per key so stale requests cannot overwrite newer state.
+const localStateWriteQueues = new Map<string, Promise<void>>();
 
 export default function App() {
-  const [sessionUser, setSessionUser] = useState<string | null>(loadSessionUser);
+  const [sessionUser, setSessionUser] = useState<string | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [dataLoaded, setDataLoaded] = useState(false);
+  const [dataLoadError, setDataLoadError] = useState<string | null>(null);
+  const [licenseInfo, setLicenseInfo] = useState<{expiresAt: string | null; remainingDays: number; expired: boolean; trialDays: number} | null>(null);
+  const [licenseChecked, setLicenseChecked] = useState(false);
+  const [licenseError, setLicenseError] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<ActiveView>('editor');
-  const [companySettings, setCompanySettings] = useState<CompanySettings>(loadCompanySettings);
-  const [doc, setDoc] = useState<PlanillaDocument>(() =>
-    loadInitialDraft(loadCompanySettings())
-  );
-  const [savedDocs, setSavedDocs] = useState<PlanillaDocument[]>(loadHistory);
-  const [products, setProducts] = useState<InventoryProduct[]>(loadInventory);
+  const [companySettings, setCompanySettings] = useState<CompanySettings>({ empresa: '', rif: '' });
+  const [doc, setDoc] = useState<PlanillaDocument>(() => createEmptyDocument());
+  const [savedDocs, setSavedDocs] = useState<PlanillaDocument[]>([]);
+  const [products, setProducts] = useState<InventoryProduct[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [autoCalculate, setAutoCalculate] = useState(true);
-  const [costBasis, setCostBasis] = useState<CostBasis>(loadCostBasis);
+  const [costBasis, setCostBasis] = useState<CostBasis>('cpp');
   const [exportOptions, setExportOptions] = useState<ExportOptions>({
     includeTotalsRow: true,
     padBlankRows: true,
@@ -183,49 +78,92 @@ export default function App() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isExportingExcel, setIsExportingExcel] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [expiredBackupBusy, setExpiredBackupBusy] = useState(false);
+  const [expiredBackupError, setExpiredBackupError] = useState<string | null>(null);
+
+  const readStored = (value: unknown, fallback: unknown) => {
+    if (typeof value !== 'string') return fallback;
+    try { return JSON.parse(value); } catch { return fallback; }
+  };
+  const writeLocalDbState = async (key: string, value: unknown) => {
+    const previous = localStateWriteQueues.get(key) ?? Promise.resolve();
+    const current = previous.catch(() => undefined).then(async () => {
+      const response = await fetch('/api/auth/app-data/' + key, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ value }),
+      });
+      if (!response.ok) throw new Error('No se pudo guardar en SQLite local.');
+    });
+    localStateWriteQueues.set(key, current);
+    try {
+      await current;
+    } finally {
+      if (localStateWriteQueues.get(key) === current) localStateWriteQueues.delete(key);
+    }
+  };
 
   useEffect(() => {
-    try {
-      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(doc));
-    } catch {
-      // Ignore quota errors
-    }
-  }, [doc]);
+    fetch('/api/auth/session').then(r => r.json()).then(data => {
+      if (data.authenticated && data.user?.username) setSessionUser(data.user.username);
+    }).catch(() => {}).finally(() => setAuthChecked(true));
+  }, []);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(savedDocs));
-    } catch {
-      // Ignore quota errors
-    }
-  }, [savedDocs]);
+    if (!sessionUser) { setDataLoaded(false); return; }
+    let cancelled = false;
+    fetch('/api/auth/app-data').then(async response => {
+      if (!response.ok) throw new Error('No se pudo cargar la base SQLite local.');
+      const data = await response.json();
+      if (cancelled) return;
+      const state = data.state || {};
+      const settings = readStored(state.company_settings, { empresa: '', rif: '' }) as CompanySettings;
+      setCompanySettings(settings);
+      setDoc(readStored(state.draft, createEmptyDocument(settings)) as PlanillaDocument);
+      setSavedDocs(readStored(state.history, []) as PlanillaDocument[]);
+      setProducts(readStored(state.inventory, []) as InventoryProduct[]);
+      setCostBasis(readStored(state.cost_basis, 'cpp') as CostBasis);
+      setAutoCalculate(readStored(state.auto_calculate, true) as boolean);
+      setExportOptions(readStored(state.export_options, { includeTotalsRow: true, padBlankRows: true, minRowsPerSheet: 27 }) as ExportOptions);
+      setDataLoaded(true);
+    }).catch(error => { if (!cancelled) setDataLoadError(error instanceof Error ? error.message : 'Error leyendo SQLite local.'); });
+    return () => { cancelled = true; };
+  }, [sessionUser]);
+
+  useEffect(() => { if (sessionUser && dataLoaded) void writeLocalDbState('draft', doc).catch(e => setFeedback(e.message)); }, [sessionUser, dataLoaded, doc]);
+  useEffect(() => { if (sessionUser && dataLoaded) void writeLocalDbState('history', savedDocs).catch(e => setFeedback(e.message)); }, [sessionUser, dataLoaded, savedDocs]);
+  useEffect(() => { if (sessionUser && dataLoaded) void writeLocalDbState('inventory', products).catch(e => setFeedback(e.message)); }, [sessionUser, dataLoaded, products]);
+  useEffect(() => { if (sessionUser && dataLoaded) void writeLocalDbState('company_settings', companySettings).catch(e => setFeedback(e.message)); }, [sessionUser, dataLoaded, companySettings]);
+  useEffect(() => { if (sessionUser && dataLoaded) void writeLocalDbState('cost_basis', costBasis).catch(e => setFeedback(e.message)); }, [sessionUser, dataLoaded, costBasis]);
+  useEffect(() => { if (sessionUser && dataLoaded) void writeLocalDbState('auto_calculate', autoCalculate).catch(e => setFeedback(e.message)); }, [sessionUser, dataLoaded, autoCalculate]);
+  useEffect(() => { if (sessionUser && dataLoaded) void writeLocalDbState('export_options', exportOptions).catch(e => setFeedback(e.message)); }, [sessionUser, dataLoaded, exportOptions]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(INVENTORY_STORAGE_KEY, JSON.stringify(products));
-    } catch {
-      // Ignore quota errors
+    if (!sessionUser) {
+      setLicenseInfo(null);
+      setLicenseChecked(false);
+      setLicenseError(null);
+      return;
     }
-  }, [products]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(COST_BASIS_STORAGE_KEY, costBasis);
-    } catch {
-      // Ignore quota errors
-    }
-  }, [costBasis]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        COMPANY_SETTINGS_STORAGE_KEY,
-        JSON.stringify(companySettings)
-      );
-    } catch {
-      // Ignore quota errors
-    }
-  }, [companySettings]);
+    let cancelled = false;
+    setLicenseChecked(false);
+    setLicenseError(null);
+    fetch('/api/licensing/license-status')
+      .then(async response => {
+        if (!response.ok) throw new Error('No se pudo verificar el estado de licencia local.');
+        const data = await response.json();
+        if (typeof data.expired !== 'boolean' || typeof data.remainingDays !== 'number') throw new Error('Respuesta de licencia inválida.');
+        if (!cancelled) setLicenseInfo(data);
+      })
+      .catch(error => {
+        if (!cancelled) {
+          setLicenseInfo(null);
+          setLicenseError(error instanceof Error ? error.message : 'Error verificando licencia local.');
+        }
+      })
+      .finally(() => { if (!cancelled) setLicenseChecked(true); });
+    return () => { cancelled = true; };
+  }, [sessionUser]);
 
   const showFeedback = (msg: string) => {
     setFeedback(msg);
@@ -390,57 +328,6 @@ export default function App() {
     showFeedback('Período guardado en el historial');
   };
 
-  const handleApplyExtracted = (
-    extractedHeader: PlanillaHeader,
-    extractedRows: PlanillaRow[],
-    mode: 'replace' | 'append'
-  ) => {
-    setDoc((prev) => {
-      if (mode === 'replace') {
-        const empresa = companySettings.alwaysOverrideOnScan
-          ? companySettings.empresa || extractedHeader.empresa || prev.header.empresa
-          : extractedHeader.empresa || prev.header.empresa || companySettings.empresa;
-        const rif = companySettings.alwaysOverrideOnScan
-          ? companySettings.rif || extractedHeader.rif || prev.header.rif
-          : extractedHeader.rif || prev.header.rif || companySettings.rif;
-
-        return {
-          ...prev,
-          updatedAt: new Date().toISOString(),
-          header: {
-            empresa,
-            rif,
-            periodoDesde: extractedHeader.periodoDesde || prev.header.periodoDesde,
-            periodoHasta: extractedHeader.periodoHasta || prev.header.periodoHasta,
-          },
-          rows: extractedRows.length > 0 ? extractedRows : [createEmptyRow(0)],
-        };
-      }
-
-      const existingFilled = prev.rows.filter(rowHasData);
-      const empresa = companySettings.alwaysOverrideOnScan
-        ? companySettings.empresa || prev.header.empresa || extractedHeader.empresa
-        : prev.header.empresa || extractedHeader.empresa || companySettings.empresa;
-      const rif = companySettings.alwaysOverrideOnScan
-        ? companySettings.rif || prev.header.rif || extractedHeader.rif
-        : prev.header.rif || extractedHeader.rif || companySettings.rif;
-
-      return {
-        ...prev,
-        updatedAt: new Date().toISOString(),
-        header: {
-          empresa,
-          rif,
-          periodoDesde: prev.header.periodoDesde || extractedHeader.periodoDesde,
-          periodoHasta: prev.header.periodoHasta || extractedHeader.periodoHasta,
-        },
-        rows: [...existingFilled, ...extractedRows],
-      };
-    });
-    setActiveView('editor');
-    showFeedback(`Se importaron ${extractedRows.length} artículos desde la imagen`);
-  };
-
   // POS Inventory Handlers
   const handleAddProduct = (
     newProd: Omit<InventoryProduct, 'id' | 'updatedAt' | 'cpp' | 'entradas'>
@@ -483,15 +370,17 @@ export default function App() {
         const nextStock = patch.stock !== undefined ? patch.stock : p.stock;
         const nextEntradas =
           p.entradas.length <= 1 && (patch.costoUnit !== undefined || patch.stock !== undefined)
-            ? [
-                {
-                  id: p.entradas[0]?.id ?? `init-${p.id}`,
-                  fecha: p.entradas[0]?.fecha ?? new Date().toISOString().slice(0, 10),
-                  unidades: nextStock > 0 ? nextStock : 1,
-                  costoUnitario: nextCostoUnit,
-                  nota: p.entradas[0]?.nota ?? 'Costo base',
-                },
-              ]
+            ? nextStock > 0
+              ? [
+                  {
+                    id: p.entradas[0]?.id ?? `init-${p.id}`,
+                    fecha: p.entradas[0]?.fecha ?? new Date().toISOString().slice(0, 10),
+                    unidades: nextStock,
+                    costoUnitario: nextCostoUnit,
+                    nota: p.entradas[0]?.nota ?? 'Costo base',
+                  },
+                ]
+              : []
             : p.entradas;
         return {
           ...p,
@@ -561,33 +450,28 @@ export default function App() {
     const extracted = extractProductsFromPlanillaRows(doc.rows);
     if (extracted.length === 0) return;
 
+    const isSameProduct = (a: InventoryProduct, b: InventoryProduct) => {
+      const codeA = a.codigo.trim().toLowerCase();
+      const codeB = b.codigo.trim().toLowerCase();
+      if (codeA && codeB) return codeA === codeB;
+      const descA = a.descripcion.trim().toLowerCase();
+      const descB = b.descripcion.trim().toLowerCase();
+      return Boolean(descA && descB && descA === descB);
+    };
+    const unique = extracted.filter((item, index) =>
+      !products.some((p) => isSameProduct(p, item)) &&
+      !extracted.slice(0, index).some((p) => isSameProduct(p, item))
+    );
     setProducts((prev) => {
-      const existingKeys = new Set(
-        prev.map((p) => `${p.codigo.toLowerCase()}::${p.descripcion.toLowerCase()}`)
-      );
-      const unique = extracted.filter(
-        (item) =>
-          !existingKeys.has(
-            `${item.codigo.toLowerCase()}::${item.descripcion.toLowerCase()}`
-          )
-      );
-      return [...unique, ...prev];
+      const newItems = unique.filter((item) => !prev.some((p) => isSameProduct(p, item)));
+      return [...newItems, ...prev];
     });
-    showFeedback(`Se importaron ${extracted.length} artículos de la planilla al catálogo POS`);
+    showFeedback(
+      unique.length > 0
+        ? `Se importaron ${unique.length} artículos nuevos al catálogo POS`
+        : 'No había artículos nuevos para importar: todos ya existen en el catálogo POS'
+    );
   };
-
-  const handleLoadStarterCatalog = () => {
-    setProducts((prev) => {
-      const starter = createStarterCatalog();
-      const existingNames = new Set(prev.map((p) => p.descripcion.toLowerCase()));
-      const additions = starter.filter(
-        (s) => !existingNames.has(s.descripcion.toLowerCase())
-      );
-      return [...prev, ...additions];
-    });
-    showFeedback('Catálogo base de repuestos, lubricantes y servicios cargado');
-  };
-
   const applyStockUpdates = (items: DispatchLineRequest[]) => {
     const today = new Date().toISOString().slice(0, 10);
     setProducts((prev) => {
@@ -618,8 +502,12 @@ export default function App() {
           ) {
             nextStock = round2(Math.max(0, nextStock - m.quantity));
           } else if (m.section === 'existenciaInicial') {
-            if (nextEntradas.length === 0) {
-              nextEntradas.push({
+            // Replace the prior opening-stock batch instead of leaving its old quantity in CPP.
+            nextEntradas = nextEntradas.filter(
+              (batch) => !['Stock inicial', 'Existencia inicial', 'Costo base'].includes(batch.nota ?? '')
+            );
+            if (m.quantity > 0) {
+              nextEntradas.unshift({
                 id: `ei-${Date.now()}`,
                 fecha: today,
                 unidades: m.quantity,
@@ -652,6 +540,22 @@ export default function App() {
     items: DispatchLineRequest[],
     options: { mergeByProduct: boolean; updateCatalogStock: boolean }
   ) => {
+    if (options.updateCatalogStock) {
+      const requestedByProduct = new Map<string, number>();
+      for (const item of items) {
+        if (['salidas', 'autoconsumo', 'retiros'].includes(item.section)) {
+          requestedByProduct.set(item.product.id, (requestedByProduct.get(item.product.id) ?? 0) + item.quantity);
+        }
+      }
+      const insufficient = items.find((item) => {
+        const total = requestedByProduct.get(item.product.id);
+        return total !== undefined && total > item.product.stock;
+      });
+      if (insufficient) {
+        showFeedback(`Stock insuficiente para "${insufficient.product.descripcion}". Disponible: ${formatNumberVE(insufficient.product.stock)}`);
+        return;
+      }
+    }
     setDoc((prev) => ({
       ...prev,
       updatedAt: new Date().toISOString(),
@@ -674,6 +578,15 @@ export default function App() {
   };
 
   const handleQuickDispatch = (item: DispatchLineRequest) => {
+    if (
+      ['salidas', 'autoconsumo', 'retiros'].includes(item.section) &&
+      item.quantity > item.product.stock
+    ) {
+      showFeedback(
+        `Stock insuficiente para "${item.product.descripcion}". Disponible: ${formatNumberVE(item.product.stock)}`
+      );
+      return;
+    }
     setDoc((prev) => ({
       ...prev,
       updatedAt: new Date().toISOString(),
@@ -732,30 +645,83 @@ export default function App() {
   const activeRows = useMemo(() => doc.rows.filter(rowHasData), [doc.rows]);
   const totals = useMemo(() => computePlanillaTotals(activeRows), [activeRows]);
 
-  const handleLogin = (username: string) => {
-    try {
-      localStorage.setItem(
-        SESSION_STORAGE_KEY,
-        JSON.stringify({ username, loggedInAt: new Date().toISOString() })
-      );
-    } catch {
-      // Ignore storage error
-    }
-    setSessionUser(username);
+  const handleLogin = async (username: string, password: string) => {
+    const response = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Credenciales incorrectas.');
+    setSessionUser(result.username);
   };
 
-  const handleLogout = () => {
-    try {
-      localStorage.removeItem(SESSION_STORAGE_KEY);
-    } catch {
-      // Ignore storage error
-    }
+  const handleSetupAdmin = async (username: string, password: string) => {
+    const response = await fetch('/api/auth/setup-admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'No se pudo crear administrador.');
+    setSessionUser(result.username);
+  };
+
+  const handleLogout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     setSessionUser(null);
+    setDataLoaded(false);
   };
 
-  if (!sessionUser) {
-    return <LoginPage onLogin={handleLogin} />;
-  }
+  if (!authChecked) return <div className="min-h-screen flex items-center justify-center text-sm text-slate-600">Verificando sesión local...</div>;
+  if (!sessionUser) return <LoginPage onLogin={handleLogin} onSetupAdmin={handleSetupAdmin} />;
+  if (dataLoadError && sessionUser && !dataLoaded) return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="max-w-md w-full bg-white border border-red-200 p-7 text-center space-y-4">
+        <h1 className="text-xl font-bold">No se pudo leer la base SQLite local</h1>
+        <p className="text-sm text-slate-600">{dataLoadError}</p>
+        <p className="text-xs text-slate-500">No se abrirá la aplicación con valores iniciales ni datos de demostración.</p>
+        <button type="button" onClick={() => window.location.reload()} className="inline-flex w-full justify-center px-4 py-3 bg-slate-900 text-white text-sm font-semibold rounded-md">Reintentar lectura</button>
+        <button type="button" onClick={handleLogout} className="text-sm text-slate-600 underline">Cerrar sesión</button>
+      </div>
+    </div>
+  );
+  if (sessionUser && !licenseChecked) return <div className="min-h-screen flex items-center justify-center text-sm text-slate-600">Verificando prueba/licencia local...</div>;
+  if (sessionUser && licenseError) return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="max-w-md w-full bg-white border border-amber-200 p-7 text-center space-y-4">
+        <h1 className="text-xl font-bold">No se pudo verificar la licencia</h1>
+        <p className="text-sm text-slate-600">{licenseError}</p>
+        <p className="text-xs text-slate-500">Por seguridad, Planilla no abrirá los módulos hasta confirmar el estado de la prueba o licencia. Sus datos SQLite permanecen en este equipo.</p>
+        <button type="button" onClick={() => window.location.reload()} className="inline-flex w-full justify-center px-4 py-3 bg-slate-900 text-white text-sm font-semibold rounded-md">Reintentar verificación</button>
+        <button type="button" onClick={handleLogout} className="text-sm text-slate-600 underline">Cerrar sesión</button>
+      </div>
+    </div>
+  );
+  if (licenseInfo?.expired) return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="max-w-md w-full bg-white border border-slate-200 p-7 text-center space-y-4">
+        <h1 className="text-xl font-bold">Prueba de Planilla 177 finalizada</h1>
+        <p className="text-sm text-slate-600">La prueba de 5 días ha vencido. Sus datos permanecen en esta computadora, dentro de SQLite local.</p>
+        <a href="https://crm-sicoven.vercel.app/" target="_blank" rel="noreferrer" className="inline-flex w-full justify-center px-4 py-3 bg-slate-900 text-white text-sm font-semibold rounded-md">VER PLANES</a>
+        <button type="button" disabled={expiredBackupBusy} onClick={async () => {
+          setExpiredBackupBusy(true);
+          setExpiredBackupError(null);
+          try {
+            const response = await fetch('/api/auth/backup/download');
+            if (!response.ok) throw new Error('No se pudo generar el respaldo. Verifique su sesión.');
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const anchor = document.createElement('a');
+            anchor.href = url;
+            anchor.download = `Planilla177-backup-${new Date().toISOString().slice(0,10)}.sqlite3`;
+            document.body.appendChild(anchor);
+            anchor.click();
+            anchor.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          } catch (error) {
+            setExpiredBackupError(error instanceof Error ? error.message : 'Error descargando respaldo.');
+          } finally {
+            setExpiredBackupBusy(false);
+          }
+        }} className="inline-flex w-full justify-center items-center gap-2 px-4 py-3 bg-white text-slate-900 border border-slate-300 text-sm font-semibold rounded-md disabled:opacity-50"><Download className="w-4 h-4"/>{expiredBackupBusy ? 'Generando respaldo…' : 'Descargar respaldo SQLite'}</button>
+        {expiredBackupError && <p role="alert" className="text-xs text-red-700">{expiredBackupError}</p>}
+        <button type="button" onClick={handleLogout} className="text-sm text-slate-600 underline">Cerrar sesión</button>
+      </div>
+    </div>
+  );
 
   const navigateTo = (view: ActiveView) => {
     setActiveView(view);
@@ -798,17 +764,7 @@ export default function App() {
             >
               Inventario POS
             </button>
-            <button
-              type="button"
-              onClick={() => navigateTo('scanner')}
-              className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${
-                activeView === 'scanner'
-                  ? 'text-slate-950 border-slate-950'
-                  : 'border-transparent hover:text-slate-950'
-              }`}
-            >
-              Escanear Imagen
-            </button>
+            
             <button
               type="button"
               onClick={() => navigateTo('history')}
@@ -890,17 +846,7 @@ export default function App() {
             >
               Inventario POS
             </button>
-            <button
-              type="button"
-              onClick={() => navigateTo('scanner')}
-              className={`px-3 py-2.5 rounded-md text-left border ${
-                activeView === 'scanner'
-                  ? 'bg-slate-900 text-white border-slate-900'
-                  : 'bg-slate-50 text-slate-700 border-slate-200'
-              }`}
-            >
-              Escanear Imagen
-            </button>
+            
             <button
               type="button"
               onClick={() => navigateTo('history')}
@@ -937,6 +883,7 @@ export default function App() {
         )}
       </header>
 
+      {licenseInfo && <div className="mx-3 sm:mx-6 mt-3 flex flex-wrap items-center justify-between gap-2 border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"><span>Prueba gratuita: {licenseInfo.remainingDays} día(s) restante(s) · vence {licenseInfo.expiresAt ? new Date(licenseInfo.expiresAt).toLocaleDateString('es-VE') : '—'}</span><a href="https://crm-sicoven.vercel.app/" target="_blank" rel="noreferrer" className="font-bold underline whitespace-nowrap">VER PLANES</a></div>}
       <main className="flex-1 w-full max-w-[1440px] min-w-0 mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4">
         {activeView === 'editor' && (
           <>
@@ -957,14 +904,7 @@ export default function App() {
                     <span>{isExportingExcel ? 'Generando...' : 'Exportar Excel'}</span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setActiveView('scanner')}
-                    className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
-                  >
-                    <ScanLine className="w-4 h-4" />
-                    <span>Subir Imagen (OCR)</span>
-                  </button>
+                  
 
                   <button
                     type="button"
@@ -1141,15 +1081,7 @@ export default function App() {
             onRegisterEntry={handleRegisterEntry}
             onDeleteProduct={handleDeleteProduct}
             onImportFromPlanilla={handleImportFromPlanilla}
-            onLoadStarterCatalog={handleLoadStarterCatalog}
             onDispatchToPlanilla={handleDispatchToPlanilla}
-          />
-        )}
-
-        {activeView === 'scanner' && (
-          <ImageScannerView
-            onApplyExtracted={handleApplyExtracted}
-            onCancel={() => setActiveView('editor')}
           />
         )}
 

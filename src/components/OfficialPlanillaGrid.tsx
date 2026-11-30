@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calculator, Trash2 } from 'lucide-react';
+import { Calculator, Trash2, CalendarDays } from 'lucide-react';
 import { PlanillaHeader, PlanillaRow } from '../types/planilla';
 import {
   computePlanillaTotals,
@@ -117,14 +117,17 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
             >
               DESDE:
             </label>
-            <input
-              id="seniat-desde"
-              type="text"
-              value={header.periodoDesde}
-              onChange={(e) => onHeaderChange({ periodoDesde: e.target.value })}
-              placeholder="DD/MM/AAAA"
-              className="w-36 border-b border-slate-900 bg-transparent px-1 py-0.5 font-mono text-xs text-slate-950 placeholder:text-slate-400 focus:outline-none focus:bg-sky-50"
-            />
+            <div className="relative inline-flex items-center">
+              <input
+                id="seniat-desde"
+                type="date"
+                value={toDateInputValue(header.periodoDesde)}
+                onChange={(e) => onHeaderChange({ periodoDesde: fromDateInputValue(e.target.value) })}
+                aria-label="Seleccionar fecha desde"
+                className="w-36 border-b border-slate-900 bg-transparent px-1 py-0.5 font-mono text-xs text-slate-950 focus:outline-none focus:bg-sky-50"
+              />
+              <CalendarDays className="pointer-events-none absolute right-1 h-3.5 w-3.5 text-slate-600" />
+            </div>
           </div>
           <div className="flex items-baseline gap-1.5">
             <label
@@ -133,14 +136,17 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
             >
               HASTA:
             </label>
-            <input
-              id="seniat-hasta"
-              type="text"
-              value={header.periodoHasta}
-              onChange={(e) => onHeaderChange({ periodoHasta: e.target.value })}
-              placeholder="DD/MM/AAAA"
-              className="w-36 border-b border-slate-900 bg-transparent px-1 py-0.5 font-mono text-xs text-slate-950 placeholder:text-slate-400 focus:outline-none focus:bg-sky-50"
-            />
+            <div className="relative inline-flex items-center">
+              <input
+                id="seniat-hasta"
+                type="date"
+                value={toDateInputValue(header.periodoHasta)}
+                onChange={(e) => onHeaderChange({ periodoHasta: fromDateInputValue(e.target.value) })}
+                aria-label="Seleccionar fecha hasta"
+                className="w-36 border-b border-slate-900 bg-transparent px-1 py-0.5 font-mono text-xs text-slate-950 focus:outline-none focus:bg-sky-50"
+              />
+              <CalendarDays className="pointer-events-none absolute right-1 h-3.5 w-3.5 text-slate-600" />
+            </div>
           </div>
         </div>
 

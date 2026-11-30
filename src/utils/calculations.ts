@@ -76,37 +76,62 @@ export function formatUnitsVE(value: number | null | undefined): string {
 }
 
 export function parseFlexibleNumber(raw: string): number | null {
-  const cleaned = raw.trim().replace(/\s+/g, '');
+  let cleaned = raw.trim().replace(/\\s+/g, '');
   if (!cleaned) return null;
+  const isParenthesizedNegative = cleaned.startsWith('(') && cleaned.endsWith(')');
+  if (isParenthesizedNegative) cleaned = cleaned.slice(1, -1);
+  cleaned = cleaned.replace(/^(?:USD|US\\$|\\$|EUR|€|VES|Bs\\.?|BsS\\.?|Bs\\.S\\.?)+/i, '')
+    .replace(/(?:USD|US\\$|\\$|EUR|€|VES|Bs\\.?|BsS\\.?|Bs\\.S\\.?)+$/i, '');
+  if (!cleaned || !/^[+-]?[\\d.,]+$/.test(cleaned)) return null;
 
-  const hasComma = cleaned.includes(',');
-  const hasDot = cleaned.includes('.');
+  const sign = cleaned.startsWith('-') ? -1 : 1;
+  const unsigned = cleaned.replace(/^[+-]/, '');
+  const commaCount = (unsigned.match(/,/g) ?? []).length;
+  const dotCount = (unsigned.match(/\\./g) ?? []).length;
+  let normalized = unsigned;
 
-  let normalized = cleaned;
-  if (hasComma && hasDot) {
-    if (cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')) {
-      normalized = cleaned.replace(/\./g, '').replace(',', '.');
+  if (commaCount && dotCount) {
+    // The last separator is decimal; the other is thousands grouping.
+    if (unsigned.lastIndexOf(',') > unsigned.lastIndexOf('.')) {
+      const groups = unsigned.split(',');
+      if (groups.length !== 2 || !/^\\d{1,3}(?:\\.\\d{3})+$/.test(groups[0]) || !/^\\d+$/.test(groups[1])) return null;
+      normalized = groups[0].replace(/\\./g, '') + '.' + groups[1];
     } else {
-      normalized = cleaned.replace(/,/g, '');
+      const groups = unsigned.split('.');
+      if (groups.length !== 2 || !/^\\d{1,3}(?:,\\d{3})+$/.test(groups[0]) || !/^\\d+$/.test(groups[1])) return null;
+      normalized = groups[0].replace(/,/g, '') + '.' + groups[1];
     }
-  } else if (hasComma) {
-    normalized = cleaned.replace(',', '.');
-  } else if (hasDot) {
-    const parts = cleaned.split('.');
-    if (parts.length > 2 || (parts.length === 2 && parts[1].length === 3 && parts[0].length >= 1)) {
-      normalized = cleaned.replace(/\./g, '');
-    }
+  } else if (commaCount > 1) {
+    if (!/^\\d{1,3}(?:,\\d{3})+$/.test(unsigned)) return null;
+    normalized = unsigned.replace(/,/g, '');
+  } else if (dotCount > 1) {
+    if (!/^\\d{1,3}(?:\\.\\d{3})+$/.test(unsigned)) return null;
+    normalized = unsigned.replace(/\\./g, '');
+  } else if (commaCount === 1) {
+    const [whole, decimal] = unsigned.split(',');
+    if (!whole || !decimal) return null;
+    normalized = whole + '.' + decimal;
+  } else if (dotCount === 1) {
+    const [whole, decimal] = unsigned.split('.');
+    if (!whole || !decimal) return null;
+    // Venezuela commonly uses a dot for grouping when exactly 3 trailing digits.
+    normalized = decimal.length === 3 && whole.length <= 3 ? whole + decimal : whole + '.' + decimal;
   }
 
   const parsed = Number(normalized);
-  return Number.isFinite(parsed) ? parsed : null;
+  if (!Number.isFinite(parsed)) return null;
+  return (isParenthesizedNegative ? -Math.abs(parsed) : sign * parsed);
 }
 
 export function recalculateTripleTotal(col: TripleColumn): TripleColumn {
   if (col.unid !== null && col.costoUnit !== null) {
+    if (!Number.isFinite(col.unid) || !Number.isFinite(col.costoUnit) || col.costoUnit < 0) {
+      return { ...col, costoTotal: null };
+    }
+    const total = col.unid * col.costoUnit;
     return {
       ...col,
-      costoTotal: round2(col.unid * col.costoUnit),
+      costoTotal: Number.isFinite(total) ? round2(total) : null,
     };
   }
   return col;
@@ -120,38 +145,49 @@ export function computeProductCPP(
   let totalCosto = 0;
 
   for (const batch of entradas) {
-    if (batch.unidades > 0 && batch.costoUnitario >= 0) {
+    if (
+      batch &&
+      typeof batch.unidades === 'number' && Number.isFinite(batch.unidades) && batch.unidades > 0 &&
+      typeof batch.costoUnitario === 'number' && Number.isFinite(batch.costoUnitario) && batch.costoUnitario >= 0
+    ) {
+      const batchTotal = batch.unidades * batch.costoUnitario;
+      if (!Number.isFinite(batchTotal)) continue;
       totalUnid += batch.unidades;
-      totalCosto += batch.unidades * batch.costoUnitario;
+      totalCosto += batchTotal;
     }
   }
 
-  if (totalUnid > 0) {
-    return round2(totalCosto / totalUnid);
+  if (totalUnid > 0 && Number.isFinite(totalUnid) && Number.isFinite(totalCosto)) {
+    const average = totalCosto / totalUnid;
+    if (Number.isFinite(average)) return round2(average);
   }
-  return round2(fallbackCost);
+  return Number.isFinite(fallbackCost) && fallbackCost >= 0 ? round2(fallbackCost) : 0;
 }
 
 export function computeWeightedAverageCostFromRow(row: PlanillaRow): number | null {
   const eiU = row.existenciaInicial.unid ?? 0;
   const entU = row.entradas.unid ?? 0;
-  const eiTot =
+  const eiUnit = row.existenciaInicial.costoUnit;
+  const entUnit = row.entradas.costoUnit;
+  const eiTotalRaw =
     row.existenciaInicial.costoTotal ??
-    (row.existenciaInicial.unid !== null && row.existenciaInicial.costoUnit !== null
-      ? eiU * row.existenciaInicial.costoUnit
-      : 0);
-  const entTot =
+    (row.existenciaInicial.unid !== null && eiUnit !== null ? eiU * eiUnit : 0);
+  const entTotalRaw =
     row.entradas.costoTotal ??
-    (row.entradas.unid !== null && row.entradas.costoUnit !== null
-      ? entU * row.entradas.costoUnit
-      : 0);
+    (row.entradas.unid !== null && entUnit !== null ? entU * entUnit : 0);
+  const eiTot = Number.isFinite(eiTotalRaw) ? eiTotalRaw : 0;
+  const entTot = Number.isFinite(entTotalRaw) ? entTotalRaw : 0;
 
-  const totalAvailableUnits = eiU + entU;
-  if (totalAvailableUnits > 0 && (eiTot > 0 || entTot > 0)) {
-    return round2((eiTot + entTot) / totalAvailableUnits);
+  const validEiUnits = Number.isFinite(eiU) && eiU > 0 ? eiU : 0;
+  const validEntUnits = Number.isFinite(entU) && entU > 0 ? entU : 0;
+  const totalAvailableUnits = validEiUnits + validEntUnits;
+  const totalCost = eiTot + entTot;
+  if (totalAvailableUnits > 0 && Number.isFinite(totalAvailableUnits) && Number.isFinite(totalCost) && totalCost >= 0) {
+    const average = totalCost / totalAvailableUnits;
+    if (Number.isFinite(average)) return round2(average);
   }
-  if (row.entradas.costoUnit !== null) return row.entradas.costoUnit;
-  if (row.existenciaInicial.costoUnit !== null) return row.existenciaInicial.costoUnit;
+  if (typeof entUnit === 'number' && Number.isFinite(entUnit) && entUnit >= 0) return entUnit;
+  if (typeof eiUnit === 'number' && Number.isFinite(eiUnit) && eiUnit >= 0) return eiUnit;
   return null;
 }
 
@@ -168,7 +204,10 @@ export function findMatchingProduct(
   if (!codeNorm && !descNorm) return undefined;
 
   return products.find((p) => {
-    if (codeNorm && p.codigo.trim().toLowerCase() === codeNorm) return true;
+    const productCode = p.codigo.trim().toLowerCase();
+    if (codeNorm && productCode) return productCode === codeNorm;
+    // Do not use description as a fallback if either side has a code.
+    if (codeNorm || productCode) return false;
     return descNorm !== '' && p.descripcion.trim().toLowerCase() === descNorm;
   });
 }
@@ -193,7 +232,10 @@ export function recalculateInventarioFinal(
 
   if (!hasAnyMovement) return row;
 
-  const finalUnid = round2(eiU + entU - salU - autU - retU);
+  // Outgoing movements cannot exceed available stock; keep computed ending inventory non-negative.
+  const availableUnits = round2(Math.max(0, eiU + entU));
+  const requestedOutgoing = round2(Math.max(0, salU) + Math.max(0, autU) + Math.max(0, retU));
+  const finalUnid = round2(Math.max(0, availableUnits - requestedOutgoing));
   const rowCmp = computeWeightedAverageCostFromRow(row);
 
   let effectiveUnitCost: number | null = null;
@@ -344,20 +386,37 @@ export interface PlanillaTotals {
 }
 
 export function computePlanillaTotals(rows: PlanillaRow[]): PlanillaTotals {
+  const finiteOrZero = (value: number | null | undefined) =>
+    typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  const valueOfTriple = (col: TripleColumn) => {
+    if (typeof col.costoTotal === 'number' && Number.isFinite(col.costoTotal) && col.costoTotal >= 0) {
+      return col.costoTotal;
+    }
+    if (typeof col.unid === 'number' && Number.isFinite(col.unid) &&
+        typeof col.costoUnit === 'number' && Number.isFinite(col.costoUnit) && col.costoUnit >= 0) {
+      const derived = Math.abs(col.unid) * col.costoUnit;
+      return Number.isFinite(derived) ? round2(derived) : 0;
+    }
+    return 0;
+  };
+  const safeAdd = (left: number, right: number) => {
+    const sum = left + right;
+    return Number.isFinite(sum) ? sum : left;
+  };
   return rows.reduce<PlanillaTotals>(
     (acc, row) => {
-      acc.existenciaInicial.unid += row.existenciaInicial.unid ?? 0;
-      acc.existenciaInicial.costoTotal += row.existenciaInicial.costoTotal ?? 0;
-      acc.entradas.unid += row.entradas.unid ?? 0;
-      acc.entradas.costoTotal += row.entradas.costoTotal ?? 0;
-      acc.salidas.unid += row.salidas.unid ?? 0;
-      acc.salidas.costoTotal += row.salidas.costoTotal ?? 0;
-      acc.autoconsumo.unid += row.autoconsumo.unid ?? 0;
-      acc.autoconsumo.costoTotal += row.autoconsumo.costoTotal ?? 0;
-      acc.retiros.unid += row.retiros.unid ?? 0;
-      acc.retiros.total += row.retiros.total ?? 0;
-      acc.inventarioFinal.unid += row.inventarioFinal.unid ?? 0;
-      acc.inventarioFinal.costoTotal += row.inventarioFinal.costoTotal ?? 0;
+      acc.existenciaInicial.unid = safeAdd(acc.existenciaInicial.unid, finiteOrZero(row.existenciaInicial.unid));
+      acc.existenciaInicial.costoTotal = safeAdd(acc.existenciaInicial.costoTotal, valueOfTriple(row.existenciaInicial));
+      acc.entradas.unid = safeAdd(acc.entradas.unid, finiteOrZero(row.entradas.unid));
+      acc.entradas.costoTotal = safeAdd(acc.entradas.costoTotal, valueOfTriple(row.entradas));
+      acc.salidas.unid = safeAdd(acc.salidas.unid, finiteOrZero(row.salidas.unid));
+      acc.salidas.costoTotal = safeAdd(acc.salidas.costoTotal, valueOfTriple(row.salidas));
+      acc.autoconsumo.unid = safeAdd(acc.autoconsumo.unid, finiteOrZero(row.autoconsumo.unid));
+      acc.autoconsumo.costoTotal = safeAdd(acc.autoconsumo.costoTotal, valueOfTriple(row.autoconsumo));
+      acc.retiros.unid = safeAdd(acc.retiros.unid, finiteOrZero(row.retiros.unid));
+      acc.retiros.total = safeAdd(acc.retiros.total, finiteOrZero(row.retiros.total));
+      acc.inventarioFinal.unid = safeAdd(acc.inventarioFinal.unid, finiteOrZero(row.inventarioFinal.unid));
+      acc.inventarioFinal.costoTotal = safeAdd(acc.inventarioFinal.costoTotal, valueOfTriple(row.inventarioFinal));
       return acc;
     },
     {
@@ -376,22 +435,31 @@ export function rowHasData(row: PlanillaRow): boolean {
     row.codigo.trim() ||
       row.descripcion.trim() ||
       row.existenciaInicial.unid !== null ||
+      row.existenciaInicial.costoUnit !== null ||
       row.existenciaInicial.costoTotal !== null ||
       row.entradas.unid !== null ||
+      row.entradas.costoUnit !== null ||
       row.entradas.costoTotal !== null ||
       row.salidas.unid !== null ||
+      row.salidas.costoUnit !== null ||
       row.salidas.costoTotal !== null ||
       row.autoconsumo.unid !== null ||
+      row.autoconsumo.costoUnit !== null ||
       row.autoconsumo.costoTotal !== null ||
       row.retiros.unid !== null ||
       row.retiros.total !== null ||
       row.inventarioFinal.unid !== null ||
+      row.inventarioFinal.costoUnit !== null ||
       row.inventarioFinal.costoTotal !== null
   );
 }
 
 export function getTripleMismatch(col: TripleColumn): boolean {
   if (col.unid === null || col.costoUnit === null || col.costoTotal === null) return false;
-  const expected = round2(col.unid * col.costoUnit);
+  if (![col.unid, col.costoUnit, col.costoTotal].every((value) => Number.isFinite(value)) ||
+      col.costoUnit < 0 || col.costoTotal < 0) return true;
+  const product = col.unid * col.costoUnit;
+  if (!Number.isFinite(product)) return true;
+  const expected = round2(product);
   return Math.abs(expected - col.costoTotal) > 0.05;
 }

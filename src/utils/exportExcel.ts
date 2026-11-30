@@ -330,5 +330,6 @@ export async function exportPlanillaToExcel(
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  // Give the browser's download manager time to consume the Blob URL.
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

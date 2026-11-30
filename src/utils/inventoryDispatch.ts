@@ -24,14 +24,20 @@ export interface DispatchLineRequest {
 export function normalizeInventoryProduct(
   raw: Partial<InventoryProduct> & { id: string; descripcion: string }
 ): InventoryProduct {
-  const stock = Number.isFinite(raw.stock) ? Number(raw.stock) : 0;
-  const costoUnit = Number.isFinite(raw.costoUnit) ? Number(raw.costoUnit) : 0;
-  const precioVenta = Number.isFinite(raw.precioVenta)
-    ? Number(raw.precioVenta)
+  const stock = typeof raw.stock === 'number' && Number.isFinite(raw.stock) ? raw.stock : 0;
+  const costoUnit = typeof raw.costoUnit === 'number' && Number.isFinite(raw.costoUnit) && raw.costoUnit >= 0 ? raw.costoUnit : 0;
+  const precioVenta = typeof raw.precioVenta === 'number' && Number.isFinite(raw.precioVenta) && raw.precioVenta >= 0
+    ? raw.precioVenta
     : costoUnit;
 
+  // Filter corrupted/incomplete persisted batches before they participate in CPP.
   let entradas: ProductEntryBatch[] = Array.isArray(raw.entradas)
-    ? raw.entradas
+    ? raw.entradas.filter((batch) =>
+        batch && typeof batch.id === 'string' &&
+        typeof batch.fecha === 'string' &&
+        typeof batch.unidades === 'number' && Number.isFinite(batch.unidades) && batch.unidades > 0 &&
+        typeof batch.costoUnitario === 'number' && Number.isFinite(batch.costoUnitario) && batch.costoUnitario >= 0
+      )
     : [];
 
   if (entradas.length === 0 && stock > 0 && costoUnit > 0) {
@@ -84,20 +90,38 @@ export function applyDispatchToRows(
 ): PlanillaRow[] {
   let nextRows = currentRows.filter(rowHasData);
 
-  for (const item of items) {
+  // Apply movements in a consistent order; ending-inventory snapshots must be last regardless of queue order.
+  const sectionOrder: Record<PlanillaSectionKey, number> = {
+    existenciaInicial: 0, entradas: 1, salidas: 2, autoconsumo: 3, retiros: 4, inventarioFinal: 5,
+  };
+  const orderedItems = items.map((item, index) => ({ item, index })).sort((a, b) =>
+    (sectionOrder[a.item?.section] ?? 99) - (sectionOrder[b.item?.section] ?? 99) || a.index - b.index
+  ).map(({ item }) => item);
+
+  for (const item of orderedItems) {
+    // Ignore malformed dispatch values so NaN/Infinity cannot contaminate a planilla.
+    if (!item || !item.product || !['existenciaInicial', 'entradas', 'salidas', 'autoconsumo', 'inventarioFinal', 'retiros'].includes(item.section) ||
+        typeof item.quantity !== 'number' || !Number.isFinite(item.quantity) ||
+        typeof item.unitCost !== 'number' || !Number.isFinite(item.unitCost) || item.unitCost < 0) continue;
     const qty = round2(item.quantity);
     const unit = round2(item.unitCost);
     const total = round2(qty * unit);
 
-    if (qty <= 0) continue;
+    if (!Number.isFinite(qty) || !Number.isFinite(unit) || !Number.isFinite(total) || qty <= 0 ||
+        typeof item.product.id !== 'string' || !item.product.id.trim() ||
+        typeof item.product.descripcion !== 'string') continue;
+    const productCode = typeof item.product.codigo === 'string' ? item.product.codigo.trim() : '';
+    const productDescription = item.product.descripcion.trim();
 
     let targetIndex = -1;
     if (options.mergeByProduct) {
-      const codeNorm = item.product.codigo.trim().toLowerCase();
-      const descNorm = item.product.descripcion.trim().toLowerCase();
+      const codeNorm = productCode.toLowerCase();
+      const descNorm = productDescription.toLowerCase();
       targetIndex = nextRows.findIndex((r) => {
         if (r.productId && r.productId === item.product.id) return true;
-        if (codeNorm && r.codigo.trim().toLowerCase() === codeNorm) return true;
+        const rowCode = r.codigo.trim().toLowerCase();
+        if (codeNorm && rowCode) return rowCode === codeNorm;
+        // When only one side has a code, use exact description to avoid duplicate rows.
         return descNorm !== '' && r.descripcion.trim().toLowerCase() === descNorm;
       });
     }
@@ -105,17 +129,13 @@ export function applyDispatchToRows(
     let row: PlanillaRow;
     if (targetIndex >= 0) {
       row = { ...nextRows[targetIndex], productId: item.product.id };
-      if (!row.codigo.trim() && item.product.codigo.trim()) {
-        row.codigo = item.product.codigo.trim();
-      }
-      if (!row.descripcion.trim() && item.product.descripcion.trim()) {
-        row.descripcion = item.product.descripcion.trim();
-      }
+      if (!row.codigo.trim() && productCode) row.codigo = productCode;
+      if (!row.descripcion.trim() && productDescription) row.descripcion = productDescription;
     } else {
       row = createEmptyRow(nextRows.length);
       row.productId = item.product.id;
-      row.codigo = item.product.codigo.trim();
-      row.descripcion = item.product.descripcion.trim();
+      row.codigo = productCode;
+      row.descripcion = productDescription;
     }
 
     if (item.section === 'retiros') {
@@ -125,10 +145,19 @@ export function applyDispatchToRows(
         unid: round2(prevUnid + qty),
         total: round2(prevTotal + total),
       };
+    } else if (item.section === 'existenciaInicial' || item.section === 'inventarioFinal') {
+      // These sections represent a stock snapshot, not an additive movement.
+      row[item.section] = {
+        unid: qty,
+        costoUnit: unit,
+        costoTotal: total,
+      };
     } else {
       const prev = row[item.section];
       const prevUnid = targetIndex >= 0 ? prev.unid ?? 0 : 0;
-      const prevTotal = targetIndex >= 0 ? prev.costoTotal ?? 0 : 0;
+      const prevTotal = targetIndex >= 0
+        ? prev.costoTotal ?? (prev.unid !== null && prev.costoUnit !== null ? round2(prev.unid * prev.costoUnit) : 0)
+        : 0;
       const combinedUnid = round2(prevUnid + qty);
       const combinedTotal = round2(prevTotal + total);
       const weightedUnit =
@@ -178,14 +207,29 @@ export function extractProductsFromPlanillaRows(
       row.salidas.costoUnit ??
       0;
 
-    const precioVenta =
-      costoUnit > 0 ? round2(costoUnit * 1.3) : 0;
+    const precioVenta = 0; // Inventory-only app: never invent a selling price.
+
+    const hasMovementData =
+      row.existenciaInicial.unid !== null ||
+      row.entradas.unid !== null ||
+      row.salidas.unid !== null ||
+      row.autoconsumo.unid !== null ||
+      row.retiros.unid !== null;
+
+    const calculatedStock = round2(Math.max(0,
+      (row.existenciaInicial.unid ?? 0) +
+      (row.entradas.unid ?? 0) -
+      (row.salidas.unid ?? 0) -
+      (row.autoconsumo.unid ?? 0) -
+      (row.retiros.unid ?? 0)
+    ));
 
     const stock =
-      row.inventarioFinal.unid ??
-      row.entradas.unid ??
-      row.existenciaInicial.unid ??
-      0;
+      row.inventarioFinal.unid !== null
+        ? round2(Math.max(0, row.inventarioFinal.unid))
+        : hasMovementData
+          ? calculatedStock
+          : 0;
 
     const entradas: ProductEntryBatch[] = [];
     if ((row.existenciaInicial.unid ?? 0) > 0 && (row.existenciaInicial.costoUnit ?? 0) >= 0) {
@@ -245,7 +289,7 @@ export function extractProductsFromPlanillaRows(
         typeof crypto !== 'undefined' && crypto.randomUUID
           ? crypto.randomUUID()
           : `prod-${Date.now()}-${result.length}`,
-      codigo: code || `ART-${String(result.length + 1).padStart(3, '0')}`,
+      codigo: code, // Preserve source codes; never fabricate an inventory identifier.
       descripcion: desc,
       categoria,
       stock: round2(stock),
@@ -258,143 +302,4 @@ export function extractProductsFromPlanillaRows(
   }
 
   return result;
-}
-
-export function createStarterCatalog(): InventoryProduct[] {
-  const now = new Date().toISOString();
-  const today = now.slice(0, 10);
-
-  const rawItems: Array<{
-    codigo: string;
-    descripcion: string;
-    categoria: ProductCategory;
-    stock: number;
-    costoUnit: number;
-    precioVenta: number;
-    entradas: ProductEntryBatch[];
-  }> = [
-    {
-      codigo: 'LUB-20W50',
-      descripcion: 'Aceite 20W50 Mineral (1L)',
-      categoria: 'Lubricantes',
-      stock: 48,
-      costoUnit: 4.8,
-      precioVenta: 6.8,
-      entradas: [
-        { id: 's1-a', fecha: today, unidades: 24, costoUnitario: 4.2, nota: 'Lote 1' },
-        { id: 's1-b', fecha: today, unidades: 24, costoUnitario: 4.8, nota: 'Lote 2' },
-      ],
-    },
-    {
-      codigo: 'LUB-80W90',
-      descripcion: 'Valvulina 80W90',
-      categoria: 'Lubricantes',
-      stock: 15,
-      costoUnit: 4.1,
-      precioVenta: 5.8,
-      entradas: [
-        { id: 's2-a', fecha: today, unidades: 10, costoUnitario: 3.8, nota: 'Lote 1' },
-        { id: 's2-b', fecha: today, unidades: 5, costoUnitario: 4.1, nota: 'Lote 2' },
-      ],
-    },
-    {
-      codigo: 'FIL-GAS01',
-      descripcion: 'Filtro de Gasolina Universal',
-      categoria: 'Filtros',
-      stock: 55,
-      costoUnit: 2.25,
-      precioVenta: 3.5,
-      entradas: [
-        { id: 's3-a', fecha: today, unidades: 55, costoUnitario: 2.25, nota: 'Compra inicial' },
-      ],
-    },
-    {
-      codigo: 'FIL-ACE01',
-      descripcion: 'Filtro de Aceite',
-      categoria: 'Filtros',
-      stock: 30,
-      costoUnit: 4.4,
-      precioVenta: 6.4,
-      entradas: [
-        { id: 's4-a', fecha: today, unidades: 20, costoUnitario: 4.1, nota: 'Lote 1' },
-        { id: 's4-b', fecha: today, unidades: 10, costoUnitario: 4.4, nota: 'Lote 2' },
-      ],
-    },
-    {
-      codigo: 'ELE-BUJ01',
-      descripcion: 'Bujía Estándar',
-      categoria: 'Eléctrico',
-      stock: 40,
-      costoUnit: 1.5,
-      precioVenta: 2.5,
-      entradas: [
-        { id: 's5-a', fecha: today, unidades: 40, costoUnitario: 1.5, nota: 'Compra inicial' },
-      ],
-    },
-    {
-      codigo: 'ELE-REL01',
-      descripcion: 'Relé 12V 40A',
-      categoria: 'Eléctrico',
-      stock: 20,
-      costoUnit: 1.5,
-      precioVenta: 2.8,
-      entradas: [
-        { id: 's6-a', fecha: today, unidades: 20, costoUnitario: 1.5, nota: 'Compra inicial' },
-      ],
-    },
-    {
-      codigo: 'ADI-FLU01',
-      descripcion: 'Flush Limpiador de Motor',
-      categoria: 'Aditivos y Químicos',
-      stock: 12,
-      costoUnit: 4.5,
-      precioVenta: 6.8,
-      entradas: [
-        { id: 's7-a', fecha: today, unidades: 12, costoUnitario: 4.5, nota: 'Compra inicial' },
-      ],
-    },
-    {
-      codigo: 'ADI-SIL01',
-      descripcion: 'Silicón Gris Alta Temperatura',
-      categoria: 'Aditivos y Químicos',
-      stock: 24,
-      costoUnit: 1.5,
-      precioVenta: 2.5,
-      entradas: [
-        { id: 's8-a', fecha: today, unidades: 24, costoUnitario: 1.5, nota: 'Compra inicial' },
-      ],
-    },
-    {
-      codigo: 'REP-DUC01',
-      descripcion: 'Ducha Grafito',
-      categoria: 'Repuestos',
-      stock: 12,
-      costoUnit: 3.0,
-      precioVenta: 4.5,
-      entradas: [
-        { id: 's9-a', fecha: today, unidades: 12, costoUnitario: 3.0, nota: 'Compra inicial' },
-      ],
-    },
-    {
-      codigo: 'SRV-CAM01',
-      descripcion: 'Servicio Cambio de Aceite y Filtro',
-      categoria: 'Servicios',
-      stock: 999,
-      costoUnit: 5.0,
-      precioVenta: 12.0,
-      entradas: [
-        { id: 's10-a', fecha: today, unidades: 1, costoUnitario: 5.0, nota: 'Costo base servicio' },
-      ],
-    },
-  ];
-
-  return rawItems.map((item, idx) => ({
-    ...item,
-    id:
-      typeof crypto !== 'undefined' && crypto.randomUUID
-        ? crypto.randomUUID()
-        : `starter-${Date.now()}-${idx}`,
-    cpp: computeProductCPP(item.entradas, item.costoUnit),
-    updatedAt: now,
-  }));
 }
