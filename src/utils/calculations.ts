@@ -76,37 +76,51 @@ export function formatUnitsVE(value: number | null | undefined): string {
 }
 
 export function parseFlexibleNumber(raw: string): number | null {
-  let cleaned = raw.trim().replace(/\s+/g, '');
+  let cleaned = raw.trim().replace(/\\s+/g, '');
   if (!cleaned) return null;
   const isParenthesizedNegative = cleaned.startsWith('(') && cleaned.endsWith(')');
   if (isParenthesizedNegative) cleaned = cleaned.slice(1, -1);
-  // Accept common currency decorations, but reject unrelated text instead of guessing.
-  cleaned = cleaned.replace(/^(?:USD|US\$|\$|EUR|€|VES|Bs\.?|BsS\.?|Bs\.S\.?)+/i, '')
-    .replace(/(?:USD|US\$|\$|EUR|€|VES|Bs\.?|BsS\.?|Bs\.S\.?)+$/i, '');
-  if (!cleaned || !/^[+-]?[\d.,]+$/.test(cleaned)) return null;
+  cleaned = cleaned.replace(/^(?:USD|US\\$|\\$|EUR|€|VES|Bs\\.?|BsS\\.?|Bs\\.S\\.?)+/i, '')
+    .replace(/(?:USD|US\\$|\\$|EUR|€|VES|Bs\\.?|BsS\\.?|Bs\\.S\\.?)+$/i, '');
+  if (!cleaned || !/^[+-]?[\\d.,]+$/.test(cleaned)) return null;
 
-  const hasComma = cleaned.includes(',');
-  const hasDot = cleaned.includes('.');
+  const sign = cleaned.startsWith('-') ? -1 : 1;
+  const unsigned = cleaned.replace(/^[+-]/, '');
+  const commaCount = (unsigned.match(/,/g) ?? []).length;
+  const dotCount = (unsigned.match(/\\./g) ?? []).length;
+  let normalized = unsigned;
 
-  let normalized = cleaned;
-  if (hasComma && hasDot) {
-    if (cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')) {
-      normalized = cleaned.replace(/\./g, '').replace(',', '.');
+  if (commaCount && dotCount) {
+    // The last separator is decimal; the other is thousands grouping.
+    if (unsigned.lastIndexOf(',') > unsigned.lastIndexOf('.')) {
+      const groups = unsigned.split(',');
+      if (groups.length !== 2 || !/^\\d{1,3}(?:\\.\\d{3})+$/.test(groups[0]) || !/^\\d+$/.test(groups[1])) return null;
+      normalized = groups[0].replace(/\\./g, '') + '.' + groups[1];
     } else {
-      normalized = cleaned.replace(/,/g, '');
+      const groups = unsigned.split('.');
+      if (groups.length !== 2 || !/^\\d{1,3}(?:,\\d{3})+$/.test(groups[0]) || !/^\\d+$/.test(groups[1])) return null;
+      normalized = groups[0].replace(/,/g, '') + '.' + groups[1];
     }
-  } else if (hasComma) {
-    normalized = cleaned.replace(',', '.');
-  } else if (hasDot) {
-    const parts = cleaned.split('.');
-    if (parts.length > 2 || (parts.length === 2 && parts[1].length === 3 && parts[0].length >= 1)) {
-      normalized = cleaned.replace(/\./g, '');
-    }
+  } else if (commaCount > 1) {
+    if (!/^\\d{1,3}(?:,\\d{3})+$/.test(unsigned)) return null;
+    normalized = unsigned.replace(/,/g, '');
+  } else if (dotCount > 1) {
+    if (!/^\\d{1,3}(?:\\.\\d{3})+$/.test(unsigned)) return null;
+    normalized = unsigned.replace(/\\./g, '');
+  } else if (commaCount === 1) {
+    const [whole, decimal] = unsigned.split(',');
+    if (!whole || !decimal) return null;
+    normalized = whole + '.' + decimal;
+  } else if (dotCount === 1) {
+    const [whole, decimal] = unsigned.split('.');
+    if (!whole || !decimal) return null;
+    // Venezuela commonly uses a dot for grouping when exactly 3 trailing digits.
+    normalized = decimal.length === 3 && whole.length <= 3 ? whole + decimal : whole + '.' + decimal;
   }
 
   const parsed = Number(normalized);
   if (!Number.isFinite(parsed)) return null;
-  return isParenthesizedNegative ? -Math.abs(parsed) : parsed;
+  return (isParenthesizedNegative ? -Math.abs(parsed) : sign * parsed);
 }
 
 export function recalculateTripleTotal(col: TripleColumn): TripleColumn {
