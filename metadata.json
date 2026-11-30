@@ -1,6 +1,5 @@
 {
   "name": "Planilla 177 SENIAT",
-  "description": "Digitalización automática y exportación fiel a PDF y Excel de la planilla oficial Control de Entradas y Salidas de Inventarios (Artículo 177 Reglamento de la Ley de ISLR).",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "description": "Registro manual y cálculos del control de entradas y salidas de inventarios (Artículo 177 Reglamento de la Ley de ISLR), con almacenamiento local SQLite y exportación a PDF y Excel.",
+  "requestFramePermissions": []
 }
