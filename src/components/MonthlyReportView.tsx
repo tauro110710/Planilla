@@ -15,11 +15,11 @@ export const MonthlyReportView:React.FC<Props>=({savedDocs})=>{
  const docs=useMemo(()=>savedDocs.filter(d=>monthKey(d.header.periodoDesde||d.header.periodoHasta)===month).sort((a,b)=>(a.header.periodoDesde||'').localeCompare(b.header.periodoDesde||'')),[savedDocs,month]);
  const rows=useMemo(()=>{
   const map=new Map<string,Aggregate>();
-  docs.forEach((d,index)=>d.rows.filter(rowHasData).forEach(r=>{
+  docs.forEach(d=>d.rows.filter(rowHasData).forEach(r=>{
    const key=(r.codigo.trim().toLowerCase()||r.descripcion.trim().toLowerCase());
    if(!key)return;
    const prev=map.get(key)||{codigo:r.codigo,descripcion:r.descripcion,inicial:0,entradas:0,entradasValor:0,salidas:0,salidasValor:0,autoconsumo:0,autoconsumoValor:0,retiros:0,retirosValor:0,final:0,finalValor:0,firstDate:d.header.periodoDesde||'',lastDate:d.header.periodoHasta||d.header.periodoDesde||''};
-   if(index===0){prev.inicial=asNumber(r.existenciaInicial.unid);}
+   if(!map.has(key)){prev.inicial=asNumber(r.existenciaInicial.unid);}
    prev.entradas+=asNumber(r.entradas.unid);prev.entradasValor+=asNumber(r.entradas.costoTotal);
    prev.salidas+=asNumber(r.salidas.unid);prev.salidasValor+=asNumber(r.salidas.costoTotal);
    prev.autoconsumo+=asNumber(r.autoconsumo.unid);prev.autoconsumoValor+=asNumber(r.autoconsumo.costoTotal);
