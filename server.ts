@@ -126,12 +126,16 @@ app.post('/api/extract-planilla', requireSession, async (req, res) => {
       return;
     }
     const cleaned = imageBase64.includes(',') ? imageBase64.split(',')[1] : imageBase64;
-    if (!cleaned || cleaned.length > 30_000_000) {
-      res.status(413).json({ error: 'Imagen vacía o demasiado grande.' });
+    if (!cleaned || cleaned.length > 12_000_000) {
+      res.status(413).json({ error: 'Imagen vacía o demasiado grande (máximo 9 MB antes de codificar).' });
+      return;
+    }
+    const resolvedMimeType = ['image/jpeg','image/png','image/webp'].includes(mimeType || '') ? (mimeType as string) : '';
+    if (!resolvedMimeType || !/^[A-Za-z0-9+/]+={0,2}$/.test(cleaned)) {
+      res.status(400).json({ error: 'Formato de imagen no admitido. Use JPG, PNG o WEBP.' });
       return;
     }
     const base64Data = cleaned;
-    const resolvedMimeType = ['image/jpeg','image/png','image/webp'].includes(mimeType || '') ? (mimeType as string) : 'image/jpeg';
 
     const ai = getAiClient();
     const response = await ai.models.generateContent({
