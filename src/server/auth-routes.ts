@@ -118,7 +118,14 @@ router.post('/telemetry/local-event', (req, res) => {
   const allowed = new Set(['app_opened', 'trial_notice_shown', 'license_screen_opened', 'app_error']);
   const name = String(req.body?.eventName || '');
   if (!allowed.has(name)) return res.status(400).json({ error: 'Evento no permitido.' });
-  const payload = req.body?.payload && typeof req.body.payload === 'object' ? req.body.payload : {};
+  // Local telemetry must never capture business data, documents, inventory, or user-entered text.
+  // Only fixed, non-sensitive product metadata is accepted for the setup event.
+  const incoming = req.body?.payload && typeof req.body.payload === 'object' && !Array.isArray(req.body.payload) ? req.body.payload : {};
+  const payload: Record<string, string> = {};
+  if (name === 'installation_setup_completed') {
+    if (incoming.product === 'Planilla177') payload.product = 'Planilla177';
+    if (typeof incoming.version === 'string' && /^\d{1,3}(\.\d{1,3}){0,3}$/.test(incoming.version)) payload.version = incoming.version;
+  }
   event(name, payload);
   res.status(202).json({ stored: true });
 });
