@@ -358,21 +358,30 @@ export interface PlanillaTotals {
 }
 
 export function computePlanillaTotals(rows: PlanillaRow[]): PlanillaTotals {
-  const valueOfTriple = (col: TripleColumn) =>
-    col.costoTotal ?? (col.unid !== null && col.costoUnit !== null ? round2(col.unid * col.costoUnit) : 0);
+  const finiteOrZero = (value: number | null | undefined) =>
+    typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  const valueOfTriple = (col: TripleColumn) => {
+    if (typeof col.costoTotal === 'number' && Number.isFinite(col.costoTotal)) return col.costoTotal;
+    if (typeof col.unid === 'number' && Number.isFinite(col.unid) &&
+        typeof col.costoUnit === 'number' && Number.isFinite(col.costoUnit)) {
+      const derived = col.unid * col.costoUnit;
+      return Number.isFinite(derived) ? round2(derived) : 0;
+    }
+    return 0;
+  };
   return rows.reduce<PlanillaTotals>(
     (acc, row) => {
-      acc.existenciaInicial.unid += row.existenciaInicial.unid ?? 0;
+      acc.existenciaInicial.unid += finiteOrZero(row.existenciaInicial.unid);
       acc.existenciaInicial.costoTotal += valueOfTriple(row.existenciaInicial);
-      acc.entradas.unid += row.entradas.unid ?? 0;
+      acc.entradas.unid += finiteOrZero(row.entradas.unid);
       acc.entradas.costoTotal += valueOfTriple(row.entradas);
-      acc.salidas.unid += row.salidas.unid ?? 0;
+      acc.salidas.unid += finiteOrZero(row.salidas.unid);
       acc.salidas.costoTotal += valueOfTriple(row.salidas);
-      acc.autoconsumo.unid += row.autoconsumo.unid ?? 0;
+      acc.autoconsumo.unid += finiteOrZero(row.autoconsumo.unid);
       acc.autoconsumo.costoTotal += valueOfTriple(row.autoconsumo);
-      acc.retiros.unid += row.retiros.unid ?? 0;
-      acc.retiros.total += row.retiros.total ?? 0;
-      acc.inventarioFinal.unid += row.inventarioFinal.unid ?? 0;
+      acc.retiros.unid += finiteOrZero(row.retiros.unid);
+      acc.retiros.total += finiteOrZero(row.retiros.total);
+      acc.inventarioFinal.unid += finiteOrZero(row.inventarioFinal.unid);
       acc.inventarioFinal.costoTotal += valueOfTriple(row.inventarioFinal);
       return acc;
     },
