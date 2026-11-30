@@ -1,6 +1,7 @@
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import authRoutes from './src/server/auth-routes.js';
+import { getTrialStatus, hasAdmin } from './src/server/local-db.js';
 import dotenv from 'dotenv';
 import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
 
@@ -12,7 +13,7 @@ const PORT = 3000;
 app.use(express.json({ limit: '25mb' }));
 app.use(cookieParser());
 app.use('/api/auth', authRoutes);
-app.use('/api/licensing', authRoutes);
+app.get('/api/licensing/license-status', (_req, res) => res.json({ ...getTrialStatus(), adminConfigured: hasAdmin() }));
 
 const getAiClient = () => {
   const apiKey = process.env.GEMINI_API_KEY;
