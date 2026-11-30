@@ -313,7 +313,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
       }
       const insufficient = queueResolved.filter((item) =>
         outgoingByProduct.has(item.productId) &&
-        item.quantity === queueResolved.find((candidate) => candidate.productId === item.productId && ['salidas', 'autoconsumo', 'retiros'].includes(candidate.section))?.quantity &&
+        queueResolved.findIndex((candidate) => candidate.productId === item.productId) === queueResolved.indexOf(item) &&
         (outgoingByProduct.get(item.productId) ?? 0) > item.product.stock
       );
       if (insufficient.length > 0) {
