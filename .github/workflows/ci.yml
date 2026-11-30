@@ -95,7 +95,7 @@ jobs:
               } catch {}
               Start-Sleep -Seconds 1
             }
-            if (!$ready) { throw "Local SQLite server did not become ready." }
+            if (!$ready) { throw "Local Node/SQLite server did not become ready." }
           } finally {
             if (!$server.HasExited) { Stop-Process -Id $server.Id -Force }
             Remove-Item ".smoke-data" -Recurse -Force -ErrorAction SilentlyContinue
