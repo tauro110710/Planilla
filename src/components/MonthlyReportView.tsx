@@ -1,0 +1,48 @@
+import React, { useMemo, useState } from 'react';
+import { FileSpreadsheet, FileText } from 'lucide-react';
+import ExcelJS from 'exceljs';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import { PlanillaDocument, PlanillaRow } from '../types/planilla';
+import { rowHasData, formatNumberVE, formatUnitsVE } from '../utils/calculations';
+
+type Props = { savedDocs: PlanillaDocument[] };
+type Aggregate = { codigo:string; descripcion:string; inicial:number; entradas:number; entradasValor:number; salidas:number; salidasValor:number; autoconsumo:number; autoconsumoValor:number; retiros:number; retirosValor:number; final:number; finalValor:number; firstDate:string; lastDate:string };
+const monthKey=(d:string)=>{if(/^\d{4}-\d{2}-\d{2}$/.test(d))return d.slice(0,7);const m=d.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?m[3]+'-'+m[2]:''};
+const asNumber=(v:number|null|undefined)=>v??0;
+export const MonthlyReportView:React.FC<Props>=({savedDocs})=>{
+ const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
+ const docs=useMemo(()=>savedDocs.filter(d=>monthKey(d.header.periodoDesde||d.header.periodoHasta)===month).sort((a,b)=>(a.header.periodoDesde||'').localeCompare(b.header.periodoDesde||'')),[savedDocs,month]);
+ const rows=useMemo(()=>{
+  const map=new Map<string,Aggregate>();
+  docs.forEach((d,index)=>d.rows.filter(rowHasData).forEach(r=>{
+   const key=(r.codigo.trim().toLowerCase()||r.descripcion.trim().toLowerCase());
+   if(!key)return;
+   const prev=map.get(key)||{codigo:r.codigo,descripcion:r.descripcion,inicial:0,entradas:0,entradasValor:0,salidas:0,salidasValor:0,autoconsumo:0,autoconsumoValor:0,retiros:0,retirosValor:0,final:0,finalValor:0,firstDate:d.header.periodoDesde||'',lastDate:d.header.periodoHasta||d.header.periodoDesde||''};
+   if(index===0){prev.inicial=asNumber(r.existenciaInicial.unid);}
+   prev.entradas+=asNumber(r.entradas.unid);prev.entradasValor+=asNumber(r.entradas.costoTotal);
+   prev.salidas+=asNumber(r.salidas.unid);prev.salidasValor+=asNumber(r.salidas.costoTotal);
+   prev.autoconsumo+=asNumber(r.autoconsumo.unid);prev.autoconsumoValor+=asNumber(r.autoconsumo.costoTotal);
+   prev.retiros+=asNumber(r.retiros.unid);prev.retirosValor+=asNumber(r.retiros.total);
+   prev.final=asNumber(r.inventarioFinal.unid);prev.finalValor=asNumber(r.inventarioFinal.costoTotal);prev.lastDate=d.header.periodoHasta||d.header.periodoDesde||'';
+   map.set(key,prev);
+  }));
+  return [...map.values()].sort((a,b)=>a.descripcion.localeCompare(b.descripcion));
+ },[docs]);
+ const company=docs[0]?.header.empresa||'';
+ const fmt=(n:number)=>formatNumberVE(n);
+ const exportXlsx=async()=>{
+  const wb=new ExcelJS.Workbook();wb.creator='Planilla 177 SENIAT';const ws=wb.addWorksheet('Consolidado mensual');
+  ws.addRow(['REPORTE MENSUAL CONSOLIDADO - ART. 177 SENIAT']);ws.addRow(['Empresa',company]);ws.addRow(['Mes',month]);ws.addRow(['Planillas incluidas',docs.length]);ws.addRow([]);
+  ws.addRow(['Código','Descripción','Exist. Inicial (unid)','Entradas (unid)','Entradas (Bs/valor)','Salidas (unid)','Salidas (valor)','Autoconsumo (unid)','Autoconsumo (valor)','Retiros (unid)','Retiros (valor)','Inv. Final (unid)','Inv. Final (valor)']);
+  rows.forEach(r=>ws.addRow([r.codigo,r.descripcion,r.inicial,r.entradas,r.entradasValor,r.salidas,r.salidasValor,r.autoconsumo,r.autoconsumoValor,r.retiros,r.retirosValor,r.final,r.finalValor]));
+  ws.columns.forEach(c=>c.width=18);ws.getColumn(2).width=36;ws.getRow(1).font={bold:true,size:14};ws.getRow(6).font={bold:true};ws.views=[{state:'frozen',ySplit:6}];
+  const buf=await wb.xlsx.writeBuffer();const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='Reporte-Mensual-177-'+month+'.xlsx';a.click();URL.revokeObjectURL(url);
+ };
+ const exportPdf=()=>{
+  const pdf=new jsPDF({orientation:'landscape',format:'letter'});pdf.setFontSize(14);pdf.text('REPORTE MENSUAL CONSOLIDADO - ART. 177 SENIAT',8,12);pdf.setFontSize(10);pdf.text('Empresa: '+company+' | Mes: '+month+' | Planillas: '+docs.length,8,19);
+  autoTable(pdf,{startY:24,head:[['Código','Descripción','Exist. Inicial','Entradas','Salidas','Autoconsumo','Retiros','Inv. Final','Valor Entradas','Valor Salidas','Valor Autocons.','Valor Retiros','Valor Final']],body:rows.map(r=>[r.codigo,r.descripcion,formatUnitsVE(r.inicial),formatUnitsVE(r.entradas),formatUnitsVE(r.salidas),formatUnitsVE(r.autoconsumo),formatUnitsVE(r.retiros),formatUnitsVE(r.final),fmt(r.entradasValor),fmt(r.salidasValor),fmt(r.autoconsumoValor),fmt(r.retirosValor),fmt(r.finalValor)]),styles:{fontSize:6,cellPadding:1.2},headStyles:{fontSize:6},margin:6});
+  pdf.save('Reporte-Mensual-177-'+month+'.pdf');
+ };
+ return <div className="bg-white border border-slate-200 p-4 sm:p-6 space-y-4"><div className="flex flex-wrap justify-between gap-3 items-end"><div><h1 className="text-xl font-bold text-slate-900">Reporte Mensual Consolidado</h1><p className="text-sm text-slate-600">Agrupa movimientos y muestra el inventario final del último registro del mes.</p></div><label className="text-sm font-medium">Mes <input type="month" value={month} onChange={e=>setMonth(e.target.value)} className="ml-2 border rounded p-2"/></label></div><div className="flex flex-wrap gap-2"><button disabled={!docs.length} onClick={()=>void exportXlsx()} className="inline-flex gap-2 items-center px-3 py-2 rounded bg-emerald-700 text-white disabled:opacity-40"><FileSpreadsheet size={16}/> Exportar Excel</button><button disabled={!docs.length} onClick={exportPdf} className="inline-flex gap-2 items-center px-3 py-2 rounded bg-slate-800 text-white disabled:opacity-40"><FileText size={16}/> Exportar PDF</button></div><div className="text-sm text-slate-600">Documentos encontrados: <b>{docs.length}</b> · Artículos consolidados: <b>{rows.length}</b></div><div className="overflow-x-auto"><table className="min-w-[1100px] w-full text-xs border-collapse"><thead><tr className="bg-slate-100">{['Código','Descripción','Exist. inicial','Entradas','Salidas','Autoconsumo','Retiros','Inv. final','Val. entradas','Val. salidas','Val. autocons.','Val. retiros','Val. final'].map(h=><th key={h} className="border px-2 py-2 text-left">{h}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={r.codigo+'-'+i} className="hover:bg-slate-50"><td className="border px-2 py-1">{r.codigo}</td><td className="border px-2 py-1">{r.descripcion}</td><td className="border px-2 py-1 text-right">{formatUnitsVE(r.inicial)}</td><td className="border px-2 py-1 text-right">{formatUnitsVE(r.entradas)}</td><td className="border px-2 py-1 text-right">{formatUnitsVE(r.salidas)}</td><td className="border px-2 py-1 text-right">{formatUnitsVE(r.autoconsumo)}</td><td className="border px-2 py-1 text-right">{formatUnitsVE(r.retiros)}</td><td className="border px-2 py-1 text-right">{formatUnitsVE(r.final)}</td><td className="border px-2 py-1 text-right">{fmt(r.entradasValor)}</td><td className="border px-2 py-1 text-right">{fmt(r.salidasValor)}</td><td className="border px-2 py-1 text-right">{fmt(r.autoconsumoValor)}</td><td className="border px-2 py-1 text-right">{fmt(r.retirosValor)}</td><td className="border px-2 py-1 text-right">{fmt(r.finalValor)}</td></tr>)}</tbody></table></div>{!docs.length&&<p className="py-10 text-center text-slate-500">No hay planillas guardadas para este mes.</p>}</div>;
+};
