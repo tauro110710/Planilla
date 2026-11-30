@@ -7,6 +7,7 @@ const net = require('node:net');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { startUpdateChecks } = require('./updater.cjs');
 
 const PRODUCT_NAME = 'Planilla Art.177';
 const APP_ROOT = app.isPackaged ? app.getAppPath() : path.resolve(__dirname, '..');
@@ -170,6 +171,7 @@ app.whenReady().then(async () => {
   try {
     await startBackend();
     createMainWindow();
+    startUpdateChecks();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     dialog.showErrorBox(PRODUCT_NAME, message);
