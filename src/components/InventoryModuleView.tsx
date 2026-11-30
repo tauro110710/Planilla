@@ -88,6 +88,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
   const [entryUnits, setEntryUnits] = useState('10');
   const [entryCost, setEntryCost] = useState('');
   const [entryNote, setEntryNote] = useState('');
+  const [entryError, setEntryError] = useState('');
 
   // New / Edit product form state
   const [formCodigo, setFormCodigo] = useState('');
@@ -147,13 +148,18 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
     setEntryUnits('10');
     setEntryCost(String(product.costoUnit).replace('.', ','));
     setEntryNote('');
+    setEntryError('');
   };
 
   const handleSaveEntry = (e: React.FormEvent, product: InventoryProduct) => {
     e.preventDefault();
     const qty = parseFlexibleNumber(entryUnits) ?? 0;
     const cost = parseFlexibleNumber(entryCost) ?? 0;
-    if (qty <= 0 || cost < 0) return;
+    if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(cost) || cost < 0) {
+      setEntryError('Ingrese una cantidad mayor que cero y un costo válido (cero o mayor).');
+      return;
+    }
+    setEntryError('');
     onRegisterEntry(product.id, round2(qty), round2(cost), entryNote.trim() || undefined);
     setEntryProductId(null);
   };
@@ -409,6 +415,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
             onSubmit={handleSaveProduct}
             className="bg-slate-50 border border-slate-300 p-4 space-y-3"
           >
+            {entryError && <p role="alert" className="text-xs text-red-700 font-medium">{entryError}</p>}
             <div className="flex items-center justify-between">
               <h2 className="text-xs font-bold text-slate-900">
                 {editingId ? 'Editar Producto o Servicio' : 'Registrar Nuevo Producto o Servicio'}
