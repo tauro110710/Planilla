@@ -134,7 +134,7 @@ router.get('/backup/download', async (req, res) => {
   if (!sessionUser(req)) return res.status(401).json({ error: 'Sesión requerida.' });
   const backupPath = path.join(os.tmpdir(), `planilla177-backup-${randomBytes(12).toString('hex')}.sqlite3`);
   try {
-    const integrity = db.pragma('integrity_check') as Array<{ integrity_check: string }>;
+    const integrity = db.query('PRAGMA integrity_check').all() as Array<{ integrity_check: string }>;
     if (!integrity.length || integrity.some((row) => row.integrity_check !== 'ok')) {
       return res.status(409).json({ error: 'La base de datos no superó la verificación de integridad. No se generó respaldo; consulte soporte antes de continuar.' });
     }
