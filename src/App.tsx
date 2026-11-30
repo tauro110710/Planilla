@@ -50,6 +50,9 @@ import {
 
 type ActiveView = 'editor' | 'inventory' | 'history' | 'settings';
 
+// Serialize SQLite writes per key so stale requests cannot overwrite newer state.
+const localStateWriteQueues = new Map<string, Promise<void>>();
+
 export default function App() {
   const [sessionUser, setSessionUser] = useState<string | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -80,12 +83,21 @@ export default function App() {
     try { return JSON.parse(value); } catch { return fallback; }
   };
   const writeLocalDbState = async (key: string, value: unknown) => {
-    const response = await fetch('/api/auth/app-data/' + key, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ value }),
+    const previous = localStateWriteQueues.get(key) ?? Promise.resolve();
+    const current = previous.catch(() => undefined).then(async () => {
+      const response = await fetch('/api/auth/app-data/' + key, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ value }),
+      });
+      if (!response.ok) throw new Error('No se pudo guardar en SQLite local.');
     });
-    if (!response.ok) throw new Error('No se pudo guardar en SQLite local.');
+    localStateWriteQueues.set(key, current);
+    try {
+      await current;
+    } finally {
+      if (localStateWriteQueues.get(key) === current) localStateWriteQueues.delete(key);
+    }
   };
 
   useEffect(() => {
