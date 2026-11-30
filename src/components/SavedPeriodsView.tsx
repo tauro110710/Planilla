@@ -77,6 +77,11 @@ export const SavedPeriodsView: React.FC<SavedPeriodsViewProps> = ({
             Haga clic en &ldquo;Guardar Período&rdquo; desde la vista de la planilla oficial para conservar una copia.
           </p>
         </div>
+      ) : filteredDocs.length === 0 ? (
+        <div className="py-8 text-center border border-dashed border-slate-200">
+          <p className="text-sm font-medium text-slate-800">No hay planillas guardadas en ese período.</p>
+          <p className="text-xs text-slate-500 mt-1">Cambie las fechas o limpie el filtro para ver el historial.</p>
+        </div>
       ) : (
         <div className="overflow-x-auto border border-slate-200">
           <table className="w-full text-left border-collapse">
