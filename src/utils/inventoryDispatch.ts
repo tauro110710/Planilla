@@ -200,8 +200,7 @@ export function extractProductsFromPlanillaRows(
       row.salidas.costoUnit ??
       0;
 
-    const precioVenta =
-      costoUnit > 0 ? round2(costoUnit * 1.3) : 0;
+    const precioVenta = 0; // Inventory-only app: never invent a selling price.
 
     const hasMovementData =
       row.existenciaInicial.unid !== null ||
@@ -283,7 +282,7 @@ export function extractProductsFromPlanillaRows(
         typeof crypto !== 'undefined' && crypto.randomUUID
           ? crypto.randomUUID()
           : `prod-${Date.now()}-${result.length}`,
-      codigo: code || `ART-${String(result.length + 1).padStart(3, '0')}`,
+      codigo: code, // Preserve source codes; never fabricate an inventory identifier.
       descripcion: desc,
       categoria,
       stock: round2(stock),
