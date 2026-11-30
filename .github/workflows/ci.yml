@@ -70,7 +70,7 @@ jobs:
           node --check electron/main.cjs
           $electron = (Resolve-Path "node_modules/electron/dist/electron.exe").Path
           $env:ELECTRON_RUN_AS_NODE = "1"
-          & $electron -e 'const {DatabaseSync}=require("node:sqlite"); const db=new DatabaseSync(":memory:"); db.exec("CREATE TABLE smoke (value TEXT)"); db.prepare("INSERT INTO smoke(value) VALUES (?)").run("ok"); if(db.prepare("SELECT value FROM smoke").get().value !== "ok") throw new Error("Electron SQLite smoke failed"); db.close();'
+          & $electron --experimental-sqlite -e 'const {DatabaseSync}=require("node:sqlite"); const db=new DatabaseSync(":memory:"); db.exec("CREATE TABLE smoke (value TEXT)"); db.prepare("INSERT INTO smoke(value) VALUES (?)").run("ok"); if(db.prepare("SELECT value FROM smoke").get().value !== "ok") throw new Error("Electron SQLite smoke failed"); db.close();'
           if ($LASTEXITCODE -ne 0) { throw "Electron bundled Node SQLite smoke failed." }
       - name: Validate desktop updater and packaging config
         shell: pwsh
