@@ -305,7 +305,17 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
       updateCatalogStock &&
       queueResolved.some((item) => updateCatalogStock && ['salidas', 'autoconsumo', 'retiros'].includes(item.section))
     ) {
-      const insufficient = queueResolved.filter((item) => ['salidas', 'autoconsumo', 'retiros'].includes(item.section) && item.quantity > item.product.stock);
+      const outgoingByProduct = new Map<string, number>();
+      for (const item of queueResolved) {
+        if (['salidas', 'autoconsumo', 'retiros'].includes(item.section)) {
+          outgoingByProduct.set(item.productId, (outgoingByProduct.get(item.productId) ?? 0) + item.quantity);
+        }
+      }
+      const insufficient = queueResolved.filter((item) =>
+        outgoingByProduct.has(item.productId) &&
+        item.quantity === queueResolved.find((candidate) => candidate.productId === item.productId && ['salidas', 'autoconsumo', 'retiros'].includes(candidate.section))?.quantity &&
+        (outgoingByProduct.get(item.productId) ?? 0) > item.product.stock
+      );
       if (insufficient.length > 0) {
         setQueueError(
           'Stock insuficiente: ' +
@@ -912,7 +922,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                     </div>
                     <button
                       type="button"
-                      onClick={() => removeFromQueue(item.productId)}
+                      onClick={() => removeFromQueue(item.productId, item.section)}
                       aria-label={`Quitar ${item.product.descripcion}`}
                       className="text-slate-400 hover:text-red-700 shrink-0"
                     >
@@ -950,7 +960,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                         value={item.unitCost}
                         onChange={(e) => {
                           const val = Number(e.target.value);
-                          updateQueueItem(item.productId, {
+                          updateQueueItem(item.productId, item.section, {
                             unitCost: Number.isFinite(val) && val >= 0 ? val : 0,
                           });
                         }}
