@@ -55,6 +55,8 @@ function event(name: string, payload: Record<string, unknown> = {}) {
 
 router.get('/setup-status', (_req, res) => res.json({ setupRequired: !hasAdmin() }));
 router.post('/setup-admin', async (req, res) => {
+  const key = clientKey(req);
+  if (loginLocked(key)) return res.status(429).json({ error: 'Demasiados intentos. Espere 15 minutos antes de intentar de nuevo.' });
   const username = String(req.body?.username || '').trim();
   const password = String(req.body?.password || '');
   if (hasAdmin()) return res.status(409).json({ error: 'La configuración inicial ya fue completada.' });
@@ -78,6 +80,8 @@ router.post('/setup-admin', async (req, res) => {
 });
 
 router.post('/login', async (req, res) => {
+  const key = clientKey(req);
+  if (loginLocked(key)) return res.status(429).json({ error: 'Demasiados intentos. Espere 15 minutos antes de intentar de nuevo.' });
   const username = String(req.body?.username || '').trim();
   const password = String(req.body?.password || '');
   const user = findUser(username);
