@@ -361,28 +361,34 @@ export function computePlanillaTotals(rows: PlanillaRow[]): PlanillaTotals {
   const finiteOrZero = (value: number | null | undefined) =>
     typeof value === 'number' && Number.isFinite(value) ? value : 0;
   const valueOfTriple = (col: TripleColumn) => {
-    if (typeof col.costoTotal === 'number' && Number.isFinite(col.costoTotal)) return col.costoTotal;
+    if (typeof col.costoTotal === 'number' && Number.isFinite(col.costoTotal) && col.costoTotal >= 0) {
+      return col.costoTotal;
+    }
     if (typeof col.unid === 'number' && Number.isFinite(col.unid) &&
-        typeof col.costoUnit === 'number' && Number.isFinite(col.costoUnit)) {
-      const derived = col.unid * col.costoUnit;
+        typeof col.costoUnit === 'number' && Number.isFinite(col.costoUnit) && col.costoUnit >= 0) {
+      const derived = Math.abs(col.unid) * col.costoUnit;
       return Number.isFinite(derived) ? round2(derived) : 0;
     }
     return 0;
   };
+  const safeAdd = (left: number, right: number) => {
+    const sum = left + right;
+    return Number.isFinite(sum) ? sum : left;
+  };
   return rows.reduce<PlanillaTotals>(
     (acc, row) => {
-      acc.existenciaInicial.unid += finiteOrZero(row.existenciaInicial.unid);
-      acc.existenciaInicial.costoTotal += valueOfTriple(row.existenciaInicial);
-      acc.entradas.unid += finiteOrZero(row.entradas.unid);
-      acc.entradas.costoTotal += valueOfTriple(row.entradas);
-      acc.salidas.unid += finiteOrZero(row.salidas.unid);
-      acc.salidas.costoTotal += valueOfTriple(row.salidas);
-      acc.autoconsumo.unid += finiteOrZero(row.autoconsumo.unid);
-      acc.autoconsumo.costoTotal += valueOfTriple(row.autoconsumo);
-      acc.retiros.unid += finiteOrZero(row.retiros.unid);
-      acc.retiros.total += finiteOrZero(row.retiros.total);
-      acc.inventarioFinal.unid += finiteOrZero(row.inventarioFinal.unid);
-      acc.inventarioFinal.costoTotal += valueOfTriple(row.inventarioFinal);
+      acc.existenciaInicial.unid = safeAdd(acc.existenciaInicial.unid, finiteOrZero(row.existenciaInicial.unid));
+      acc.existenciaInicial.costoTotal = safeAdd(acc.existenciaInicial.costoTotal, valueOfTriple(row.existenciaInicial));
+      acc.entradas.unid = safeAdd(acc.entradas.unid, finiteOrZero(row.entradas.unid));
+      acc.entradas.costoTotal = safeAdd(acc.entradas.costoTotal, valueOfTriple(row.entradas));
+      acc.salidas.unid = safeAdd(acc.salidas.unid, finiteOrZero(row.salidas.unid));
+      acc.salidas.costoTotal = safeAdd(acc.salidas.costoTotal, valueOfTriple(row.salidas));
+      acc.autoconsumo.unid = safeAdd(acc.autoconsumo.unid, finiteOrZero(row.autoconsumo.unid));
+      acc.autoconsumo.costoTotal = safeAdd(acc.autoconsumo.costoTotal, valueOfTriple(row.autoconsumo));
+      acc.retiros.unid = safeAdd(acc.retiros.unid, finiteOrZero(row.retiros.unid));
+      acc.retiros.total = safeAdd(acc.retiros.total, finiteOrZero(row.retiros.total));
+      acc.inventarioFinal.unid = safeAdd(acc.inventarioFinal.unid, finiteOrZero(row.inventarioFinal.unid));
+      acc.inventarioFinal.costoTotal = safeAdd(acc.inventarioFinal.costoTotal, valueOfTriple(row.inventarioFinal));
       return acc;
     },
     {
