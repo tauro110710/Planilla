@@ -1,4 +1,4 @@
-import { Database } from 'bun:sqlite';
+import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -7,8 +7,33 @@ const dataDir = process.env.PLANILLA_DATA_DIR?.trim() || path.join(os.homedir(),
 fs.mkdirSync(dataDir, { recursive: true });
 
 export const databasePath = path.join(dataDir, 'planilla177.sqlite3');
-export const db = new Database(databasePath);
-db.run('PRAGMA journal_mode = WAL');
+const sqlite = new DatabaseSync(databasePath);
+sqlite.exec('PRAGMA journal_mode = WAL');
+export const db = {
+  prepare: sqlite.prepare.bind(sqlite),
+  run(sql: string, ...params: unknown[]) {
+    return sqlite.prepare(sql).run(...params);
+  },
+  exec: sqlite.exec.bind(sqlite),
+  query: sqlite.prepare.bind(sqlite),
+  transaction<T>(callback: () => T) {
+    return () => {
+      sqlite.exec('BEGIN IMMEDIATE');
+      try {
+        const result = callback();
+        sqlite.exec('COMMIT');
+        return result;
+      } catch (error) {
+        sqlite.exec('ROLLBACK');
+        throw error;
+      }
+    };
+  },
+  serialize() {
+    sqlite.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+    return fs.readFileSync(databasePath);
+  },
+};
 // Prioritize durability of committed local records over write throughput.
 db.run('PRAGMA synchronous = FULL');
 db.run('PRAGMA foreign_keys = ON');
