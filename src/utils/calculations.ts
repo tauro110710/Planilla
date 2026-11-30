@@ -428,6 +428,10 @@ export function rowHasData(row: PlanillaRow): boolean {
 
 export function getTripleMismatch(col: TripleColumn): boolean {
   if (col.unid === null || col.costoUnit === null || col.costoTotal === null) return false;
-  const expected = round2(col.unid * col.costoUnit);
+  if (![col.unid, col.costoUnit, col.costoTotal].every((value) => Number.isFinite(value)) ||
+      col.costoUnit < 0 || col.costoTotal < 0) return true;
+  const product = col.unid * col.costoUnit;
+  if (!Number.isFinite(product)) return true;
+  const expected = round2(product);
   return Math.abs(expected - col.costoTotal) > 0.05;
 }
