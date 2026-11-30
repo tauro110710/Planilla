@@ -91,6 +91,7 @@
       "shortcutName": "Planilla Art.177",
       "uninstallDisplayName": "Planilla Art.177",
       "deleteAppDataOnUninstall": false
-    }
+    },
+    "npmRebuild": false
   }
 }
