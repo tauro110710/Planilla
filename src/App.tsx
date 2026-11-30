@@ -77,6 +77,8 @@ export default function App() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isExportingExcel, setIsExportingExcel] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [expiredBackupBusy, setExpiredBackupBusy] = useState(false);
+  const [expiredBackupError, setExpiredBackupError] = useState<string | null>(null);
 
   const readStored = (value: unknown, fallback: unknown) => {
     if (typeof value !== 'string') return fallback;
@@ -655,6 +657,28 @@ export default function App() {
         <h1 className="text-xl font-bold">Prueba de Planilla 177 finalizada</h1>
         <p className="text-sm text-slate-600">La prueba de 5 días ha vencido. Sus datos permanecen en esta computadora, dentro de SQLite local.</p>
         <a href="https://crm-sicoven.vercel.app/" target="_blank" rel="noreferrer" className="inline-flex w-full justify-center px-4 py-3 bg-slate-900 text-white text-sm font-semibold rounded-md">VER PLANES</a>
+        <button type="button" disabled={expiredBackupBusy} onClick={async () => {
+          setExpiredBackupBusy(true);
+          setExpiredBackupError(null);
+          try {
+            const response = await fetch('/api/auth/backup/download');
+            if (!response.ok) throw new Error('No se pudo generar el respaldo. Verifique su sesión.');
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const anchor = document.createElement('a');
+            anchor.href = url;
+            anchor.download = `Planilla177-backup-${new Date().toISOString().slice(0,10)}.sqlite3`;
+            document.body.appendChild(anchor);
+            anchor.click();
+            anchor.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          } catch (error) {
+            setExpiredBackupError(error instanceof Error ? error.message : 'Error descargando respaldo.');
+          } finally {
+            setExpiredBackupBusy(false);
+          }
+        }} className="inline-flex w-full justify-center items-center gap-2 px-4 py-3 bg-white text-slate-900 border border-slate-300 text-sm font-semibold rounded-md disabled:opacity-50"><Download className="w-4 h-4"/>{expiredBackupBusy ? 'Generando respaldo…' : 'Descargar respaldo SQLite'}</button>
+        {expiredBackupError && <p role="alert" className="text-xs text-red-700">{expiredBackupError}</p>}
         <button type="button" onClick={handleLogout} className="text-sm text-slate-600 underline">Cerrar sesión</button>
       </div>
     </div>
