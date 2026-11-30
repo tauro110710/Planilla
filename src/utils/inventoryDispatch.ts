@@ -191,11 +191,27 @@ export function extractProductsFromPlanillaRows(
     const precioVenta =
       costoUnit > 0 ? round2(costoUnit * 1.3) : 0;
 
+    const hasMovementData =
+      row.existenciaInicial.unid !== null ||
+      row.entradas.unid !== null ||
+      row.salidas.unid !== null ||
+      row.autoconsumo.unid !== null ||
+      row.retiros.unid !== null;
+
+    const calculatedStock = round2(
+      (row.existenciaInicial.unid ?? 0) +
+      (row.entradas.unid ?? 0) -
+      (row.salidas.unid ?? 0) -
+      (row.autoconsumo.unid ?? 0) -
+      (row.retiros.unid ?? 0)
+    );
+
     const stock =
-      row.inventarioFinal.unid ??
-      row.entradas.unid ??
-      row.existenciaInicial.unid ??
-      0;
+      row.inventarioFinal.unid !== null
+        ? row.inventarioFinal.unid
+        : hasMovementData
+          ? calculatedStock
+          : 0;
 
     const entradas: ProductEntryBatch[] = [];
     if ((row.existenciaInicial.unid ?? 0) > 0 && (row.existenciaInicial.costoUnit ?? 0) >= 0) {
