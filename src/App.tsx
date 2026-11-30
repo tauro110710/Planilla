@@ -448,19 +448,25 @@ export default function App() {
     const extracted = extractProductsFromPlanillaRows(doc.rows);
     if (extracted.length === 0) return;
 
+    let importedCount = 0;
     setProducts((prev) => {
       const existingKeys = new Set(
-        prev.map((p) => `${p.codigo.toLowerCase()}::${p.descripcion.toLowerCase()}`)
+        prev.map((p) => `${p.codigo.trim().toLowerCase()}::${p.descripcion.trim().toLowerCase()}`)
       );
-      const unique = extracted.filter(
-        (item) =>
-          !existingKeys.has(
-            `${item.codigo.toLowerCase()}::${item.descripcion.toLowerCase()}`
-          )
-      );
+      const unique = extracted.filter((item) => {
+        const key = `${item.codigo.trim().toLowerCase()}::${item.descripcion.trim().toLowerCase()}`;
+        if (existingKeys.has(key)) return false;
+        existingKeys.add(key);
+        return true;
+      });
+      importedCount = unique.length;
       return [...unique, ...prev];
     });
-    showFeedback(`Se importaron ${extracted.length} artículos de la planilla al catálogo POS`);
+    showFeedback(
+      importedCount > 0
+        ? `Se importaron ${importedCount} artículos nuevos al catálogo POS`
+        : 'No había artículos nuevos para importar: todos ya existen en el catálogo POS'
+    );
   };
 
   const applyStockUpdates = (items: DispatchLineRequest[]) => {
