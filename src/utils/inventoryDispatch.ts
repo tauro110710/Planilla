@@ -125,6 +125,13 @@ export function applyDispatchToRows(
         unid: round2(prevUnid + qty),
         total: round2(prevTotal + total),
       };
+    } else if (item.section === 'existenciaInicial' || item.section === 'inventarioFinal') {
+      // These sections represent a stock snapshot, not an additive movement.
+      row[item.section] = {
+        unid: qty,
+        costoUnit: unit,
+        costoTotal: total,
+      };
     } else {
       const prev = row[item.section];
       const prevUnid = targetIndex >= 0 ? prev.unid ?? 0 : 0;
