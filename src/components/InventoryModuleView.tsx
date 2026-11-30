@@ -230,6 +230,10 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
     setQueue((prev) => {
       const existing = prev.find((item) => item.productId === product.id);
       if (existing) {
+        if (targetSection === 'existenciaInicial' || targetSection === 'inventarioFinal') {
+          // Snapshot quantities are set values; repeated selection must not increment them.
+          return prev;
+        }
         return prev.map((item) =>
           item.productId === product.id
             ? { ...item, quantity: round2(item.quantity + 1) }
