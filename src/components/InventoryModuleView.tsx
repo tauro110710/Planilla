@@ -801,7 +801,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                             <button
                               type="button"
                               onClick={() => {
-                                removeFromQueue(product.id);
+                                removeFromQueue(product.id, targetSection);
                                 onDeleteProduct(product.id);
                               }}
                               title="Eliminar producto"
