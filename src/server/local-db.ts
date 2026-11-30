@@ -47,7 +47,7 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     sent_at TEXT
   );
-`.replaceAll('PRIMARY KEY', 'PRIMARY KEY'));
+`));
 
 export function hasAdmin() {
   return Boolean(db.prepare('SELECT id FROM app_users LIMIT 1').get());
