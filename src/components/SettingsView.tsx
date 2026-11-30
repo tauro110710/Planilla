@@ -21,15 +21,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 }) => {
   const [empresa, setEmpresa] = useState(settings.empresa);
   const [rif, setRif] = useState(settings.rif);
-  const [alwaysOverrideOnScan, setAlwaysOverrideOnScan] = useState(
-    settings.alwaysOverrideOnScan
-  );
   const [savedBanner, setSavedBanner] = useState(false);
 
   useEffect(() => {
     setEmpresa(settings.empresa);
     setRif(settings.rif);
-    setAlwaysOverrideOnScan(settings.alwaysOverrideOnScan);
   }, [settings]);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -37,7 +33,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     onSaveSettings({
       empresa: empresa.trim(),
       rif: rif.trim().toUpperCase(),
-      alwaysOverrideOnScan,
     });
     setSavedBanner(true);
     window.setTimeout(() => setSavedBanner(false), 3000);
@@ -113,18 +108,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               />
             </div>
           </div>
-
-          <label className="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer select-none pt-1">
-            <input
-              type="checkbox"
-              checked={alwaysOverrideOnScan}
-              onChange={(e) => setAlwaysOverrideOnScan(e.target.checked)}
-              className="mt-0.5 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
-            />
-            <span>
-              Aplicar siempre este Nombre y RIF aunque se importe una imagen escaneada (OCR)
-            </span>
-          </label>
 
           {savedBanner && (
             <div
