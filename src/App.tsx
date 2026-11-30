@@ -502,8 +502,12 @@ export default function App() {
           ) {
             nextStock = round2(Math.max(0, nextStock - m.quantity));
           } else if (m.section === 'existenciaInicial') {
-            if (nextEntradas.length === 0) {
-              nextEntradas.push({
+            // Replace the prior opening-stock batch instead of leaving its old quantity in CPP.
+            nextEntradas = nextEntradas.filter(
+              (batch) => !['Stock inicial', 'Existencia inicial', 'Costo base'].includes(batch.nota ?? '')
+            );
+            if (m.quantity > 0) {
+              nextEntradas.unshift({
                 id: `ei-${Date.now()}`,
                 fecha: today,
                 unidades: m.quantity,
