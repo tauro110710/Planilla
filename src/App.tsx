@@ -53,127 +53,18 @@ import {
 
 type ActiveView = 'editor' | 'inventory' | 'scanner' | 'history' | 'settings';
 
-const DRAFT_STORAGE_KEY = 'planilla177_draft_v1';
-const HISTORY_STORAGE_KEY = 'planilla177_history_v1';
-const INVENTORY_STORAGE_KEY = 'planilla177_inventory_v1';
-const COST_BASIS_STORAGE_KEY = 'planilla177_cost_basis_v1';
-const SESSION_STORAGE_KEY = 'planilla177_session_v1';
-const COMPANY_SETTINGS_STORAGE_KEY = 'planilla177_company_settings_v1';
-
-function loadCompanySettings(): CompanySettings {
-  try {
-    const raw = localStorage.getItem(COMPANY_SETTINGS_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<CompanySettings>;
-      return {
-        empresa: typeof parsed.empresa === 'string' ? parsed.empresa : '',
-        rif: typeof parsed.rif === 'string' ? parsed.rif : '',
-        alwaysOverrideOnScan:
-          typeof parsed.alwaysOverrideOnScan === 'boolean'
-            ? parsed.alwaysOverrideOnScan
-            : true,
-      };
-    }
-  } catch {
-    // Ignore invalid storage
-  }
-  return {
-    empresa: '',
-    rif: '',
-    alwaysOverrideOnScan: true,
-  };
-}
-
-function loadInitialDraft(defaultCompany: CompanySettings): PlanillaDocument {
-  try {
-    const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as PlanillaDocument;
-      if (parsed && parsed.header && Array.isArray(parsed.rows)) {
-        return {
-          ...parsed,
-          header: {
-            ...parsed.header,
-            empresa: parsed.header.empresa || defaultCompany.empresa,
-            rif: parsed.header.rif || defaultCompany.rif,
-          },
-        };
-      }
-    }
-  } catch {
-    // Ignore invalid storage
-  }
-  return createEmptyDocument({
-    empresa: defaultCompany.empresa,
-    rif: defaultCompany.rif,
-  });
-}
-
-function loadHistory(): PlanillaDocument[] {
-  try {
-    const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as PlanillaDocument[];
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch {
-    // Ignore invalid storage
-  }
-  return [];
-}
-
-function loadInventory(): InventoryProduct[] {
-  try {
-    const raw = localStorage.getItem(INVENTORY_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Array<
-        Partial<InventoryProduct> & { id: string; descripcion: string }
-      >;
-      if (Array.isArray(parsed)) {
-        return parsed.map(normalizeInventoryProduct);
-      }
-    }
-  } catch {
-    // Ignore invalid storage
-  }
-  return [];
-}
-
-function loadCostBasis(): CostBasis {
-  try {
-    const raw = localStorage.getItem(COST_BASIS_STORAGE_KEY);
-    if (raw === 'precio_costo' || raw === 'cpp') return raw;
-  } catch {
-    // Ignore
-  }
-  return 'cpp';
-}
-
-function loadSessionUser(): string | null {
-  try {
-    const raw = localStorage.getItem(SESSION_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as { username?: string };
-      if (parsed?.username) return parsed.username;
-    }
-  } catch {
-    // Ignore
-  }
-  return null;
-}
-
 export default function App() {
-  const [sessionUser, setSessionUser] = useState<string | null>(loadSessionUser);
+  const [sessionUser, setSessionUser] = useState<string | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [dataLoaded, setDataLoaded] = useState(false);
   const [activeView, setActiveView] = useState<ActiveView>('editor');
-  const [companySettings, setCompanySettings] = useState<CompanySettings>(loadCompanySettings);
-  const [doc, setDoc] = useState<PlanillaDocument>(() =>
-    loadInitialDraft(loadCompanySettings())
-  );
-  const [savedDocs, setSavedDocs] = useState<PlanillaDocument[]>(loadHistory);
-  const [products, setProducts] = useState<InventoryProduct[]>(loadInventory);
+  const [companySettings, setCompanySettings] = useState<CompanySettings>({ empresa: '', rif: '', alwaysOverrideOnScan: true });
+  const [doc, setDoc] = useState<PlanillaDocument>(() => createEmptyDocument());
+  const [savedDocs, setSavedDocs] = useState<PlanillaDocument[]>([]);
+  const [products, setProducts] = useState<InventoryProduct[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [autoCalculate, setAutoCalculate] = useState(true);
-  const [costBasis, setCostBasis] = useState<CostBasis>(loadCostBasis);
+  const [costBasis, setCostBasis] = useState<CostBasis>('cpp');
   const [exportOptions, setExportOptions] = useState<ExportOptions>({
     includeTotalsRow: true,
     padBlankRows: true,
@@ -183,48 +74,53 @@ export default function App() {
   const [isExportingExcel, setIsExportingExcel] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(doc));
-    } catch {
-      // Ignore quota errors
-    }
-  }, [doc]);
+  const readStored = (value: unknown, fallback: unknown) => {
+    if (typeof value !== 'string') return fallback;
+    try { return JSON.parse(value); } catch { return fallback; }
+  };
+  const writeLocalDbState = async (key: string, value: unknown) => {
+    const response = await fetch('/api/auth/app-data/' + key, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ value }),
+    });
+    if (!response.ok) throw new Error('No se pudo guardar en SQLite local.');
+  };
 
   useEffect(() => {
-    try {
-      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(savedDocs));
-    } catch {
-      // Ignore quota errors
-    }
-  }, [savedDocs]);
+    fetch('/api/auth/session').then(r => r.json()).then(data => {
+      if (data.authenticated && data.user?.username) setSessionUser(data.user.username);
+    }).catch(() => {}).finally(() => setAuthChecked(true));
+  }, []);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(INVENTORY_STORAGE_KEY, JSON.stringify(products));
-    } catch {
-      // Ignore quota errors
-    }
-  }, [products]);
+    if (!sessionUser) { setDataLoaded(false); return; }
+    let cancelled = false;
+    fetch('/api/auth/app-data').then(async response => {
+      if (!response.ok) throw new Error('No se pudo cargar la base SQLite local.');
+      const data = await response.json();
+      if (cancelled) return;
+      const state = data.state || {};
+      const settings = readStored(state.company_settings, { empresa: '', rif: '', alwaysOverrideOnScan: true }) as CompanySettings;
+      setCompanySettings(settings);
+      setDoc(readStored(state.draft, createEmptyDocument(settings)) as PlanillaDocument);
+      setSavedDocs(readStored(state.history, []) as PlanillaDocument[]);
+      setProducts(readStored(state.inventory, []) as InventoryProduct[]);
+      setCostBasis(readStored(state.cost_basis, 'cpp') as CostBasis);
+      setAutoCalculate(readStored(state.auto_calculate, true) as boolean);
+      setExportOptions(readStored(state.export_options, { includeTotalsRow: true, padBlankRows: true, minRowsPerSheet: 27 }) as ExportOptions);
+      setDataLoaded(true);
+    }).catch(error => { if (!cancelled) setFeedback(error instanceof Error ? error.message : 'Error leyendo SQLite local.'); });
+    return () => { cancelled = true; };
+  }, [sessionUser]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(COST_BASIS_STORAGE_KEY, costBasis);
-    } catch {
-      // Ignore quota errors
-    }
-  }, [costBasis]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        COMPANY_SETTINGS_STORAGE_KEY,
-        JSON.stringify(companySettings)
-      );
-    } catch {
-      // Ignore quota errors
-    }
-  }, [companySettings]);
+  useEffect(() => { if (sessionUser && dataLoaded) void writeLocalDbState('draft', doc).catch(e => setFeedback(e.message)); }, [sessionUser, dataLoaded, doc]);
+  useEffect(() => { if (sessionUser && dataLoaded) void writeLocalDbState('history', savedDocs).catch(e => setFeedback(e.message)); }, [sessionUser, dataLoaded, savedDocs]);
+  useEffect(() => { if (sessionUser && dataLoaded) void writeLocalDbState('inventory', products).catch(e => setFeedback(e.message)); }, [sessionUser, dataLoaded, products]);
+  useEffect(() => { if (sessionUser && dataLoaded) void writeLocalDbState('company_settings', companySettings).catch(e => setFeedback(e.message)); }, [sessionUser, dataLoaded, companySettings]);
+  useEffect(() => { if (sessionUser && dataLoaded) void writeLocalDbState('cost_basis', costBasis).catch(e => setFeedback(e.message)); }, [sessionUser, dataLoaded, costBasis]);
+  useEffect(() => { if (sessionUser && dataLoaded) void writeLocalDbState('auto_calculate', autoCalculate).catch(e => setFeedback(e.message)); }, [sessionUser, dataLoaded, autoCalculate]);
+  useEffect(() => { if (sessionUser && dataLoaded) void writeLocalDbState('export_options', exportOptions).catch(e => setFeedback(e.message)); }, [sessionUser, dataLoaded, exportOptions]);
 
   const showFeedback = (msg: string) => {
     setFeedback(msg);
@@ -719,30 +615,29 @@ export default function App() {
   const activeRows = useMemo(() => doc.rows.filter(rowHasData), [doc.rows]);
   const totals = useMemo(() => computePlanillaTotals(activeRows), [activeRows]);
 
-  const handleLogin = (username: string) => {
-    try {
-      localStorage.setItem(
-        SESSION_STORAGE_KEY,
-        JSON.stringify({ username, loggedInAt: new Date().toISOString() })
-      );
-    } catch {
-      // Ignore storage error
-    }
-    setSessionUser(username);
+  const handleLogin = async (username: string, password: string) => {
+    const response = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Credenciales incorrectas.');
+    setSessionUser(result.username);
   };
 
-  const handleLogout = () => {
-    try {
-      localStorage.removeItem(SESSION_STORAGE_KEY);
-    } catch {
-      // Ignore storage error
-    }
+  const handleSetupAdmin = async (username: string, password: string) => {
+    const response = await fetch('/api/auth/setup-admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'No se pudo crear administrador.');
+    setSessionUser(result.username);
+  };
+
+  const handleLogout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     setSessionUser(null);
+    setDataLoaded(false);
   };
 
-  if (!sessionUser) {
-    return <LoginPage onLogin={handleLogin} />;
-  }
+  if (!authChecked) return <div className="min-h-screen flex items-center justify-center text-sm text-slate-600">Verificando sesión local...</div>;
+  if (!sessionUser) return <LoginPage onLogin={handleLogin} onSetupAdmin={handleSetupAdmin} />;
+  if (!dataLoaded) return <div className="min-h-screen flex items-center justify-center text-sm text-slate-600">Cargando datos desde SQLite local...</div>;
 
   const navigateTo = (view: ActiveView) => {
     setActiveView(view);
