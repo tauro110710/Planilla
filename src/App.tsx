@@ -18,6 +18,7 @@ import { InventoryModuleView } from './components/InventoryModuleView';
 import { QuickPosDispatchBar } from './components/QuickPosDispatchBar';
 import { LoginPage } from './components/LoginPage';
 import { SettingsView } from './components/SettingsView';
+import { LicensePanel } from './components/LicensePanel';
 import {
   CompanySettings,
   CostBasis,
@@ -1121,6 +1122,8 @@ export default function App() {
         {activeView === 'monthly' && <MonthlyReportView savedDocs={savedDocs} />}
 
         {activeView === 'settings' && (
+          <>
+          <LicensePanel />
           <SettingsView
             settings={companySettings}
             currentPlanillaEmpresa={doc.header.empresa}
@@ -1129,6 +1132,7 @@ export default function App() {
             onSaveSettings={handleSaveSettings}
             onLogout={handleLogout}
           />
+          </>
         )}
       </main>
     </div>
