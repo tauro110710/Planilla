@@ -90,7 +90,8 @@ router.post('/login', async (req, res) => {
   try {
     const computed = await scrypt(password, Buffer.from(saltHex, 'hex'), 64) as Buffer;
     const expected = Buffer.from(hashHex, 'hex');
-    if (computed.length !== expected.length || !timingSafeEqual(computed, expected)) { recordLoginFailure(key); return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' }); }\n    clearLoginFailures(key);
+    if (computed.length !== expected.length || !timingSafeEqual(computed, expected)) { recordLoginFailure(key); return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' }); }
+    clearLoginFailures(key);
     const token = randomBytes(32).toString('hex');
     db.prepare('INSERT INTO sessions (token_hash,user_id,expires_at) VALUES (?,?,?)').run(hashToken(token), user.id, new Date(Date.now() + SESSION_DAYS * 86400000).toISOString());
     setSessionCookie(res, token);
