@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { db, createFirstAdmin, findUser, getTrialStatus, hasAdmin } from './local-db.js';
+import { db, createFirstAdmin, findUser, getTrialStatus, hasAdmin, saveState } from './local-db.js';
 
 const router = Router();
 const scrypt = promisify(scryptCallback);
@@ -172,7 +172,7 @@ export function requireSession(req: Request, res: Response, next: () => void) {
   next();
 }
 router.get('/documents', requireSession, (_req, res) => {
-  const rows = db.prepare('SELECT id, payload, updated_at FROM planilla_documents ORDER BY updated_at DESC').all();
+  const rows = db.prepare('SELECT id, payload, updated_at FROM planilla_documents ORDER BY updated_at DESC').all() as Array<{id:string;payload:string;updated_at:string}>;
   res.json(rows.map((row: { id: string; payload: string; updated_at: string }) => ({ id: row.id, document: JSON.parse(row.payload), updatedAt: row.updated_at })));
 });
 router.put('/documents/:id', requireSession, (req, res) => {
@@ -188,7 +188,7 @@ router.delete('/documents/:id', requireSession, (req, res) => {
   res.json({ deleted: true });
 });
 router.get('/inventory', requireSession, (_req, res) => {
-  const rows = db.prepare('SELECT id,payload,updated_at FROM inventory_products ORDER BY updated_at DESC').all();
+  const rows = db.prepare('SELECT id,payload,updated_at FROM inventory_products ORDER BY updated_at DESC').all() as Array<{id:string;payload:string;updated_at:string}>;
   res.json(rows.map((row: { id: string; payload: string; updated_at: string }) => ({ id: row.id, product: JSON.parse(row.payload), updatedAt: row.updated_at })));
 });
 router.put('/inventory/:id', requireSession, (req, res) => {
@@ -206,10 +206,10 @@ router.delete('/inventory/:id', requireSession, (req, res) => {
 
 
 router.get('/app-data', requireSession, (_req, res) => {
-  const stateRows = db.prepare("SELECT key,value FROM app_state WHERE key IN ('draft','history','inventory','company_settings','cost_basis','auto_calculate','export_options')").all();
+  const stateRows = db.prepare("SELECT key,value FROM app_state WHERE key IN ('draft','history','inventory','company_settings','cost_basis','auto_calculate','export_options')").all() as Array<{key:string;value:string}>;
   const state = Object.fromEntries(stateRows.map((row: { key: string; value: string }) => [row.key, row.value]));
-  const inventoryRows = db.prepare('SELECT id,payload,updated_at FROM inventory_products ORDER BY updated_at DESC').all();
-  const docsRows = db.prepare('SELECT id,payload,updated_at FROM planilla_documents ORDER BY updated_at DESC').all();
+  const inventoryRows = db.prepare('SELECT id,payload,updated_at FROM inventory_products ORDER BY updated_at DESC').all() as Array<{id:string;payload:string;updated_at:string}>;
+  const docsRows = db.prepare('SELECT id,payload,updated_at FROM planilla_documents ORDER BY updated_at DESC').all() as Array<{id:string;payload:string;updated_at:string}>;
   res.json({ state, inventory: inventoryRows.map((row: {id:string;payload:string;updated_at:string})=>JSON.parse(row.payload)), documents: docsRows.map((row: {id:string;payload:string;updated_at:string})=>JSON.parse(row.payload)) });
 });
 router.put('/app-data/:key', requireSession, (req, res) => {
