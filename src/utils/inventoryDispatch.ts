@@ -99,6 +99,8 @@ export function applyDispatchToRows(
         if (r.productId && r.productId === item.product.id) return true;
         const rowCode = r.codigo.trim().toLowerCase();
         if (codeNorm && rowCode) return rowCode === codeNorm;
+        // Description-only matching is safe only when both sides lack a code.
+        if (codeNorm || rowCode) return false;
         return descNorm !== '' && r.descripcion.trim().toLowerCase() === descNorm;
       });
     }
