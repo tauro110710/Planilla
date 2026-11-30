@@ -76,8 +76,14 @@ export function formatUnitsVE(value: number | null | undefined): string {
 }
 
 export function parseFlexibleNumber(raw: string): number | null {
-  const cleaned = raw.trim().replace(/\s+/g, '');
+  let cleaned = raw.trim().replace(/\s+/g, '');
   if (!cleaned) return null;
+  const isParenthesizedNegative = cleaned.startsWith('(') && cleaned.endsWith(')');
+  if (isParenthesizedNegative) cleaned = cleaned.slice(1, -1);
+  // Accept common currency decorations, but reject unrelated text instead of guessing.
+  cleaned = cleaned.replace(/^(?:USD|US\$|\$|EUR|€|VES|Bs\.?|BsS\.?|Bs\.S\.?)+/i, '')
+    .replace(/(?:USD|US\$|\$|EUR|€|VES|Bs\.?|BsS\.?|Bs\.S\.?)+$/i, '');
+  if (!cleaned || !/^[+-]?[\d.,]+$/.test(cleaned)) return null;
 
   const hasComma = cleaned.includes(',');
   const hasDot = cleaned.includes('.');
@@ -99,7 +105,8 @@ export function parseFlexibleNumber(raw: string): number | null {
   }
 
   const parsed = Number(normalized);
-  return Number.isFinite(parsed) ? parsed : null;
+  if (!Number.isFinite(parsed)) return null;
+  return isParenthesizedNegative ? -Math.abs(parsed) : parsed;
 }
 
 export function recalculateTripleTotal(col: TripleColumn): TripleColumn {
