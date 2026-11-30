@@ -9,6 +9,8 @@ fs.mkdirSync(dataDir, { recursive: true });
 export const databasePath = path.join(dataDir, 'planilla177.sqlite3');
 export const db = new Database(databasePath);
 db.pragma('journal_mode = WAL');
+// Prioritize durability of committed local records over write throughput.
+db.pragma('synchronous = FULL');
 db.pragma('foreign_keys = ON');
 db.pragma('busy_timeout = 5000');
 
