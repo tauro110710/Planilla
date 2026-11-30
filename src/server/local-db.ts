@@ -11,7 +11,7 @@ const sqlite = new DatabaseSync(databasePath);
 sqlite.exec('PRAGMA journal_mode = WAL');
 export const db = {
   prepare: sqlite.prepare.bind(sqlite),
-  run(sql: string, ...params: unknown[]) {
+  run(sql: string, ...params: any[]) {
     return sqlite.prepare(sql).run(...params);
   },
   exec: sqlite.exec.bind(sqlite),
