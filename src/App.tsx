@@ -540,6 +540,22 @@ export default function App() {
     items: DispatchLineRequest[],
     options: { mergeByProduct: boolean; updateCatalogStock: boolean }
   ) => {
+    if (options.updateCatalogStock) {
+      const requestedByProduct = new Map<string, number>();
+      for (const item of items) {
+        if (['salidas', 'autoconsumo', 'retiros'].includes(item.section)) {
+          requestedByProduct.set(item.product.id, (requestedByProduct.get(item.product.id) ?? 0) + item.quantity);
+        }
+      }
+      const insufficient = items.find((item) => {
+        const total = requestedByProduct.get(item.product.id);
+        return total !== undefined && total > item.product.stock;
+      });
+      if (insufficient) {
+        showFeedback(`Stock insuficiente para "${insufficient.product.descripcion}". Disponible: ${formatNumberVE(insufficient.product.stock)}`);
+        return;
+      }
+    }
     setDoc((prev) => ({
       ...prev,
       updatedAt: new Date().toISOString(),
