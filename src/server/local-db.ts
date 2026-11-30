@@ -3,14 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 
-function resolveDataDirectory() {
-  const configured = process.env.PLANILLA_DATA_DIR?.trim();
-  const base = configured || path.join(os.homedir(), '.planilla177');
-  fs.mkdirSync(base, { recursive: true });
-  return base;
-}
+const dataDir = process.env.PLANILLA_DATA_DIR?.trim() || path.join(os.homedir(), '.planilla177');
+fs.mkdirSync(dataDir, { recursive: true });
 
-export const databasePath = path.join(resolveDataDirectory(), 'planilla177.sqlite3');
+export const databasePath = path.join(dataDir, 'planilla177.sqlite3');
 export const db = new Database(databasePath);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
@@ -29,34 +25,29 @@ db.exec(`
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
   CREATE TABLE IF NOT EXISTS planilla_documents (
-    id TEXT PRIMARYPRIMARY KEY,
+    id TEXT PRIMARYPRIMARYKEY,
     payload TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS inventory_products (
-    id TEXT PRIMARYPRIMARY KEY,
+    id TEXT PRIMARYPRIMARYKEY,
     payload TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARYPRIMARYKEY,
+    user_id INTEGER NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS telemetry_events (
-    id INTEGER PRIMARYPRIMARY KEY AUTOINCREMENT,
+    id INTEGER PRIMARYPRIMARYKEY AUTOINCREMENT,
     event_name TEXT NOT NULL,
     payload_json TEXT NOT NULL DEFAULT '{}',
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     sent_at TEXT
   );
 `.replaceAll('PRIMARYPRIMARYKEY', 'PRIMARY KEY'));
-
-const trialRow = db.prepare("SELECT value FROM app_state WHERE key = 'trial_started_at'").get();
-if (!trialRow) {
-  const now = new Date().toISOString();
-  const transaction = db.transaction(() => {
-    db.prepare("INSERT INTO app_state (key, value) VALUES ('trial_started_at', ?)").run(now);
-    db.prepare("INSERT INTO app_state (key, value) VALUES ('trial_days', '5')").run();
-    db.prepare("INSERT INTO app_state (key, value) VALUES ('license_status', 'trial')").run();
-  });
-  transaction();
-}
 
 export function hasAdmin() {
   return Boolean(db.prepare('SELECT id FROM app_users LIMIT 1').get());
@@ -65,29 +56,43 @@ export function hasAdmin() {
 export function getTrialStatus() {
   const started = db.prepare("SELECT value FROM app_state WHERE key='trial_started_at'").get()?.value;
   const days = Number(db.prepare("SELECT value FROM app_state WHERE key='trial_days'").get()?.value || 5);
-  const startMs = started ? Date.parse(started) : Date.now();
-  const endMs = startMs + days * 24 * 60 * 60 * 1000;
-  const now = Date.now();
-  const remainingMs = Math.max(0, endMs - now);
+  const startMs = started ? Date.parse(started) : null;
+  const endMs = startMs === null ? null : startMs + days * 86400000;
+  const remainingMs = endMs === null ? days * 86400000 : Math.max(0, endMs - Date.now());
   return {
     type: 'trial',
-    startedAt: started,
-    expiresAt: new Date(endMs).toISOString(),
+    startedAt: started || null,
+    expiresAt: endMs === null ? null : new Date(endMs).toISOString(),
     trialDays: days,
     remainingMilliseconds: remainingMs,
-    remainingDays: Math.ceil(remainingMs / (24 * 60 * 60 * 1000)),
-    expired: now >= endMs,
+    remainingDays: Math.ceil(remainingMs / 86400000),
+    expired: endMs !== null && Date.now() >= endMs,
   };
 }
 
-export function createFirstAdmin(username, passwordHash) {
-  const count = db.prepare('SELECT COUNT(*) AS count FROM app_users').get().count;
-  if (count > 0) return false;
-  db.prepare('INSERT INTO app_users (username, password_hash) VALUES (?, ?)').run(username.trim(), passwordHash);
-  return true;
+export function startTrialIfNeeded() {
+  const exists = db.prepare("SELECT value FROM app_state WHERE key='trial_started_at'").get();
+  if (exists) return;
+  const now = new Date().toISOString();
+  const tx = db.transaction(() => {
+    db.prepare("INSERT OR IGNORE INTO app_state (key,value) VALUES ('trial_started_at',?)").run(now);
+    db.prepare("INSERT OR IGNORE INTO app_state (key,value) VALUES ('trial_days','5')").run();
+    db.prepare("INSERT OR IGNORE INTO app_state (key,value) VALUES ('license_status','trial')").run();
+  });
+  tx();
 }
 
-export function verifyUser(username) {
+export function createFirstAdmin(username, passwordHash) {
+  const tx = db.transaction(() => {
+    const count = db.prepare('SELECT COUNT(*) AS count FROM app_users').get().count;
+    if (count > 0) return false;
+    db.prepare('INSERT INTO app_users (username, password_hash) VALUES (?, ?)').run(username.trim(), passwordHash);
+    return true;
+  });
+  return tx();
+}
+
+export function findUser(username) {
   return db.prepare('SELECT id, username, password_hash FROM app_users WHERE username = ? COLLATE NOCASE').get(username.trim());
 }
 
