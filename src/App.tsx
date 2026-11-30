@@ -370,15 +370,17 @@ export default function App() {
         const nextStock = patch.stock !== undefined ? patch.stock : p.stock;
         const nextEntradas =
           p.entradas.length <= 1 && (patch.costoUnit !== undefined || patch.stock !== undefined)
-            ? [
-                {
-                  id: p.entradas[0]?.id ?? `init-${p.id}`,
-                  fecha: p.entradas[0]?.fecha ?? new Date().toISOString().slice(0, 10),
-                  unidades: nextStock > 0 ? nextStock : 1,
-                  costoUnitario: nextCostoUnit,
-                  nota: p.entradas[0]?.nota ?? 'Costo base',
-                },
-              ]
+            ? nextStock > 0
+              ? [
+                  {
+                    id: p.entradas[0]?.id ?? `init-${p.id}`,
+                    fecha: p.entradas[0]?.fecha ?? new Date().toISOString().slice(0, 10),
+                    unidades: nextStock,
+                    costoUnitario: nextCostoUnit,
+                    nota: p.entradas[0]?.nota ?? 'Costo base',
+                  },
+                ]
+              : []
             : p.entradas;
         return {
           ...p,
