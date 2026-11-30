@@ -1,0 +1,93 @@
+import { Router, Request, Response } from 'express';
+import { randomBytes, scrypt as scryptCallback, timingSafeEqual, createHash } from 'node:crypto';
+import { promisify } from 'node:util';
+import { db, createFirstAdmin, findUser, getTrialStatus, hasAdmin, startTrialIfNeeded } from './local-db.js';
+
+const router = Router();
+const scrypt = promisify(scryptCallback);
+const SESSION_DAYS = 30;
+const SESSION_COOKIE = 'planilla_session';
+
+function hashToken(token: string) {
+  return createHash('sha256').update(token).digest('hex');
+}
+function setSessionCookie(res: Response, token: string) {
+  res.cookie(SESSION_COOKIE, token, { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: SESSION_DAYS * 86400000 });
+}
+function clearSessionCookie(res: Response) {
+  res.clearCookie(SESSION_COOKIE, { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production', path: '/' });
+}
+function sessionUser(req: Request) {
+  const token = req.cookies?.[SESSION_COOKIE];
+  if (!token) return null;
+  return db.prepare(`SELECT u.id, u.username FROM sessions s JOIN app_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at > ?`).get(hashToken(token), new Date().toISOString());
+}
+function event(name: string, payload: Record<string, unknown> = {}) {
+  db.prepare('INSERT INTO telemetry_events (event_name, payload_json) VALUES (?,?)').run(name, JSON.stringify(payload));
+}
+
+router.get('/setup-status', (_req, res) => res.json({ setupRequired: !hasAdmin() }));
+router.post('/setup-admin', async (req, res) => {
+  const username = String(req.body?.username || '').trim();
+  const password = String(req.body?.password || '');
+  if (hasAdmin()) return res.status(409).json({ error: 'La configuración inicial ya fue completada.' });
+  if (username.length < 3 || username.length > 80) return res.status(400).json({ error: 'El usuario debe tener entre 3 y 80 caracteres.' });
+  if (password.length < 10) return res.status(400).json({ error: 'La contraseña debe tener al menos 10 caracteres.' });
+  const salt = randomBytes(16);
+  const derived = await scrypt(password, salt, 64) as Buffer;
+  const storedHash = `scrypt:${salt.toString('hex')}:${derived.toString('hex')}`;
+  try {
+    if (!createFirstAdmin(username, storedHash)) return res.status(409).json({ error: 'Ya existe un administrador.' });
+    startTrialIfNeeded();
+    event('installation_setup_completed', { product: 'Planilla177', version: 'unknown' });
+    const token = randomBytes(32).toString('hex');
+    db.prepare('INSERT INTO sessions (token_hash,user_id,expires_at) VALUES (?,?,?)').run(hashToken(token), 1, new Date(Date.now() + SESSION_DAYS * 86400000).toISOString());
+    setSessionCookie(res, token);
+    return res.json({ success: true, username, trial: getTrialStatus() });
+  } catch {
+    return res.status(500).json({ error: 'No se pudo crear el administrador inicial.' });
+  }
+});
+
+router.post('/login', async (req, res) => {
+  const username = String(req.body?.username || '').trim();
+  const password = String(req.body?.password || '');
+  const user = findUser(username);
+  if (!user || !user.password_hash.startsWith('scrypt:')) return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
+  const [, saltHex, hashHex] = user.password_hash.split(':');
+  try {
+    const computed = await scrypt(password, Buffer.from(saltHex, 'hex'), 64) as Buffer;
+    const expected = Buffer.from(hashHex, 'hex');
+    if (computed.length !== expected.length || !timingSafeEqual(computed, expected)) return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
+    const token = randomBytes(32).toString('hex');
+    db.prepare('INSERT INTO sessions (token_hash,user_id,expires_at) VALUES (?,?,?)').run(hashToken(token), user.id, new Date(Date.now() + SESSION_DAYS * 86400000).toISOString());
+    setSessionCookie(res, token);
+    res.json({ success: true, username: user.username });
+  } catch {
+    res.status(500).json({ error: 'Error validando credenciales.' });
+  }
+});
+
+router.post('/logout', (req, res) => {
+  const token = req.cookies?.[SESSION_COOKIE];
+  if (token) db.prepare('DELETE FROM sessions WHERE token_hash=?').run(hashToken(token));
+  clearSessionCookie(res);
+  res.json({ success: true });
+});
+router.get('/session', (req, res) => {
+  const user = sessionUser(req);
+  res.json({ authenticated: Boolean(user), user: user ? { id: user.id, username: user.username } : null });
+});
+router.get('/license-status', (_req, res) => {
+  res.json({ ...getTrialStatus(), adminConfigured: hasAdmin() });
+});
+router.post('/telemetry/local-event', (req, res) => {
+  const allowed = new Set(['app_opened', 'trial_notice_shown', 'license_screen_opened', 'app_error']);
+  const name = String(req.body?.eventName || '');
+  if (!allowed.has(name)) return res.status(400).json({ error: 'Evento no permitido.' });
+  const payload = req.body?.payload && typeof req.body.payload === 'object' ? req.body.payload : {};
+  event(name, payload);
+  res.status(202).json({ stored: true });
+});
+
+export default router;
