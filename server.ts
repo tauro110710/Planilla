@@ -1,4 +1,6 @@
 import express from 'express';
+import cookieParser from 'cookie-parser';
+import authRoutes from './src/server/auth-routes.js';
 import fs from 'fs';
 import path from 'path';
 import dotenv from 'dotenv';
@@ -10,6 +12,9 @@ const app = express();
 const PORT = 3000;
 
 app.use(express.json({ limit: '25mb' }));
+app.use(cookieParser());
+app.use('/api/auth', authRoutes);
+app.use('/api/licensing', authRoutes);
 
 const getAiClient = () => {
   const apiKey = process.env.GEMINI_API_KEY;
