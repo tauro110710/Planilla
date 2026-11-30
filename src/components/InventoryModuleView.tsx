@@ -153,10 +153,10 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
 
   const handleSaveEntry = (e: React.FormEvent, product: InventoryProduct) => {
     e.preventDefault();
-    const qty = parseFlexibleNumber(entryUnits) ?? 0;
-    const cost = parseFlexibleNumber(entryCost) ?? 0;
-    if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(cost) || cost < 0) {
-      setEntryError('Ingrese una cantidad mayor que cero y un costo válido (cero o mayor).');
+    const qty = parseFlexibleNumber(entryUnits);
+    const cost = parseFlexibleNumber(entryCost);
+    if (qty === null || cost === null || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(cost) || cost < 0) {
+      setEntryError('Ingrese una cantidad mayor que cero y un costo numérico válido (cero o mayor).');
       return;
     }
     setEntryError('');
