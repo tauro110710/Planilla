@@ -90,7 +90,15 @@ export function applyDispatchToRows(
 ): PlanillaRow[] {
   let nextRows = currentRows.filter(rowHasData);
 
-  for (const item of items) {
+  // Apply movements in a consistent order; ending-inventory snapshots must be last regardless of queue order.
+  const sectionOrder: Record<PlanillaSectionKey, number> = {
+    existenciaInicial: 0, entradas: 1, salidas: 2, autoconsumo: 3, retiros: 4, inventarioFinal: 5,
+  };
+  const orderedItems = items.map((item, index) => ({ item, index })).sort((a, b) =>
+    (sectionOrder[a.item?.section] ?? 99) - (sectionOrder[b.item?.section] ?? 99) || a.index - b.index
+  ).map(({ item }) => item);
+
+  for (const item of orderedItems) {
     // Ignore malformed dispatch values so NaN/Infinity cannot contaminate a planilla.
     if (!item || !item.product || !['existenciaInicial', 'entradas', 'salidas', 'autoconsumo', 'inventarioFinal', 'retiros'].includes(item.section) ||
         typeof item.quantity !== 'number' || !Number.isFinite(item.quantity) ||
