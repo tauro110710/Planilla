@@ -40,7 +40,7 @@ export const SavedPeriodsView: React.FC<SavedPeriodsViewProps> = ({
       {savedDocs.length === 0 ? (
         <div className="py-12 text-center space-y-2 border border-dashed border-slate-200">
           <p className="text-sm font-medium text-slate-800">
-            Aún no hay planillas guardadas en este navegador.
+            Aún no hay planillas guardadas en la base de datos local.
           </p>
           <p className="text-xs text-slate-500">
             Haga clic en &ldquo;Guardar Período&rdquo; desde la vista de la planilla oficial para conservar una copia.
@@ -102,7 +102,7 @@ export const SavedPeriodsView: React.FC<SavedPeriodsViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={() => onDeleteDoc(doc.id)}
+                          onClick={() => {\n                            if (window.confirm('¿Eliminar esta planilla guardada? Esta acción no se puede deshacer.')) onDeleteDoc(doc.id);\n                          }}
                           aria-label="Eliminar planilla guardada"
                           className="p-1.5 text-slate-400 hover:text-red-700 rounded-md transition-colors"
                         >
