@@ -100,6 +100,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
   // POS Dispatch Queue State
   const [targetSection, setTargetSection] = useState<PlanillaSectionKey>('salidas');
   const [queue, setQueue] = useState<QueueItem[]>([]);
+  const [queueError, setQueueError] = useState<string | null>(null);
   const [mergeByProduct, setMergeByProduct] = useState(true);
   const [updateCatalogStock, setUpdateCatalogStock] = useState(true);
 
@@ -286,6 +287,14 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
 
   const handleSubmitDispatch = () => {
     if (queueResolved.length === 0) return;
+    const invalid = queueResolved.some(
+      (item) => !Number.isFinite(item.quantity) || item.quantity <= 0 || !Number.isFinite(item.unitCost) || item.unitCost < 0
+    );
+    if (invalid) {
+      setQueueError('Revise las cantidades y costos: las unidades deben ser mayores que cero y los costos no pueden ser negativos.');
+      return;
+    }
+    setQueueError(null);
 
     const dispatchItems: DispatchLineRequest[] = queueResolved.map((item) => ({
       product: item.product,
@@ -300,7 +309,9 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
     });
 
     setQueue([]);
+    setQueueError(null);
   };
+
 
   const currentSectionMeta = PLANILLA_SECTION_OPTIONS.find(
     (s) => s.key === targetSection
@@ -965,6 +976,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
         </div>
 
         <div className="pt-2 border-t border-slate-200 space-y-3">
+          {queueError && <div role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded">{queueError}</div>}
           <div className="flex items-center justify-between text-xs">
             <span className="text-slate-600 font-medium">Total a registrar</span>
             <span className="font-mono tabular-nums text-sm font-bold text-slate-950">
