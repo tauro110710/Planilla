@@ -85,9 +85,9 @@ export function startTrialIfNeeded() {
 export function createFirstAdmin(username, passwordHash) {
   const tx = db.transaction(() => {
     const count = db.prepare('SELECT COUNT(*) AS count FROM app_users').get().count;
-    if (count > 0) return false;
-    db.prepare('INSERT INTO app_users (username, password_hash) VALUES (?, ?)').run(username.trim(), passwordHash);
-    return true;
+    if (count > 0) return null;
+    const result = db.prepare('INSERT INTO app_users (username, password_hash) VALUES (?, ?)').run(username.trim(), passwordHash);
+    return Number(result.lastInsertRowid);
   });
   return tx();
 }
