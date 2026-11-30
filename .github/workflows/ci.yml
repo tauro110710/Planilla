@@ -78,11 +78,11 @@ jobs:
           $env:PORT = "39871"
           $env:PLANILLA_DATA_DIR = Join-Path $PWD ".smoke-data"
           $bun = (Resolve-Path "runtime/bun.exe").Path
-          $server = Start-Process -FilePath $bun -ArgumentList @("run", "server.ts") -WorkingDirectory $PWD -PassThru -WindowStyle Hidden
+          $server = Start-Process -FilePath $bun -ArgumentList @("run", "server.ts") -WorkingDirectory $PWD -PassThru -WindowStyle Hidden -RedirectStandardOutput ".smoke-out.log" -RedirectStandardError ".smoke-err.log"
           try {
             $ready = $false
             for ($i = 0; $i -lt 30; $i++) {
-              if ($server.HasExited) { throw "Local Bun server exited before becoming ready." }
+              if ($server.HasExited) { $details = Get-Content ".smoke-err.log" -Raw -ErrorAction SilentlyContinue; throw "Local Bun server exited before becoming ready. $details" }
               try {
                 $status = Invoke-RestMethod -Uri "http://127.0.0.1:39871/api/licensing/license-status" -TimeoutSec 2
                 if ($null -ne $status) { $ready = $true; break }
