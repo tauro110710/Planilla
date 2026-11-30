@@ -41,6 +41,12 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          "version=$version" >> $env:GITHUB_OUTPUT
       - name: Install Windows dependencies
         run: bun install
       - name: Validate and build
@@ -70,6 +76,6 @@ jobs:
           Compress-Archive -Path "$root\*" -DestinationPath "Planilla177-Windows-Portable.zip" -Force
       - uses: actions/upload-artifact@v4
         with:
-          name: Planilla177-Windows-Portable-v1.0.0
+          name: Planilla177-Windows-Portable-v${{ steps.version.outputs.version }}
           path: Planilla177-Windows-Portable.zip
           retention-days: 30
