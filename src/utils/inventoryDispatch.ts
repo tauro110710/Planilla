@@ -24,14 +24,20 @@ export interface DispatchLineRequest {
 export function normalizeInventoryProduct(
   raw: Partial<InventoryProduct> & { id: string; descripcion: string }
 ): InventoryProduct {
-  const stock = Number.isFinite(raw.stock) ? Number(raw.stock) : 0;
-  const costoUnit = Number.isFinite(raw.costoUnit) ? Number(raw.costoUnit) : 0;
-  const precioVenta = Number.isFinite(raw.precioVenta)
-    ? Number(raw.precioVenta)
+  const stock = typeof raw.stock === 'number' && Number.isFinite(raw.stock) ? raw.stock : 0;
+  const costoUnit = typeof raw.costoUnit === 'number' && Number.isFinite(raw.costoUnit) && raw.costoUnit >= 0 ? raw.costoUnit : 0;
+  const precioVenta = typeof raw.precioVenta === 'number' && Number.isFinite(raw.precioVenta) && raw.precioVenta >= 0
+    ? raw.precioVenta
     : costoUnit;
 
+  // Filter corrupted/incomplete persisted batches before they participate in CPP.
   let entradas: ProductEntryBatch[] = Array.isArray(raw.entradas)
-    ? raw.entradas
+    ? raw.entradas.filter((batch) =>
+        batch && typeof batch.id === 'string' &&
+        typeof batch.fecha === 'string' &&
+        typeof batch.unidades === 'number' && Number.isFinite(batch.unidades) && batch.unidades > 0 &&
+        typeof batch.costoUnitario === 'number' && Number.isFinite(batch.costoUnitario) && batch.costoUnitario >= 0
+      )
     : [];
 
   if (entradas.length === 0 && stock > 0 && costoUnit > 0) {
