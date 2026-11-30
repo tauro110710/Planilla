@@ -199,8 +199,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
       });
     } else {
       onAddProduct({
-        codigo:
-          formCodigo.trim() || `ART-${String(products.length + 1).padStart(3, '0')}`,
+        codigo,
         descripcion: formDesc.trim(),
         categoria: formCat,
         stock: round2(stock),
