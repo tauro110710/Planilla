@@ -55,8 +55,11 @@ type ActiveView = 'editor' | 'inventory' | 'scanner' | 'history' | 'settings';
 export default function App() {
   const [sessionUser, setSessionUser] = useState<string | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
-  const [dataLoaded, setDataLoaded] = useState(false);\n  const [dataLoadError, setDataLoadError] = useState<string | null>(null);
-  const [licenseInfo, setLicenseInfo] = useState<{expiresAt: string | null; remainingDays: number; expired: boolean; trialDays: number} | null>(null);\n  const [licenseChecked, setLicenseChecked] = useState(false);
+  const [dataLoaded, setDataLoaded] = useState(false);
+  const [dataLoadError, setDataLoadError] = useState<string | null>(null);
+  const [licenseInfo, setLicenseInfo] = useState<{expiresAt: string | null; remainingDays: number; expired: boolean; trialDays: number} | null>(null);
+  const [licenseChecked, setLicenseChecked] = useState(false);
+  const [licenseError, setLicenseError] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<ActiveView>('editor');
   const [companySettings, setCompanySettings] = useState<CompanySettings>({ empresa: '', rif: '', alwaysOverrideOnScan: true });
   const [doc, setDoc] = useState<PlanillaDocument>(() => createEmptyDocument());
@@ -123,8 +126,30 @@ export default function App() {
   useEffect(() => { if (sessionUser && dataLoaded) void writeLocalDbState('export_options', exportOptions).catch(e => setFeedback(e.message)); }, [sessionUser, dataLoaded, exportOptions]);
 
   useEffect(() => {
-    if (!sessionUser) { setLicenseInfo(null); return; }
-    fetch('/api/licensing/license-status').then(r => r.json()).then(data => setLicenseInfo(data)).catch(() => setLicenseInfo(null));
+    if (!sessionUser) {
+      setLicenseInfo(null);
+      setLicenseChecked(false);
+      setLicenseError(null);
+      return;
+    }
+    let cancelled = false;
+    setLicenseChecked(false);
+    setLicenseError(null);
+    fetch('/api/licensing/license-status')
+      .then(async response => {
+        if (!response.ok) throw new Error('No se pudo verificar el estado de licencia local.');
+        const data = await response.json();
+        if (typeof data.expired !== 'boolean' || typeof data.remainingDays !== 'number') throw new Error('Respuesta de licencia inválida.');
+        if (!cancelled) setLicenseInfo(data);
+      })
+      .catch(error => {
+        if (!cancelled) {
+          setLicenseInfo(null);
+          setLicenseError(error instanceof Error ? error.message : 'Error verificando licencia local.');
+        }
+      })
+      .finally(() => { if (!cancelled) setLicenseChecked(true); });
+    return () => { cancelled = true; };
   }, [sessionUser]);
 
   const showFeedback = (msg: string) => {
@@ -653,7 +678,19 @@ export default function App() {
       </div>
     </div>
   );
-  if (sessionUser && !licenseChecked) return <div className="min-h-screen flex items-center justify-center text-sm text-slate-600">Verificando prueba/licencia local...</div>;\n  if (licenseInfo?.expired) return (
+  if (sessionUser && !licenseChecked) return <div className="min-h-screen flex items-center justify-center text-sm text-slate-600">Verificando prueba/licencia local...</div>;
+  if (sessionUser && licenseError) return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="max-w-md w-full bg-white border border-amber-200 p-7 text-center space-y-4">
+        <h1 className="text-xl font-bold">No se pudo verificar la licencia</h1>
+        <p className="text-sm text-slate-600">{licenseError}</p>
+        <p className="text-xs text-slate-500">Por seguridad, Planilla no abrirá los módulos hasta confirmar el estado de la prueba o licencia. Sus datos SQLite permanecen en este equipo.</p>
+        <button type="button" onClick={() => window.location.reload()} className="inline-flex w-full justify-center px-4 py-3 bg-slate-900 text-white text-sm font-semibold rounded-md">Reintentar verificación</button>
+        <button type="button" onClick={handleLogout} className="text-sm text-slate-600 underline">Cerrar sesión</button>
+      </div>
+    </div>
+  );
+  if (licenseInfo?.expired) return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-white border border-slate-200 p-7 text-center space-y-4">
         <h1 className="text-xl font-bold">Prueba de Planilla 177 finalizada</h1>
