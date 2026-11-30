@@ -151,7 +151,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
     e.preventDefault();
     const qty = parseFlexibleNumber(entryUnits) ?? 0;
     const cost = parseFlexibleNumber(entryCost) ?? 0;
-    if (qty <= 0) return;
+    if (qty <= 0 || cost < 0) return;
     onRegisterEntry(product.id, round2(qty), round2(cost), entryNote.trim() || undefined);
     setEntryProductId(null);
   };
