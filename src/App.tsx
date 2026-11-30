@@ -56,7 +56,7 @@ export default function App() {
   const [sessionUser, setSessionUser] = useState<string | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [dataLoaded, setDataLoaded] = useState(false);\n  const [dataLoadError, setDataLoadError] = useState<string | null>(null);
-  const [licenseInfo, setLicenseInfo] = useState<{expiresAt: string | null; remainingDays: number; expired: boolean; trialDays: number} | null>(null);
+  const [licenseInfo, setLicenseInfo] = useState<{expiresAt: string | null; remainingDays: number; expired: boolean; trialDays: number} | null>(null);\n  const [licenseChecked, setLicenseChecked] = useState(false);
   const [activeView, setActiveView] = useState<ActiveView>('editor');
   const [companySettings, setCompanySettings] = useState<CompanySettings>({ empresa: '', rif: '', alwaysOverrideOnScan: true });
   const [doc, setDoc] = useState<PlanillaDocument>(() => createEmptyDocument());
@@ -653,7 +653,7 @@ export default function App() {
       </div>
     </div>
   );
-  if (licenseInfo?.expired) return (
+  if (sessionUser && !licenseChecked) return <div className="min-h-screen flex items-center justify-center text-sm text-slate-600">Verificando prueba/licencia local...</div>;\n  if (licenseInfo?.expired) return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-white border border-slate-200 p-7 text-center space-y-4">
         <h1 className="text-xl font-bold">Prueba de Planilla 177 finalizada</h1>
