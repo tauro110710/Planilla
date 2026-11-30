@@ -5,12 +5,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const https = require('node:https');
+const crypto = require('node:crypto');
 const { pipeline } = require('node:stream/promises');
+const { Transform } = require('node:stream');
 
 const OWNER = 'tauro110710';
 const REPO = 'Planilla';
 const PRODUCT = 'Planilla Art.177';
 const CHECK_INTERVAL = 6 * 60 * 60 * 1000;
+const MAX_INSTALLER_BYTES = 300 * 1024 * 1024;
+const MIN_INSTALLER_BYTES = 30 * 1024 * 1024;
 let dismissedThisSession = false;
 let checking = false;
 let downloadedInstaller = null;
@@ -37,23 +41,34 @@ function getJson(url) {
     req.on('error', reject);
   });
 }
+async function verifyInstaller(filePath, expectedDigest) {
+  const stat = fs.statSync(filePath);
+  if (!stat.isFile() || stat.size < MIN_INSTALLER_BYTES || stat.size > MAX_INSTALLER_BYTES) return false;
+  if (!expectedDigest || !/^sha256:[a-f0-9]{64}$/i.test(expectedDigest)) return true;
+  const hash = crypto.createHash('sha256');
+  for await (const chunk of fs.createReadStream(filePath)) hash.update(chunk);
+  return 'sha256:' + hash.digest('hex') === expectedDigest.toLowerCase();
+}
 async function downloadAsset(asset, target) {
   const response = await fetch(asset.browser_download_url, { redirect: 'follow' });
   if (!response.ok || !response.body) throw new Error('No se pudo descargar el instalador.');
   const length = Number(response.headers.get('content-length') || 0);
-  if (length > 300 * 1024 * 1024) throw new Error('El instalador excede el tamaño permitido.');
+  if (length > MAX_INSTALLER_BYTES) throw new Error('El instalador excede el tamaño permitido.');
   const temporary = target + '.part';
+  let received = 0;
+  const limiter = new Transform({
+    transform(chunk, encoding, callback) {
+      received += chunk.length;
+      if (received > MAX_INSTALLER_BYTES) return callback(new Error('El instalador excede el tamaño permitido.'));
+      callback(null, chunk);
+    }
+  });
   try {
     fs.rmSync(temporary, { force: true });
-    const file = fs.createWriteStream(temporary, { flags: 'wx' });
-    await pipeline(response.body, file);
-    if (asset.digest && asset.digest.startsWith('sha256:')) {
-      const crypto = require('node:crypto');
-      const hash = crypto.createHash('sha256');
-      for await (const chunk of fs.createReadStream(temporary)) hash.update(chunk);
-      if ('sha256:' + hash.digest('hex') !== asset.digest) {
-        throw new Error('La verificación SHA-256 del instalador falló.');
-      }
+    await pipeline(response.body, limiter, fs.createWriteStream(temporary, { flags: 'wx' }));
+    if (received < MIN_INSTALLER_BYTES) throw new Error('El instalador descargado está incompleto.');
+    if (asset.digest && asset.digest.startsWith('sha256:') && !(await verifyInstaller(temporary, asset.digest))) {
+      throw new Error('La verificación SHA-256 del instalador falló.');
     }
     fs.rmSync(target, { force: true });
     fs.renameSync(temporary, target);
@@ -72,7 +87,6 @@ async function promptInstall(release) {
   });
   if (choice.response === 0) {
     const installer = downloadedInstaller;
-    // Open installer first; quit only after Windows has accepted the launch request.
     const launchError = await shell.openPath(installer);
     if (launchError) {
       dialog.showErrorBox(PRODUCT, 'No se pudo abrir el instalador: ' + launchError);
@@ -95,6 +109,7 @@ async function checkForUpdate() {
     const folder = path.join(os.tmpdir(), 'PlanillaArt177-updates');
     fs.mkdirSync(folder, { recursive: true });
     const destination = path.join(folder, 'Planilla-Art177-Update-v' + version + '.exe');
+    if (fs.existsSync(destination) && !(await verifyInstaller(destination, asset.digest))) fs.rmSync(destination, { force: true });
     if (!fs.existsSync(destination)) await downloadAsset(asset, destination);
     downloadedInstaller = destination;
     await promptInstall(release);
