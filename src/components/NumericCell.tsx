@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { formatNumberVE, formatUnitsVE, parseFlexibleNumber } from '../utils/calculations';
 
 interface NumericCellProps {
@@ -20,7 +20,8 @@ export const NumericCell: React.FC<NumericCellProps> = ({
 }) => {
   const [focused, setFocused] = useState(false);
   const [draft, setDraft] = useState('');
-  const [validationError, setValidationError] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const skipNextBlur = useRef(false);
 
   const formatted = isUnit ? formatUnitsVE(value) : formatNumberVE(value);
 
@@ -31,20 +32,33 @@ export const NumericCell: React.FC<NumericCellProps> = ({
   }, [formatted, focused]);
 
   const handleFocus = () => {
-    setValidationError(false);
+    setValidationError(null);
     setFocused(true);
     setDraft(value !== null && value !== undefined ? String(value).replace('.', ',') : '');
   };
 
   const commit = () => {
-    setFocused(false);
-    const parsed = parseFlexibleNumber(draft);
-    if (parsed !== null && parsed < 0) {
-      setValidationError(true);
+    if (skipNextBlur.current) {
+      skipNextBlur.current = false;
+      setFocused(false);
       setDraft(formatted);
       return;
     }
-    setValidationError(false);
+    const parsed = parseFlexibleNumber(draft);
+    if (draft.trim() !== '' && parsed === null) {
+      setValidationError('Formato numérico inválido.');
+      setDraft(formatted);
+      setFocused(false);
+      return;
+    }
+    if (parsed !== null && parsed < 0) {
+      setValidationError('No se permiten valores negativos.');
+      setDraft(formatted);
+      setFocused(false);
+      return;
+    }
+    setValidationError(null);
+    setFocused(false);
     onChange(parsed);
   };
 
@@ -52,6 +66,7 @@ export const NumericCell: React.FC<NumericCellProps> = ({
     if (e.key === 'Enter') {
       e.currentTarget.blur();
     } else if (e.key === 'Escape') {
+      skipNextBlur.current = true;
       setFocused(false);
       setDraft(formatted);
       e.currentTarget.blur();
@@ -78,7 +93,7 @@ export const NumericCell: React.FC<NumericCellProps> = ({
         inputMode="decimal"
         aria-label={ariaLabel}
         aria-invalid={validationError}
-        title={validationError ? 'No se permiten valores negativos.' : hasMismatch ? mismatchTitle : undefined}
+        title={validationError ?? (hasMismatch ? mismatchTitle : undefined)}
         value={activeText}
         onChange={(e) => setDraft(e.target.value)}
         onFocus={handleFocus}
@@ -88,7 +103,7 @@ export const NumericCell: React.FC<NumericCellProps> = ({
           hasMismatch ? 'bg-amber-50/80 text-amber-900' : 'text-slate-950'
         }`}
       />
-      {validationError && <span role="alert" className="col-start-1 row-start-2 px-1 text-[9px] text-red-700 text-right">No negativos</span>}
+      {validationError && <span role="alert" className="col-start-1 row-start-2 px-1 text-[9px] text-red-700 text-right">{validationError}</span>}
     </div>
   );
 };
