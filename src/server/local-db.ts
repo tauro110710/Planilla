@@ -56,12 +56,27 @@ export function hasAdmin() {
 }
 
 export function getTrialStatus() {
-  const started = db.prepare("SELECT value FROM app_state WHERE key='trial_started_at'").get()?.value;
-  const days = 5;
-  const startMs = started ? Date.parse(started) : null;
-  const validStart = startMs !== null && Number.isFinite(startMs);
+  const configuredStart = db.prepare("SELECT value FROM app_state WHERE key='trial_started_at'").get()?.value;
+  const configuredDays = Number(db.prepare("SELECT value FROM app_state WHERE key='trial_days'").get()?.value);
+  const days = Number.isInteger(configuredDays) && configuredDays > 0 && configuredDays <= 30 ? configuredDays : 5;
+  let started = configuredStart;
+  let startMs = started ? Date.parse(started) : NaN;
+
+  // If trial metadata was lost/corrupted, recover the original start date from
+  // the first administrator record instead of incorrectly expiring the product.
+  if (!Number.isFinite(startMs)) {
+    const admin = db.prepare('SELECT created_at FROM app_users ORDER BY id ASC LIMIT 1').get() as { created_at?: string } | undefined;
+    const recoveredMs = admin?.created_at ? Date.parse(admin.created_at) : NaN;
+    if (Number.isFinite(recoveredMs)) {
+      started = new Date(recoveredMs).toISOString();
+      startMs = recoveredMs;
+      db.prepare("INSERT INTO app_state (key,value,updated_at) VALUES ('trial_started_at',?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP").run(started);
+      db.prepare("INSERT OR IGNORE INTO app_state (key,value) VALUES ('trial_days',?)").run(String(days));
+    }
+  }
+
+  const validStart = Number.isFinite(startMs);
   const endMs = validStart ? startMs + days * 86400000 : null;
-  // Fail closed if the trial timestamp is missing or corrupted.
   const expired = !validStart || Date.now() >= (endMs as number);
   const remainingMs = validStart && !expired ? Math.max(0, (endMs as number) - Date.now()) : 0;
   return {
