@@ -142,23 +142,27 @@ export function computeProductCPP(
 export function computeWeightedAverageCostFromRow(row: PlanillaRow): number | null {
   const eiU = row.existenciaInicial.unid ?? 0;
   const entU = row.entradas.unid ?? 0;
-  const eiTot =
+  const eiUnit = row.existenciaInicial.costoUnit;
+  const entUnit = row.entradas.costoUnit;
+  const eiTotalRaw =
     row.existenciaInicial.costoTotal ??
-    (row.existenciaInicial.unid !== null && row.existenciaInicial.costoUnit !== null
-      ? eiU * row.existenciaInicial.costoUnit
-      : 0);
-  const entTot =
+    (row.existenciaInicial.unid !== null && eiUnit !== null ? eiU * eiUnit : 0);
+  const entTotalRaw =
     row.entradas.costoTotal ??
-    (row.entradas.unid !== null && row.entradas.costoUnit !== null
-      ? entU * row.entradas.costoUnit
-      : 0);
+    (row.entradas.unid !== null && entUnit !== null ? entU * entUnit : 0);
+  const eiTot = Number.isFinite(eiTotalRaw) ? eiTotalRaw : 0;
+  const entTot = Number.isFinite(entTotalRaw) ? entTotalRaw : 0;
 
-  const totalAvailableUnits = eiU + entU;
-  if (totalAvailableUnits > 0 && (eiTot > 0 || entTot > 0)) {
-    return round2((eiTot + entTot) / totalAvailableUnits);
+  const validEiUnits = Number.isFinite(eiU) && eiU > 0 ? eiU : 0;
+  const validEntUnits = Number.isFinite(entU) && entU > 0 ? entU : 0;
+  const totalAvailableUnits = validEiUnits + validEntUnits;
+  const totalCost = eiTot + entTot;
+  if (totalAvailableUnits > 0 && Number.isFinite(totalAvailableUnits) && Number.isFinite(totalCost) && totalCost >= 0) {
+    const average = totalCost / totalAvailableUnits;
+    if (Number.isFinite(average)) return round2(average);
   }
-  if (row.entradas.costoUnit !== null) return row.entradas.costoUnit;
-  if (row.existenciaInicial.costoUnit !== null) return row.existenciaInicial.costoUnit;
+  if (typeof entUnit === 'number' && Number.isFinite(entUnit) && entUnit >= 0) return entUnit;
+  if (typeof eiUnit === 'number' && Number.isFinite(eiUnit) && eiUnit >= 0) return eiUnit;
   return null;
 }
 
