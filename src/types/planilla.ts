@@ -121,6 +121,5 @@ export type CostBasis = 'precio_costo' | 'cpp';
 export interface CompanySettings {
   empresa: string;
   rif: string;
-  alwaysOverrideOnScan: boolean;
 }
 
