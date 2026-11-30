@@ -694,7 +694,7 @@ export default function App() {
   if (licenseInfo?.expired) return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-white border border-slate-200 p-7 text-center space-y-4">
-        <h1 className="text-xl font-bold">Prueba de Planilla 177 finalizada</h1>
+        <h1 className="text-xl font-bold">Prueba de Planilla Art.177 finalizada</h1>
         <p className="text-sm text-slate-600">La prueba de 5 días ha vencido. Sus datos permanecen en esta computadora, dentro de SQLite local.</p>
         <a href="https://crm-sicoven.vercel.app/" target="_blank" rel="noreferrer" className="inline-flex w-full justify-center px-4 py-3 bg-slate-900 text-white text-sm font-semibold rounded-md">VER PLANES</a>
         <button type="button" disabled={expiredBackupBusy} onClick={async () => {
@@ -707,7 +707,7 @@ export default function App() {
             const url = URL.createObjectURL(blob);
             const anchor = document.createElement('a');
             anchor.href = url;
-            anchor.download = `Planilla177-backup-${new Date().toISOString().slice(0,10)}.sqlite3`;
+            anchor.download = `Planilla-Art177-backup-${new Date().toISOString().slice(0,10)}.sqlite3`;
             document.body.appendChild(anchor);
             anchor.click();
             anchor.remove();
@@ -739,7 +739,7 @@ export default function App() {
             onClick={() => navigateTo('editor')}
             className="text-lg font-bold tracking-tight text-slate-950 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-slate-900"
           >
-            Planilla 177
+            Planilla Art.177
           </button>
 
           <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-600">
