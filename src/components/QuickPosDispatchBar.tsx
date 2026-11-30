@@ -28,7 +28,8 @@ export const QuickPosDispatchBar: React.FC<QuickPosDispatchBarProps> = ({
   const [selectedProductId, setSelectedProductId] = useState<string>('');
   const [section, setSection] = useState<PlanillaSectionKey>('salidas');
   const [quantity, setQuantity] = useState<string>('1');
-  const [customUnitCost, setCustomUnitCost] = useState<string>('');\n  const [formError, setFormError] = useState<string | null>(null);
+  const [customUnitCost, setCustomUnitCost] = useState<string>('');
+  const [formError, setFormError] = useState<string | null>(null);
 
   const selectedProduct = useMemo(
     () => products.find((p) => p.id === selectedProductId) ?? null,
