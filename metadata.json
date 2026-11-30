@@ -1,5 +1,5 @@
 {
-  "name": "Planilla 177 SENIAT",
+  "name": "Planilla Art.177",
   "description": "Registro manual y cálculos del control de entradas y salidas de inventarios (Artículo 177 Reglamento de la Ley de ISLR), con almacenamiento local SQLite y exportación a PDF y Excel.",
   "requestFramePermissions": []
 }
