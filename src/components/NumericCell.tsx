@@ -92,7 +92,7 @@ export const NumericCell: React.FC<NumericCellProps> = ({
         type="text"
         inputMode="decimal"
         aria-label={ariaLabel}
-        aria-invalid={validationError}
+        aria-invalid={validationError ? true : undefined}
         title={validationError ?? (hasMismatch ? mismatchTitle : undefined)}
         value={activeText}
         onChange={(e) => setDraft(e.target.value)}
