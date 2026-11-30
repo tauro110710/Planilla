@@ -1,4 +1,4 @@
-name: CI - Planilla 177
+name: CI - Planilla Art.177
 on:
   push:
     branches: [main]
@@ -13,69 +13,102 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: 1.4.5
       - name: Install dependencies
         run: bun install
       - name: TypeScript check
         run: bun run lint
+
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: 1.4.5
       - name: Install dependencies
         run: bun install
-      - name: Production build
+      - name: Production web build
         run: bun run build
-      - uses: actions/upload-artifact@v4
-        with:
-          name: planilla177-web-build
-          path: dist/
-          retention-days: 7
-  portable-windows:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-      - name: Read version
+      - name: Read product version
         id: version
         shell: pwsh
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           "version=$version" >> $env:GITHUB_OUTPUT
-      - name: Install Windows dependencies
-        run: bun install
-      - name: Validate and build
-        run: |
-          bun run lint
-          bun run build
-      - name: Package portable Windows ZIP
-        shell: pwsh
-        run: |
-          $root = Join-Path $PWD "Planilla177"
-          New-Item -ItemType Directory -Force $root | Out-Null
-          Copy-Item "dist" $root -Recurse
-          Copy-Item "src/server" $root -Recurse
-          Copy-Item "server.ts" $root
-          Copy-Item "package.json" $root
-          Copy-Item "bun.lock" $root
-          Copy-Item "README.md" $root
-          Copy-Item "node_modules" $root -Recurse
-          Copy-Item (Get-Command bun).Source (Join-Path $root "bun.exe")
-          @'
-          @echo off
-          cd /d "%~dp0"
-          set NODE_ENV=production
-          bun.exe run start
-          pause
-          '@ | Set-Content -Encoding ASCII (Join-Path $root "Iniciar-Planilla177.bat")
-          Compress-Archive -Path "$root\*" -DestinationPath "Planilla177-Windows-Portable.zip" -Force
       - uses: actions/upload-artifact@v4
         with:
-          name: Planilla177-Windows-Portable-v${{ steps.version.outputs.version }}
-          path: Planilla177-Windows-Portable.zip
+          name: Planilla-Art177-Web-v${{ steps.version.outputs.version }}
+          path: dist/
+          retention-days: 7
+
+  windows-installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read product version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Install dependencies
+        run: bun install
+      - name: TypeScript validation
+        run: bun run lint
+      - name: Build production interface
+        run: bun run build
+      - name: Include Bun runtime for local SQLite server
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force runtime | Out-Null
+          Copy-Item (Get-Command bun).Source "runtime/bun.exe" -Force
+          if (!(Test-Path "runtime/bun.exe")) { throw "Bun runtime was not staged." }
+      - name: Smoke test local SQLite server
+        shell: pwsh
+        run: |
+          node --check electron/main.cjs
+          $env:NODE_ENV = "production"
+          $env:PORT = "39871"
+          $env:PLANILLA_DATA_DIR = Join-Path $PWD ".smoke-data"
+          $bun = (Resolve-Path "runtime/bun.exe").Path
+          $server = Start-Process -FilePath $bun -ArgumentList @("run", "server.ts") -WorkingDirectory $PWD -PassThru -WindowStyle Hidden -RedirectStandardOutput ".smoke-out.log" -RedirectStandardError ".smoke-err.log"
+          try {
+            $ready = $false
+            for ($i = 0; $i -lt 30; $i++) {
+              if ($server.HasExited) { $details = Get-Content ".smoke-err.log" -Raw -ErrorAction SilentlyContinue; throw "Local Bun server exited before becoming ready. $details" }
+              try {
+                $status = Invoke-RestMethod -Uri "http://127.0.0.1:39871/api/licensing/license-status" -TimeoutSec 2
+                if ($null -ne $status) { $ready = $true; break }
+              } catch {}
+              Start-Sleep -Seconds 1
+            }
+            if (!$ready) { throw "Local SQLite server did not become ready." }
+          } finally {
+            if (!$server.HasExited) { Stop-Process -Id $server.Id -Force }
+            Remove-Item ".smoke-data" -Recurse -Force -ErrorAction SilentlyContinue
+          }
+      - name: Build Windows desktop installer (NSIS)
+        run: node ./node_modules/electron-builder/cli.js --win nsis --x64 --publish never
+      - name: Verify installer output
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem "release" -Filter "Planilla-Art177-Setup-v*.exe" | Select-Object -First 1
+          if (!$installer) { throw "Planilla Art.177 .exe installer was not generated." }
+          if ($installer.Length -lt 30000000) { throw "Installer is unexpectedly small ($($installer.Length) bytes)." }
+          $hash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash
+          Write-Host "Installer: $($installer.Name)"
+          Write-Host "Size: $($installer.Length) bytes"
+          Write-Host "SHA256: $hash"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Planilla-Art177-Installer-v${{ steps.version.outputs.version }}
+          path: release/Planilla-Art177-Setup-v*.exe
+          if-no-files-found: error
           retention-days: 30

@@ -1,4 +1,4 @@
-import Database from 'better-sqlite3';
+import { Database } from 'bun:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -8,11 +8,11 @@ fs.mkdirSync(dataDir, { recursive: true });
 
 export const databasePath = path.join(dataDir, 'planilla177.sqlite3');
 export const db = new Database(databasePath);
-db.pragma('journal_mode = WAL');
+db.run('PRAGMA journal_mode = WAL');
 // Prioritize durability of committed local records over write throughput.
-db.pragma('synchronous = FULL');
-db.pragma('foreign_keys = ON');
-db.pragma('busy_timeout = 5000');
+db.run('PRAGMA synchronous = FULL');
+db.run('PRAGMA foreign_keys = ON');
+db.run('PRAGMA busy_timeout = 5000');
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS app_users (
