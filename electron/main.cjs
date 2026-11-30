@@ -7,6 +7,7 @@ const net = require('node:net');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const { startUpdateChecks } = require('./updater.cjs');
 const { createLicensing } = require('./licensing.cjs');
 
@@ -22,6 +23,9 @@ let backendSpawnError = null;
 let backendReady = false;
 let isQuitting = false;
 let licensing = null;
+let licenseBridgeServer = null;
+let licenseBridgePort = null;
+const licenseBridgeSecret = crypto.randomBytes(32).toString('hex');
 
 app.setName(PRODUCT_NAME);
 app.setAppUserModelId('com.sicoven.planillaart177');
@@ -37,6 +41,45 @@ if (!app.requestSingleInstanceLock()) {
       mainWindow.show();
       mainWindow.focus();
     }
+  });
+}
+
+function startLicenseBridge() {
+  return new Promise((resolve, reject) => {
+    licenseBridgeServer = http.createServer(async (req, res) => {
+      res.setHeader('Content-Type', 'application/json');
+      if (req.headers.authorization !== 'Bearer ' + licenseBridgeSecret) {
+        res.writeHead(401); return res.end(JSON.stringify({ error: 'Unauthorized' }));
+      }
+      try {
+        if (req.method === 'GET' && req.url === '/status') {
+          if (!licensing) { res.writeHead(503); return res.end(JSON.stringify({ error: 'Licensing not ready' })); }
+          return res.end(JSON.stringify(licensing.status()));
+        }
+        if (req.method === 'GET' && req.url === '/plans') {
+          if (!licensing) { res.writeHead(503); return res.end(JSON.stringify({ error: 'Licensing not ready' })); }
+          await licensing.openPlans(); return res.end(JSON.stringify({ ok: true }));
+        }
+        if (req.method === 'POST' && (req.url === '/activate' || req.url === '/refresh')) {
+          let raw = '';
+          for await (const chunk of req) { raw += chunk; if (raw.length > 4096) throw new Error('Request too large'); }
+          const body = raw ? JSON.parse(raw) : {};
+          if (!licensing) { res.writeHead(503); return res.end(JSON.stringify({ error: 'Licensing not ready' })); }
+          const result = req.url === '/activate' ? await licensing.activate(body.licenseKey) : await licensing.refresh(true);
+          return res.end(JSON.stringify(result));
+        }
+        res.writeHead(404); return res.end(JSON.stringify({ error: 'Not found' }));
+      } catch (error) {
+        res.writeHead(400); return res.end(JSON.stringify({ error: error instanceof Error ? error.message : 'Licensing request failed' }));
+      }
+    });
+    licenseBridgeServer.once('error', reject);
+    licenseBridgeServer.listen(0, '127.0.0.1', () => {
+      const address = licenseBridgeServer.address();
+      licenseBridgePort = address && typeof address === 'object' ? address.port : null;
+      if (!licenseBridgePort) return reject(new Error('No se pudo iniciar el puente interno de licencias.'));
+      resolve(licenseBridgePort);
+    });
   });
 }
 
@@ -107,6 +150,8 @@ async function startBackend() {
       NODE_ENV: 'production',
       PORT: String(serverPort),
       PLANILLA_DATA_DIR: dataDirectory,
+      PLANILLA_LICENSE_BRIDGE_PORT: String(licenseBridgePort),
+      PLANILLA_LICENSE_BRIDGE_TOKEN: licenseBridgeSecret,
     },
   });
 
@@ -172,13 +217,19 @@ function createMainWindow() {
 app.whenReady().then(async () => {
   if (!app.requestSingleInstanceLock()) return;
   try {
-    licensing = createLicensing({ app, safeStorage, shell });
+    await startLicenseBridge();
+    await startBackend();
+    let legacyTrialStartedAt = null;
+    try {
+      const response = await fetch('http://127.0.0.1:' + serverPort + '/api/licensing/license-status', { signal: AbortSignal.timeout(2500 });
+      if (response.ok) { const trial = await response.json(); legacyTrialStartedAt = trial.startedAt || null; }
+    } catch { /* license client falls back to current local trial if metadata is unavailable */ }
+    licensing = createLicensing({ app, safeStorage, shell, initialTrialStartedAt: legacyTrialStartedAt });
     await licensing.initialize();
     ipcMain.handle('license:status', () => licensing.status());
     ipcMain.handle('license:refresh', () => licensing.refresh(true));
     ipcMain.handle('license:activate', (_event, key) => licensing.activate(key));
     ipcMain.handle('license:open-plans', () => licensing.openPlans());
-    await startBackend();
     createMainWindow();
     startUpdateChecks();
   } catch (error) {
@@ -191,6 +242,7 @@ app.whenReady().then(async () => {
 app.on('before-quit', () => {
   isQuitting = true;
   if (backend && backend.exitCode === null) backend.kill();
+  if (licenseBridgeServer) licenseBridgeServer.close();
 });
 
 app.on('window-all-closed', () => app.quit());
