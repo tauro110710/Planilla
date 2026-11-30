@@ -168,7 +168,8 @@ export function findMatchingProduct(
   if (!codeNorm && !descNorm) return undefined;
 
   return products.find((p) => {
-    if (codeNorm && p.codigo.trim().toLowerCase() === codeNorm) return true;
+    const productCode = p.codigo.trim().toLowerCase();
+    if (codeNorm && productCode) return productCode === codeNorm;
     return descNorm !== '' && p.descripcion.trim().toLowerCase() === descNorm;
   });
 }
