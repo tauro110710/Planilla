@@ -92,17 +92,23 @@ export function applyDispatchToRows(
 
   for (const item of items) {
     // Ignore malformed dispatch values so NaN/Infinity cannot contaminate a planilla.
-    if (!Number.isFinite(item.quantity) || !Number.isFinite(item.unitCost) || item.unitCost < 0) continue;
+    if (!item || !item.product || !['existenciaInicial', 'entradas', 'salidas', 'autoconsumo', 'inventarioFinal', 'retiros'].includes(item.section) ||
+        typeof item.quantity !== 'number' || !Number.isFinite(item.quantity) ||
+        typeof item.unitCost !== 'number' || !Number.isFinite(item.unitCost) || item.unitCost < 0) continue;
     const qty = round2(item.quantity);
     const unit = round2(item.unitCost);
     const total = round2(qty * unit);
 
-    if (!Number.isFinite(qty) || !Number.isFinite(unit) || !Number.isFinite(total) || qty <= 0) continue;
+    if (!Number.isFinite(qty) || !Number.isFinite(unit) || !Number.isFinite(total) || qty <= 0 ||
+        typeof item.product.id !== 'string' || !item.product.id.trim() ||
+        typeof item.product.descripcion !== 'string') continue;
+    const productCode = typeof item.product.codigo === 'string' ? item.product.codigo.trim() : '';
+    const productDescription = item.product.descripcion.trim();
 
     let targetIndex = -1;
     if (options.mergeByProduct) {
-      const codeNorm = item.product.codigo.trim().toLowerCase();
-      const descNorm = item.product.descripcion.trim().toLowerCase();
+      const codeNorm = productCode.toLowerCase();
+      const descNorm = productDescription.toLowerCase();
       targetIndex = nextRows.findIndex((r) => {
         if (r.productId && r.productId === item.product.id) return true;
         const rowCode = r.codigo.trim().toLowerCase();
@@ -116,17 +122,13 @@ export function applyDispatchToRows(
     let row: PlanillaRow;
     if (targetIndex >= 0) {
       row = { ...nextRows[targetIndex], productId: item.product.id };
-      if (!row.codigo.trim() && item.product.codigo.trim()) {
-        row.codigo = item.product.codigo.trim();
-      }
-      if (!row.descripcion.trim() && item.product.descripcion.trim()) {
-        row.descripcion = item.product.descripcion.trim();
-      }
+      if (!row.codigo.trim() && productCode) row.codigo = productCode;
+      if (!row.descripcion.trim() && productDescription) row.descripcion = productDescription;
     } else {
       row = createEmptyRow(nextRows.length);
       row.productId = item.product.id;
-      row.codigo = item.product.codigo.trim();
-      row.descripcion = item.product.descripcion.trim();
+      row.codigo = productCode;
+      row.descripcion = productDescription;
     }
 
     if (item.section === 'retiros') {
