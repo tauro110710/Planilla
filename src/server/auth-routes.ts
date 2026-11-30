@@ -115,7 +115,7 @@ router.get('/license-status', (_req, res) => {
   res.json({ ...getTrialStatus(), adminConfigured: hasAdmin() });
 });
 router.post('/telemetry/local-event', (req, res) => {
-  const allowed = new Set(['app_opened', 'trial_notice_shown', 'license_screen_opened', 'app_error']);
+  const allowed = new Set(['app_opened', 'trial_notice_shown', 'license_screen_opened', 'app_error', 'installation_setup_completed']);
   const name = String(req.body?.eventName || '');
   if (!allowed.has(name)) return res.status(400).json({ error: 'Evento no permitido.' });
   // Local telemetry must never capture business data, documents, inventory, or user-entered text.
