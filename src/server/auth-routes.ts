@@ -138,7 +138,7 @@ router.get('/app-data', requireSession, (_req, res) => {
   res.json({ state, inventory: inventoryRows.map((row: {id:string;payload:string;updated_at:string})=>JSON.parse(row.payload)), documents: docsRows.map((row: {id:string;payload:string;updated_at:string})=>JSON.parse(row.payload)) });
 });
 router.put('/app-data/:key', requireSession, (req, res) => {
-  const permitted = new Set(['draft','history','company_settings','cost_basis','auto_calculate','export_options']);
+  const permitted = new Set(['draft','history','inventory','company_settings','cost_basis','auto_calculate','export_options']);
   const key = String(req.params.key);
   if (!permitted.has(key)) return res.status(400).json({ error: 'Clave de estado no permitida.' });
   const value = JSON.stringify(req.body?.value ?? null);
