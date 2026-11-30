@@ -164,7 +164,7 @@ router.delete('/inventory/:id', requireSession, (req, res) => {
 
 
 router.get('/app-data', requireSession, (_req, res) => {
-  const stateRows = db.prepare("SELECT key,value FROM app_state WHERE key IN ('draft','history','company_settings','cost_basis','auto_calculate','export_options')").all();
+  const stateRows = db.prepare("SELECT key,value FROM app_state WHERE key IN ('draft','history','inventory','company_settings','cost_basis','auto_calculate','export_options')").all();
   const state = Object.fromEntries(stateRows.map((row: { key: string; value: string }) => [row.key, row.value]));
   const inventoryRows = db.prepare('SELECT id,payload,updated_at FROM inventory_products ORDER BY updated_at DESC').all();
   const docsRows = db.prepare('SELECT id,payload,updated_at FROM planilla_documents ORDER BY updated_at DESC').all();
