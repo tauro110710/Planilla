@@ -93,5 +93,10 @@
       "deleteAppDataOnUninstall": false
     },
     "npmRebuild": false
-  }
+  },
+  "trustedDependencies": [
+    "better-sqlite3",
+    "electron",
+    "esbuild"
+  ]
 }
