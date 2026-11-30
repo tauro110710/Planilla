@@ -168,10 +168,29 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
     const stock = parseFlexibleNumber(formStock) ?? 0;
     const costoUnit = parseFlexibleNumber(formCosto) ?? 0;
     const precioVenta = parseFlexibleNumber(formVenta) ?? costoUnit;
+    if (stock < 0 || costoUnit < 0 || precioVenta < 0) {
+      setFormError('Stock, costo y precio de venta no pueden ser negativos.');
+      return;
+    }
+
+    let codigo = formCodigo.trim();
+    if (!codigo) {
+      let sequence = products.length + 1;
+      do {
+        codigo = `ART-${String(sequence++).padStart(3, '0')}`;
+      } while (products.some((p) => p.codigo.trim().toLowerCase() === codigo.toLowerCase()));
+    }
+    const duplicateCode = products.some(
+      (p) => p.id !== editingId && codigo !== '' && p.codigo.trim().toLowerCase() === codigo.toLowerCase()
+    );
+    if (duplicateCode) {
+      setFormError('Ese código ya existe en el inventario. Use un código único.');
+      return;
+    }
 
     if (editingId) {
       onUpdateProduct(editingId, {
-        codigo: formCodigo.trim(),
+        codigo,
         descripcion: formDesc.trim(),
         categoria: formCat,
         stock: round2(stock),
