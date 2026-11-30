@@ -6,7 +6,7 @@ import {
   PLANILLA_SECTION_OPTIONS,
   PlanillaSectionKey,
 } from '../types/planilla';
-import { formatNumberVE, round2 } from '../utils/calculations';
+import { formatNumberVE, parseFlexibleNumber, round2 } from '../utils/calculations';
 import {
   DispatchLineRequest,
   getProductCostByBasis,
@@ -28,7 +28,7 @@ export const QuickPosDispatchBar: React.FC<QuickPosDispatchBarProps> = ({
   const [selectedProductId, setSelectedProductId] = useState<string>('');
   const [section, setSection] = useState<PlanillaSectionKey>('salidas');
   const [quantity, setQuantity] = useState<string>('1');
-  const [customUnitCost, setCustomUnitCost] = useState<string>('');
+  const [customUnitCost, setCustomUnitCost] = useState<string>('');\n  const [formError, setFormError] = useState<string | null>(null);
 
   const selectedProduct = useMemo(
     () => products.find((p) => p.id === selectedProductId) ?? null,
@@ -55,21 +55,23 @@ export const QuickPosDispatchBar: React.FC<QuickPosDispatchBarProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedProduct) return;
-    const qty = Number(quantity);
-    const unit = Number(customUnitCost);
-    if (!Number.isFinite(qty) || qty <= 0) return;
-    const safeUnit =
-      Number.isFinite(unit) && unit >= 0
-        ? unit
-        : getProductCostByBasis(selectedProduct, costBasis);
-
+    const qty = parseFlexibleNumber(quantity);
+    const unit = customUnitCost.trim() === '' ? getProductCostByBasis(selectedProduct, costBasis) : parseFlexibleNumber(customUnitCost);
+    if (qty === null || qty <= 0) {
+      setFormError('Ingrese una cantidad válida mayor que cero.');
+      return;
+    }
+    if (unit === null || unit < 0) {
+      setFormError('Ingrese un costo válido. Puede usar coma o punto decimal.');
+      return;
+    }
+    setFormError(null);
     onQuickDispatch({
       product: selectedProduct,
       section,
       quantity: round2(qty),
-      unitCost: round2(safeUnit),
+      unitCost: round2(unit),
     });
-
     setQuantity('1');
   };
 
@@ -107,6 +109,9 @@ export const QuickPosDispatchBar: React.FC<QuickPosDispatchBarProps> = ({
       onSubmit={handleSubmit}
       className="bg-white border border-slate-200 p-3 sm:px-4 sm:py-3 grid grid-cols-2 sm:grid-cols-12 gap-3 items-end"
     >
+      <div className="col-span-2 sm:col-span-12">
+        {formError && <p role="alert" className="text-xs text-red-700">{formError}</p>}
+      </div>
       <div className="col-span-2 sm:col-span-4 min-w-0">
         <label className="block text-[11px] font-semibold text-slate-700 mb-1">
           Carga rápida desde Inventario POS
