@@ -18,6 +18,7 @@ import { InventoryModuleView } from './components/InventoryModuleView';
 import { QuickPosDispatchBar } from './components/QuickPosDispatchBar';
 import { LoginPage } from './components/LoginPage';
 import { SettingsView } from './components/SettingsView';
+import { LicensePanel } from './components/LicensePanel';
 import {
   CompanySettings,
   CostBasis,
@@ -60,7 +61,7 @@ export default function App() {
   const [authChecked, setAuthChecked] = useState(false);
   const [dataLoaded, setDataLoaded] = useState(false);
   const [dataLoadError, setDataLoadError] = useState<string | null>(null);
-  const [licenseInfo, setLicenseInfo] = useState<{expiresAt: string | null; remainingDays: number; expired: boolean; trialDays: number} | null>(null);
+  const [licenseInfo, setLicenseInfo] = useState<{expiresAt: string | null; remainingDays: number; expired: boolean; trialDays: number; state: string; blocked: boolean} | null>(null);
   const [licenseChecked, setLicenseChecked] = useState(false);
   const [licenseError, setLicenseError] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<ActiveView>('editor');
@@ -153,8 +154,10 @@ export default function App() {
       .then(async response => {
         if (!response.ok) throw new Error('No se pudo verificar el estado de licencia local.');
         const data = await response.json();
-        if (typeof data.expired !== 'boolean' || typeof data.remainingDays !== 'number') throw new Error('Respuesta de licencia inválida.');
-        if (!cancelled) setLicenseInfo(data);
+        if (typeof data.blocked !== 'boolean' || typeof data.state !== 'string') throw new Error('Respuesta de licencia inválida.');
+        const remainingDays = typeof data.remainingMs === 'number' ? Math.ceil(Math.max(0, data.remainingMs) / 86400000) : 0;
+        const normalized = { ...data, expired: data.blocked, remainingDays, expiresAt: data.trialExpiresAt || null, trialDays: 5 };
+        if (!cancelled) setLicenseInfo(normalized);
       })
       .catch(error => {
         if (!cancelled) {
@@ -696,6 +699,7 @@ export default function App() {
       <div className="max-w-md w-full bg-white border border-slate-200 p-7 text-center space-y-4">
         <h1 className="text-xl font-bold">Prueba de Planilla Art.177 finalizada</h1>
         <p className="text-sm text-slate-600">La prueba de 5 días ha vencido. Sus datos permanecen en esta computadora, dentro de SQLite local.</p>
+        <LicensePanel />
         <a href="https://crm-sicoven.vercel.app/" target="_blank" rel="noreferrer" className="inline-flex w-full justify-center px-4 py-3 bg-slate-900 text-white text-sm font-semibold rounded-md">VER PLANES</a>
         <button type="button" disabled={expiredBackupBusy} onClick={async () => {
           setExpiredBackupBusy(true);
@@ -885,7 +889,8 @@ export default function App() {
         )}
       </header>
 
-      {licenseInfo && <div className="mx-3 sm:mx-6 mt-3 flex flex-wrap items-center justify-between gap-2 border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"><span>Prueba gratuita: {licenseInfo.remainingDays} día(s) restante(s) · vence {licenseInfo.expiresAt ? new Date(licenseInfo.expiresAt).toLocaleDateString('es-VE') : '—'}</span><a href="https://crm-sicoven.vercel.app/" target="_blank" rel="noreferrer" className="font-bold underline whitespace-nowrap">VER PLANES</a></div>}
+      {licenseInfo?.state === 'trial' && <div className="mx-3 sm:mx-6 mt-3 flex flex-wrap items-center justify-between gap-2 border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"><span>Prueba gratuita: {licenseInfo.remainingDays} día(s) restante(s) · vence {licenseInfo.expiresAt ? new Date(licenseInfo.expiresAt).toLocaleDateString('es-VE') : '—'}</span><a href="https://crm-sicoven.vercel.app/" target="_blank" rel="noreferrer" className="font-bold underline whitespace-nowrap">VER PLANES</a></div>}
+      {licenseInfo && (licenseInfo.state === 'licensed' || licenseInfo.state === 'licensed_offline') && <div className="mx-3 sm:mx-6 mt-3 border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">Planilla Art.177 licenciada · {licenseInfo.state === 'licensed_offline' ? 'Validación offline' : 'Licencia activa'}</div>}
       <main className="flex-1 w-full max-w-[1440px] min-w-0 mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4">
         {activeView === 'editor' && (
           <>
@@ -1121,6 +1126,8 @@ export default function App() {
         {activeView === 'monthly' && <MonthlyReportView savedDocs={savedDocs} />}
 
         {activeView === 'settings' && (
+          <>
+          <LicensePanel />
           <SettingsView
             settings={companySettings}
             currentPlanillaEmpresa={doc.header.empresa}
@@ -1129,6 +1136,7 @@ export default function App() {
             onSaveSettings={handleSaveSettings}
             onLogout={handleLogout}
           />
+          </>
         )}
       </main>
     </div>

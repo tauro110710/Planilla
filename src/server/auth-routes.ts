@@ -165,8 +165,24 @@ router.post('/telemetry/local-event', requireSession, (req, res) => {
 });
 
 
-export function requireSession(req: Request, res: Response, next: () => void) {
+export async function requireSession(req: Request, res: Response, next: () => void) {
   if (!sessionUser(req)) return res.status(401).json({ error: 'Sesión requerida.' });
+  const bridgePort = Number(process.env.PLANILLA_LICENSE_BRIDGE_PORT || 0);
+  const bridgeToken = process.env.PLANILLA_LICENSE_BRIDGE_TOKEN || '';
+  if (bridgePort && bridgeToken) {
+    try {
+      const response = await fetch('http://127.0.0.1:' + bridgePort + '/status', {
+        headers: { Authorization: 'Bearer ' + bridgeToken },
+        signal: AbortSignal.timeout(2500)
+      });
+      if (!response.ok) throw new Error('Licensing bridge unavailable.');
+      const license = await response.json() as { blocked?: boolean };
+      if (license.blocked === true) return res.status(402).json({ error: 'Prueba vencida o licencia no válida. Consulte los planes para continuar.' });
+      return next();
+    } catch {
+      // Fail closed to the existing local trial if the secure desktop bridge cannot be reached.
+    }
+  }
   const trial = getTrialStatus();
   if (trial.expired) return res.status(402).json({ error: 'Prueba vencida. Consulte los planes para continuar.' });
   next();

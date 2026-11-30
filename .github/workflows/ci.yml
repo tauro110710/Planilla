@@ -70,6 +70,13 @@ jobs:
           New-Item -ItemType Directory -Force runtime | Out-Null
           Copy-Item (Get-Command bun).Source "runtime/bun.exe" -Force
           if (!(Test-Path "runtime/bun.exe")) { throw "Bun runtime was not staged." }
+      - name: Validate desktop updater and packaging config
+        shell: pwsh
+        run: |
+          node --check electron/main.cjs
+          node --check electron/updater.cjs
+          $package = Get-Content package.json -Raw | ConvertFrom-Json
+          if ($package.build.files -notcontains "electron/updater.cjs") { throw "Updater module is missing from packaged files." }
       - name: Smoke test local SQLite server
         shell: pwsh
         run: |

@@ -12,7 +12,37 @@ const PORT = Number(process.env.PORT || 3000);
 app.use(express.json({ limit: '25mb' }));
 app.use(cookieParser());
 app.use('/api/auth', authRoutes);
-app.get('/api/licensing/license-status', (_req, res) => res.json({ ...getTrialStatus(), adminConfigured: hasAdmin() }));
+const bridgePort = Number(process.env.PLANILLA_LICENSE_BRIDGE_PORT || 0);
+const bridgeToken = process.env.PLANILLA_LICENSE_BRIDGE_TOKEN || '';
+async function requestLicenseBridge(path: string, method = 'GET', body?: unknown) {
+  if (!bridgePort || !bridgeToken) throw new Error('Licensing bridge not configured.');
+  const response = await fetch('http://127.0.0.1:' + bridgePort + path, {
+    method,
+    headers: { Authorization: 'Bearer ' + bridgeToken, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(4000)
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(typeof payload.error === 'string' ? payload.error : 'Licensing service unavailable.');
+  return payload;
+}
+app.get('/api/licensing/license-status', async (_req, res) => {
+  try { return res.json(await requestLicenseBridge('/status')); }
+  catch { return res.json({ ...getTrialStatus(), adminConfigured: hasAdmin() }); }
+});
+app.post('/api/licensing/activate', async (req, res) => {
+  try { return res.json(await requestLicenseBridge('/activate', 'POST', { licenseKey: req.body?.licenseKey })); }
+  catch (error) { return res.status(400).json({ error: error instanceof Error ? error.message : 'Activation failed.' }); }
+});
+app.post('/api/licensing/refresh', async (_req, res) => {
+  try { return res.json(await requestLicenseBridge('/refresh', 'POST', {})); }
+  catch (error) { return res.status(400).json({ error: error instanceof Error ? error.message : 'Refresh failed.' }); }
+});
+app.get('/api/licensing/plans', async (_req, res) => {
+  try { return res.json(await requestLicenseBridge('/plans')); }
+  catch (error) { return res.status(400).json({ error: error instanceof Error ? error.message : 'Could not open plans.' }); }
+});
+
 
 async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
