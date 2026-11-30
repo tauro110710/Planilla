@@ -1,4 +1,4 @@
-# Planilla 177 SENIAT
+# Planilla Art.177
 
 Aplicación local para el Control de Entradas y Salidas de Inventarios (Art. 177 Reglamento ISLR).
 
