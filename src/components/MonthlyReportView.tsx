@@ -3,7 +3,7 @@ import { FileSpreadsheet, FileText } from 'lucide-react';
 import ExcelJS from 'exceljs';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { PlanillaDocument, PlanillaRow } from '../types/planilla';
+import { PlanillaDocument } from '../types/planilla';
 import { rowHasData, formatNumberVE, formatUnitsVE } from '../utils/calculations';
 
 type Props = { savedDocs: PlanillaDocument[] };
