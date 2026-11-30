@@ -448,25 +448,20 @@ export default function App() {
     const extracted = extractProductsFromPlanillaRows(doc.rows);
     if (extracted.length === 0) return;
 
-    const keys = new Set(
-      products.map((p) => `${p.codigo.trim().toLowerCase()}::${p.descripcion.trim().toLowerCase()}`)
+    const isSameProduct = (a: InventoryProduct, b: InventoryProduct) => {
+      const codeA = a.codigo.trim().toLowerCase();
+      const codeB = b.codigo.trim().toLowerCase();
+      if (codeA && codeB) return codeA === codeB;
+      const descA = a.descripcion.trim().toLowerCase();
+      const descB = b.descripcion.trim().toLowerCase();
+      return Boolean(descA && descB && descA === descB);
+    };
+    const unique = extracted.filter((item, index) =>
+      !products.some((p) => isSameProduct(p, item)) &&
+      !extracted.slice(0, index).some((p) => isSameProduct(p, item))
     );
-    const unique = extracted.filter((item) => {
-      const key = `${item.codigo.trim().toLowerCase()}::${item.descripcion.trim().toLowerCase()}`;
-      if (keys.has(key)) return false;
-      keys.add(key);
-      return true;
-    });
     setProducts((prev) => {
-      const currentKeys = new Set(
-        prev.map((p) => `${p.codigo.trim().toLowerCase()}::${p.descripcion.trim().toLowerCase()}`)
-      );
-      const newItems = unique.filter((item) => {
-        const key = `${item.codigo.trim().toLowerCase()}::${item.descripcion.trim().toLowerCase()}`;
-        if (currentKeys.has(key)) return false;
-        currentKeys.add(key);
-        return true;
-      });
+      const newItems = unique.filter((item) => !prev.some((p) => isSameProduct(p, item)));
       return [...newItems, ...prev];
     });
     showFeedback(
