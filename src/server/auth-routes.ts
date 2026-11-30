@@ -129,4 +129,21 @@ router.delete('/inventory/:id', requireSession, (req, res) => {
   res.json({ deleted: true });
 });
 
+
+router.get('/app-data', requireSession, (_req, res) => {
+  const stateRows = db.prepare("SELECT key,value FROM app_state WHERE key IN ('draft','history','company_settings','cost_basis','auto_calculate','export_options')").all();
+  const state = Object.fromEntries(stateRows.map((row: { key: string; value: string }) => [row.key, row.value]));
+  const inventoryRows = db.prepare('SELECT id,payload,updated_at FROM inventory_products ORDER BY updated_at DESC').all();
+  const docsRows = db.prepare('SELECT id,payload,updated_at FROM planilla_documents ORDER BY updated_at DESC').all();
+  res.json({ state, inventory: inventoryRows.map((row: {id:string;payload:string;updated_at:string})=>JSON.parse(row.payload)), documents: docsRows.map((row: {id:string;payload:string;updated_at:string})=>JSON.parse(row.payload)) });
+});
+router.put('/app-data/:key', requireSession, (req, res) => {
+  const permitted = new Set(['draft','history','company_settings','cost_basis','auto_calculate','export_options']);
+  const key = String(req.params.key);
+  if (!permitted.has(key)) return res.status(400).json({ error: 'Clave de estado no permitida.' });
+  const value = JSON.stringify(req.body?.value ?? null);
+  saveState(key, value);
+  res.json({ saved: true });
+});
+
 export default router;
