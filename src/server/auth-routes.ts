@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { db, createFirstAdmin, findUser, getTrialStatus, hasAdmin, startTrialIfNeeded } from './local-db.js';
+import { db, createFirstAdmin, findUser, getTrialStatus, hasAdmin } from './local-db.js';
 
 const router = Router();
 const scrypt = promisify(scryptCallback);
@@ -71,7 +71,6 @@ router.post('/setup-admin', async (req, res) => {
   try {
     const adminId = createFirstAdmin(username, storedHash);
     if (!adminId) return res.status(409).json({ error: 'Ya existe un administrador.' });
-    startTrialIfNeeded();
     event('installation_setup_completed', { product: 'Planilla177', version: 'unknown' });
     const token = randomBytes(32).toString('hex');
     db.prepare('INSERT INTO sessions (token_hash,user_id,expires_at) VALUES (?,?,?)').run(hashToken(token), adminId, new Date(Date.now() + SESSION_DAYS * 86400000).toISOString());
