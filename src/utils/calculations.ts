@@ -120,16 +120,23 @@ export function computeProductCPP(
   let totalCosto = 0;
 
   for (const batch of entradas) {
-    if (batch.unidades > 0 && batch.costoUnitario >= 0) {
+    if (
+      batch &&
+      typeof batch.unidades === 'number' && Number.isFinite(batch.unidades) && batch.unidades > 0 &&
+      typeof batch.costoUnitario === 'number' && Number.isFinite(batch.costoUnitario) && batch.costoUnitario >= 0
+    ) {
+      const batchTotal = batch.unidades * batch.costoUnitario;
+      if (!Number.isFinite(batchTotal)) continue;
       totalUnid += batch.unidades;
-      totalCosto += batch.unidades * batch.costoUnitario;
+      totalCosto += batchTotal;
     }
   }
 
-  if (totalUnid > 0) {
-    return round2(totalCosto / totalUnid);
+  if (totalUnid > 0 && Number.isFinite(totalUnid) && Number.isFinite(totalCosto)) {
+    const average = totalCosto / totalUnid;
+    if (Number.isFinite(average)) return round2(average);
   }
-  return round2(fallbackCost);
+  return Number.isFinite(fallbackCost) && fallbackCost >= 0 ? round2(fallbackCost) : 0;
 }
 
 export function computeWeightedAverageCostFromRow(row: PlanillaRow): number | null {
