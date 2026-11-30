@@ -45,6 +45,7 @@
   "productName": "Planilla Art.177",
   "description": "Aplicación local para control de entradas y salidas de inventarios conforme al Artículo 177 del Reglamento de la Ley de ISLR.",
   "main": "electron/main.cjs",
+      "electron/updater.cjs",
   "build": {
     "appId": "com.sicoven.planillaart177",
     "productName": "Planilla Art.177",
