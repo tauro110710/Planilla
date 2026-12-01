@@ -207,12 +207,12 @@ export default function App() {
     return () => { cancelled = true; };
   }, [sessionUser]);
 
-  const recordLedgerMovement = async (product: InventoryProduct, type: 'receipt' | 'sale' | 'consumption' | 'withdrawal' | 'adjustment_in' | 'adjustment_out', quantity: number, unitCost: number, movementDate: string, note?: string) => {
+  const recordLedgerMovement = async (product: InventoryProduct, type: 'receipt' | 'sale' | 'consumption' | 'withdrawal' | 'adjustment_in' | 'adjustment_out', quantity: number, unitCost: number, movementDate: string, note?: string, movementId?: string, sourceDocument?: string) => {
     if (!window.planillaDesktop || !Number.isFinite(quantity) || quantity <= 0) return;
     try {
       const ledger = await window.planillaDesktop.ledgerList();
       if (!ledger.baselines.some((baseline) => baseline.product_id === product.id)) { setFeedback('Movimiento POS aplicado, pero el Kardex de este producto aún no está activo. Registre su apertura conciliada para comenzar el seguimiento.'); return; }
-      await window.planillaDesktop.ledgerAddMovement({id:`pos-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,productId:product.id,date:movementDate,type,quantity:round2(quantity),unitCost:round2(unitCost),note:note||'Movimiento POS',sourceDocument:'POS / Inventario'});
+      await window.planillaDesktop.ledgerAddMovement({id:movementId || `pos-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,productId:product.id,date:movementDate,type,quantity:round2(quantity),unitCost:round2(unitCost),note:note||'Movimiento POS',sourceDocument:sourceDocument || 'POS / Inventario'});
     } catch (error) {
       setFeedback(error instanceof Error ? 'Stock POS guardado, pero no se pudo registrar en Kardex: '+error.message : 'Stock POS guardado, pero falló el Kardex.');
     }
@@ -469,14 +469,15 @@ export default function App() {
     setProducts((prev) => {
       const nextProducts = prev.map((p) => {
         if (p.id !== productId) return p;
+        const batchId = `ent-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
         const newBatch: ProductEntryBatch = {
-          id: `ent-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          id: batchId,
           fecha: today,
           unidades: round2(unidades),
           costoUnitario: round2(costoUnitario),
           nota,
         };
-        void recordLedgerMovement(p,'receipt',round2(unidades),round2(costoUnitario),today,nota||'Entrada POS');
+        void recordLedgerMovement(p,'receipt',round2(unidades),round2(costoUnitario),today,nota||'Entrada POS',`entry-${batchId}`,`Entrada POS · ${batchId}`);
         const nextEntradas = [...p.entradas, newBatch];
         const nextCpp = computeProductCPP(nextEntradas, costoUnitario);
         return {
@@ -566,15 +567,17 @@ export default function App() {
 
         for (const m of matching) {
           const ledgerType=m.section==='entradas'?'receipt':m.section==='salidas'?'sale':m.section==='autoconsumo'?'consumption':m.section==='retiros'?'withdrawal':null;
-          if(ledgerType) void recordLedgerMovement(p,ledgerType,m.quantity,m.unitCost,today,'Movimiento transferido desde Planilla Oficial · '+m.section);
+          if(ledgerType && m.section !== 'entradas') void recordLedgerMovement(p,ledgerType,m.quantity,m.unitCost,today,'Movimiento transferido desde Planilla Oficial · '+m.section);
           if (m.section === 'entradas') {
+            const batchId = `disp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
             nextEntradas.push({
-              id: `disp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              id: batchId,
               fecha: today,
               unidades: m.quantity,
               costoUnitario: m.unitCost,
               nota: 'Despacho a Entradas',
             });
+            void recordLedgerMovement(p,'receipt',m.quantity,m.unitCost,today,'Movimiento transferido desde Planilla Oficial · entradas',`planilla-entry-${batchId}`,`Planilla Oficial · ${batchId}`);
             nextCostoUnit = round2(m.unitCost);
             nextStock = round2(nextStock + m.quantity);
           } else if (
