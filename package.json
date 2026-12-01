@@ -48,6 +48,9 @@
     "appId": "com.sicoven.planillaart177",
     "productName": "Planilla Art.177",
     "asar": true,
+    "asarUnpack": [
+      "node_modules/tsx/**/*"
+    ],
     "directories": {
       "output": "release"
     },
