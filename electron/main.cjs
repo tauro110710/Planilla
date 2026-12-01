@@ -41,6 +41,7 @@ function createMainWindow() {
     autoHideMenuBar: true,
     show: false,
     backgroundColor: '#f8fafc',
+    icon: path.join(__dirname, '..', 'dist', 'planilla-icon.svg'),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
