@@ -75,7 +75,7 @@ function createMainWindow() {
     if (!isAllowedFile && !isAllowedDevOrigin) event.preventDefault();
   });
 
-  mainWindow.once('ready-to-show', () => mainWindow && mainWindow.show());
+  mainWindow.once('ready-to-show', () => { if (mainWindow && process.env.PLANILLA_RENDERER_SMOKE !== '1') mainWindow.show(); });
   mainWindow.on('closed', () => { mainWindow = null; });
   if (devUrl) mainWindow.loadURL(devUrl);
   else mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
