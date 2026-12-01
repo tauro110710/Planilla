@@ -24,6 +24,7 @@ Module._load = function(request, parent, isMain) {
 
 async function main() {
   const service = require('../electron/data-service.cjs');
+  const { sqlite } = require('../electron/local-db.cjs');
   const license = { status: () => ({ state: licenseBlocked ? 'trial_expired' : 'trial', blocked: licenseBlocked }) };
   const safeStorageMock = {
     isEncryptionAvailable: () => true,
