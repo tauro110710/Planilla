@@ -81,76 +81,27 @@ jobs:
           node --check electron/updater.cjs
           $package = Get-Content package.json -Raw | ConvertFrom-Json
           if ($package.build.files -notcontains "electron/updater.cjs") { throw "Updater module is missing from packaged files." }
-      - name: Smoke test local SQLite server
+      - name: Smoke test Electron embedded SQLite service
         shell: pwsh
         run: |
           node --check electron/main.cjs
-          $env:NODE_ENV = "production"
-          $env:PORT = "39871"
-          $env:PLANILLA_DATA_DIR = Join-Path $PWD ".smoke-data"
-          $node = (Get-Command node).Source
-          $tsx = (Resolve-Path "node_modules/tsx/dist/cli.mjs").Path
-          $server = Start-Process -FilePath $node -ArgumentList @("--experimental-sqlite", $tsx, "server.ts") -WorkingDirectory $PWD -PassThru -WindowStyle Hidden -RedirectStandardOutput ".smoke-out.log" -RedirectStandardError ".smoke-err.log"
-          try {
-            $ready = $false
-            for ($i = 0; $i -lt 30; $i++) {
-              if ($server.HasExited) { $details = Get-Content ".smoke-err.log" -Raw -ErrorAction SilentlyContinue; throw "Local Node server exited before becoming ready. $details" }
-              try {
-                $status = Invoke-RestMethod -Uri "http://127.0.0.1:39871/api/licensing/license-status" -TimeoutSec 2
-                if ($null -ne $status) { $ready = $true; break }
-              } catch {}
-              Start-Sleep -Seconds 1
-            }
-            if (!$ready) { throw "Local Node/SQLite server did not become ready." }
-          } finally {
-            if (!$server.HasExited) { Stop-Process -Id $server.Id -Force }
-            Remove-Item ".smoke-data" -Recurse -Force -ErrorAction SilentlyContinue
+          node --check electron/preload.cjs
+          node --check electron/local-db.cjs
+          node --check electron/data-service.cjs
+          node --check electron/updater.cjs
+          node --check electron/licensing.cjs
+          $package = Get-Content package.json -Raw | ConvertFrom-Json
+          foreach ($file in @("electron/main.cjs","electron/preload.cjs","electron/local-db.cjs","electron/data-service.cjs")) {
+            if ($package.build.files -notcontains $file) { throw "Required embedded module missing from packaging: $file" }
           }
-      - name: Build Windows desktop installer (NSIS)
-        run: node ./node_modules/electron-builder/cli.js --win nsis --x64 --publish never
-      - name: Verify packaged local Node/tsx runtime
-        shell: pwsh
-        run: |
-          $appAsar = "release/win-unpacked/resources/app.asar"
-          $tsxCli = "release/win-unpacked/resources/app.asar.unpacked/node_modules/tsx/dist/cli.mjs"
-          if (!(Test-Path $appAsar)) { throw "Electron ASAR application archive was not generated." }
-          if (!(Test-Path $tsxCli)) { throw "Local TSX server runtime is not unpacked for packaged execution." }
-          Write-Host "Electron embedded Node runtime: present"
-          Write-Host "Unpacked TSX CLI: $tsxCli"
-      - name: Smoke test packaged Electron Node + TSX local server
-        shell: pwsh
-        run: |
-          $resources = Join-Path $PWD "release/win-unpacked/resources"
-          $electronExe = Join-Path $PWD "release/win-unpacked/Planilla Art.177.exe"
-          $backendRoot = Join-Path $resources "app.asar.unpacked"
-          $serverEntry = Join-Path $backendRoot "server.ts"
-          $tsxCli = Join-Path $backendRoot "node_modules/tsx/dist/cli.mjs"
-          $appAsar = Join-Path $resources "app.asar"
-          if (!(Test-Path $electronExe)) { throw "Packaged Electron executable missing." }
-          if (!(Test-Path $appAsar)) { throw "Packaged ASAR application missing." }
-          if (!(Test-Path $serverEntry)) { throw "Unpacked server entry missing." }
-          if (!(Test-Path $tsxCli)) { throw "Unpacked TSX CLI missing." }
+          if ($package.dependencies.express -or $package.dependencies.tsx -or $package.dependencies["cookie-parser"]) { throw "Standalone server runtime dependency still exists." }
+          if ($package.build.files -contains "server.ts" -or $package.build.files -contains "src/server/**/*") { throw "Standalone HTTP backend still included in installer." }
           $env:ELECTRON_RUN_AS_NODE = "1"
-          $env:NODE_ENV = "production"
-          $env:PORT = "39872"
-          $env:PLANILLA_DATA_DIR = Join-Path $PWD ".packaged-smoke-data"
-          $server = Start-Process -FilePath $electronExe -ArgumentList @("--experimental-sqlite", $tsxCli, $serverEntry) -WorkingDirectory $backendRoot -PassThru -WindowStyle Hidden -RedirectStandardOutput ".packaged-smoke-out.log" -RedirectStandardError ".packaged-smoke-err.log"
-          try {
-            $ready = $false
-            for ($i = 0; $i -lt 30; $i++) {
-              if ($server.HasExited) { $details = Get-Content ".packaged-smoke-err.log" -Raw -ErrorAction SilentlyContinue; throw "Packaged local server exited before ready. $details" }
-              try {
-                $status = Invoke-RestMethod -Uri "http://127.0.0.1:39872/api/licensing/license-status" -TimeoutSec 2
-                if ($null -ne $status) { $ready = $true; break }
-              } catch {}
-              Start-Sleep -Seconds 1
-            }
-            if (!$ready) { $details = Get-Content ".packaged-smoke-err.log" -Raw -ErrorAction SilentlyContinue; throw "Packaged Node/tsx server did not become ready. $details" }
-            Write-Host "Packaged Electron Node + TSX local server startup and HTTP probe passed."
-          } finally {
-            if (!$server.HasExited) { Stop-Process -Id $server.Id -Force }
-            Remove-Item ".packaged-smoke-data" -Recurse -Force -ErrorAction SilentlyContinue
-          }
+          $env:PLANILLA_DATA_DIR = Join-Path $PWD ".embedded-smoke-data"
+          $electron = (Resolve-Path "node_modules/electron/dist/electron.exe").Path
+          & $electron --experimental-sqlite "scripts/sqlite-smoke.cjs"
+          if ($LASTEXITCODE -ne 0) { throw "Electron embedded SQLite smoke test failed." }
+          Remove-Item ".embedded-smoke-data" -Recurse -Force -ErrorAction SilentlyContinue
       - name: Verify installer output
         shell: pwsh
         run: |
