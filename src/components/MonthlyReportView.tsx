@@ -7,27 +7,29 @@ import { PlanillaDocument } from '../types/planilla';
 import { rowHasData, formatNumberVE, formatUnitsVE } from '../utils/calculations';
 
 type Props = { savedDocs: PlanillaDocument[] };
-type Aggregate = { codigo:string; descripcion:string; inicial:number; entradas:number; entradasValor:number; salidas:number; salidasValor:number; autoconsumo:number; autoconsumoValor:number; retiros:number; retirosValor:number; final:number; finalValor:number; firstDate:string; lastDate:string };
-const monthKey=(d:string)=>{if(/^\d{4}-\d{2}-\d{2}$/.test(d))return d.slice(0,7);const m=d.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?m[3]+'-'+m[2]:''};
+type Aggregate = { codigo:string; descripcion:string; inicial:number; entradas:number; entradasValor:number; salidas:number; salidasValor:number; autoconsumo:number; autoconsumoValor:number; retiros:number; retirosValor:number; final:number; finalValor:number; recordedFinal:number; firstDate:string; lastDate:string };
+const toISO=(d:string)=>{if(/^\d{4}-\d{2}-\d{2}$/.test(d))return d;const m=d.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?m[3]+'-'+m[2]+'-'+m[1]:''};
 const asNumber=(v:number|null|undefined)=>v??0;
+const roundMonthly=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
+const monthBounds=(m:string)=>({start:m+'-01',end:m+'-'+String(new Date(Number(m.slice(0,4)),Number(m.slice(5,7)),0).getDate()).padStart(2,'0')});
 export const MonthlyReportView:React.FC<Props>=({savedDocs})=>{
  const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
- const docs=useMemo(()=>savedDocs.filter(d=>monthKey(d.header.periodoDesde||d.header.periodoHasta)===month).sort((a,b)=>(a.header.periodoDesde||'').localeCompare(b.header.periodoDesde||'')),[savedDocs,month]);
+ const docs=useMemo(()=>{const bounds=monthBounds(month);return savedDocs.filter(d=>{const start=toISO(d.header.periodoDesde||d.header.periodoHasta);const end=toISO(d.header.periodoHasta||d.header.periodoDesde)||start;return Boolean(start&&end&&start<=bounds.end&&end>=bounds.start);}).sort((a,b)=>toISO(a.header.periodoDesde||'').localeCompare(toISO(b.header.periodoDesde||'')));},[savedDocs,month]);
  const rows=useMemo(()=>{
   const map=new Map<string,Aggregate>();
   docs.forEach(d=>d.rows.filter(rowHasData).forEach(r=>{
    const key=(r.codigo.trim().toLowerCase()||r.descripcion.trim().toLowerCase());
    if(!key)return;
-   const prev=map.get(key)||{codigo:r.codigo,descripcion:r.descripcion,inicial:0,entradas:0,entradasValor:0,salidas:0,salidasValor:0,autoconsumo:0,autoconsumoValor:0,retiros:0,retirosValor:0,final:0,finalValor:0,firstDate:d.header.periodoDesde||'',lastDate:d.header.periodoHasta||d.header.periodoDesde||''};
+   const prev=map.get(key)||{codigo:r.codigo,descripcion:r.descripcion,inicial:0,entradas:0,entradasValor:0,salidas:0,salidasValor:0,autoconsumo:0,autoconsumoValor:0,retiros:0,retirosValor:0,final:0,finalValor:0,recordedFinal:0,firstDate:d.header.periodoDesde||'',lastDate:d.header.periodoHasta||d.header.periodoDesde||''};
    if(!map.has(key)){prev.inicial=asNumber(r.existenciaInicial.unid);}
    prev.entradas+=asNumber(r.entradas.unid);prev.entradasValor+=asNumber(r.entradas.costoTotal);
    prev.salidas+=asNumber(r.salidas.unid);prev.salidasValor+=asNumber(r.salidas.costoTotal);
    prev.autoconsumo+=asNumber(r.autoconsumo.unid);prev.autoconsumoValor+=asNumber(r.autoconsumo.costoTotal);
    prev.retiros+=asNumber(r.retiros.unid);prev.retirosValor+=asNumber(r.retiros.total);
-   prev.final=asNumber(r.inventarioFinal.unid);prev.finalValor=asNumber(r.inventarioFinal.costoTotal);prev.lastDate=d.header.periodoHasta||d.header.periodoDesde||'';
+   prev.recordedFinal=asNumber(r.inventarioFinal.unid);prev.finalValor=asNumber(r.inventarioFinal.costoTotal);prev.lastDate=d.header.periodoHasta||d.header.periodoDesde||'';
    map.set(key,prev);
   }));
-  return [...map.values()].sort((a,b)=>a.descripcion.localeCompare(b.descripcion));
+  return [...map.values()].map(r=>({...r,final:roundMonthly(r.inicial+r.entradas-r.salidas-r.autoconsumo-r.retiros)})).sort((a,b)=>a.descripcion.localeCompare(b.descripcion));
  },[docs]);
  const company=docs[0]?.header.empresa||'';
  const fmt=(n:number)=>formatNumberVE(n);
