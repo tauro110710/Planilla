@@ -239,10 +239,11 @@ export function recalculateInventarioFinal(
 
   if (!hasAnyMovement) return row;
 
-  // Outgoing movements cannot exceed available stock; keep computed ending inventory non-negative.
-  const availableUnits = round2(Math.max(0, eiU + entU));
+  // Inventory is a real balance: discrepancies must remain visible instead of being hidden by clamping.
+  // Positive quantities are assumed for receipts and negative quantities for stock are allowed only as the computed result.
+  const availableUnits = round2(eiU + entU);
   const requestedOutgoing = round2(Math.max(0, salU) + Math.max(0, autU) + Math.max(0, retU));
-  const finalUnid = round2(Math.max(0, availableUnits - requestedOutgoing));
+  const finalUnid = round2(availableUnits - requestedOutgoing);
   const rowCmp = computeWeightedAverageCostFromRow(row);
 
   let effectiveUnitCost: number | null = null;
