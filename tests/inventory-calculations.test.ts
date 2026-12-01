@@ -1,0 +1,52 @@
+import { describe, expect, test } from 'bun:test';
+import {
+  computeProductCPP,
+  createEmptyRow,
+  parseFlexibleNumber,
+  recalculateInventarioFinal,
+} from '../src/utils/calculations';
+
+describe('inventory balances', () => {
+  test('preserves a negative balance instead of clamping to zero', () => {
+    const row = createEmptyRow();
+    row.existenciaInicial.unid = 10;
+    row.existenciaInicial.costoUnit = 1;
+    row.entradas.unid = 0;
+    row.entradas.costoUnit = 1;
+    row.salidas.unid = 12;
+    expect(recalculateInventarioFinal(row).inventarioFinal.unid).toBe(-2);
+  });
+
+  test('applies receipts, sales, autoconsumption and withdrawals to the balance', () => {
+    const row = createEmptyRow();
+    row.existenciaInicial.unid = 10;
+    row.existenciaInicial.costoUnit = 2;
+    row.entradas.unid = 3;
+    row.entradas.costoUnit = 4;
+    row.salidas.unid = 2;
+    row.autoconsumo.unid = 1;
+    row.retiros.unid = 1;
+    expect(recalculateInventarioFinal(row).inventarioFinal.unid).toBe(9);
+  });
+
+  test('calculates weighted average cost for multiple entry batches', () => {
+    expect(computeProductCPP([
+      { id: 'a', fecha: '2026-01-01', unidades: 10, costoUnitario: 2 },
+      { id: 'b', fecha: '2026-01-02', unidades: 5, costoUnitario: 4 },
+    ], 0)).toBe(2.67);
+  });
+});
+
+describe('numeric parsing', () => {
+  test('handles Venezuelan and US grouped decimal notation', () => {
+    expect(parseFlexibleNumber('1.234,56')).toBe(1234.56);
+    expect(parseFlexibleNumber('1,234.56')).toBe(1234.56);
+    expect(parseFlexibleNumber('1.234')).toBe(1234);
+    expect(parseFlexibleNumber('(12,50)')).toBe(-12.5);
+  });
+
+  test('rejects malformed strings', () => {
+    expect(parseFlexibleNumber('12,3,4')).toBeNull();
+    expect(parseFlexibleNumber('abc')).toBeNull();
+  });
+});
