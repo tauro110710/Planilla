@@ -36,6 +36,8 @@ jobs:
           if ($package.build.files -notcontains "electron/updater.cjs") { throw "Updater module is missing from packaged files." }
           $tagVersion = $env:GITHUB_REF_NAME.TrimStart("v")
           if ($tagVersion -ne $package.version) { throw "Release tag version does not match package version." }
+      - name: Smoke test Electron renderer startup
+        run: node scripts/renderer-smoke.cjs
       - name: Build Windows NSIS installer
         run: node ./node_modules/electron-builder/cli.js --win nsis --x64 --publish never
       - name: Verify release assets
