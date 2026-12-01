@@ -122,16 +122,19 @@ jobs:
         run: |
           $resources = Join-Path $PWD "release/win-unpacked/resources"
           $electronExe = Join-Path $PWD "release/win-unpacked/Planilla Art.177.exe"
-          $serverEntry = Join-Path $resources "app.asar/server.ts"
-          $tsxCli = Join-Path $resources "app.asar.unpacked/node_modules/tsx/dist/cli.mjs"
+          $backendRoot = Join-Path $resources "app.asar.unpacked"
+          $serverEntry = Join-Path $backendRoot "server.ts"
+          $tsxCli = Join-Path $backendRoot "node_modules/tsx/dist/cli.mjs"
+          $appAsar = Join-Path $resources "app.asar"
           if (!(Test-Path $electronExe)) { throw "Packaged Electron executable missing." }
-          if (!(Test-Path $serverEntry)) { throw "Packaged server entry missing." }
+          if (!(Test-Path $appAsar)) { throw "Packaged ASAR application missing." }
+          if (!(Test-Path $serverEntry)) { throw "Unpacked server entry missing." }
           if (!(Test-Path $tsxCli)) { throw "Unpacked TSX CLI missing." }
           $env:ELECTRON_RUN_AS_NODE = "1"
           $env:NODE_ENV = "production"
           $env:PORT = "39872"
           $env:PLANILLA_DATA_DIR = Join-Path $PWD ".packaged-smoke-data"
-          $server = Start-Process -FilePath $electronExe -ArgumentList @("--experimental-sqlite", $tsxCli, $serverEntry) -WorkingDirectory $resources -PassThru -WindowStyle Hidden -RedirectStandardOutput ".packaged-smoke-out.log" -RedirectStandardError ".packaged-smoke-err.log"
+          $server = Start-Process -FilePath $electronExe -ArgumentList @("--experimental-sqlite", $tsxCli, $serverEntry) -WorkingDirectory $backendRoot -PassThru -WindowStyle Hidden -RedirectStandardOutput ".packaged-smoke-out.log" -RedirectStandardError ".packaged-smoke-err.log"
           try {
             $ready = $false
             for ($i = 0; $i -lt 30; $i++) {
