@@ -144,10 +144,8 @@ export default function App() {
     let cancelled = false;
     setLicenseChecked(false);
     setLicenseError(null);
-    fetch('/api/licensing/license-status')
-      .then(async response => {
-        if (!response.ok) throw new Error('No se pudo verificar el estado de licencia local.');
-        const data = await response.json();
+    window.planillaDesktop!.licenseStatus()
+      .then(data => {
         if (typeof data.blocked !== 'boolean' || typeof data.state !== 'string') throw new Error('Respuesta de licencia inválida.');
         const remainingDays = typeof data.remainingMs === 'number' ? Math.ceil(Math.max(0, data.remainingMs) / 86400000) : 0;
         const normalized = { ...data, expired: data.blocked, remainingDays, expiresAt: data.trialExpiresAt || null, trialDays: 5 };
