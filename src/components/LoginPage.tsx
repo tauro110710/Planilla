@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Eye, EyeOff, Lock, User, ShieldCheck } from 'lucide-react';
-import { SeniatLogo } from './SeniatLogo';
+import { PlanillaLogo } from './PlanillaLogo';
 
 interface LoginPageProps {
   onLogin: (username: string, password: string) => Promise<void>;
@@ -45,7 +45,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onSetupAdmin }) =
     <div className="min-h-screen w-full overflow-x-hidden bg-slate-50 text-slate-900 flex flex-col justify-between px-4 py-6 sm:py-10">
       <div className="w-full max-w-md mx-auto my-auto space-y-6">
         <div className="flex flex-col items-center text-center space-y-3">
-          <SeniatLogo />
+          <PlanillaLogo className="w-full max-w-[340px] h-auto" />
           <div className="pt-1">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-950">Planilla 177</h1>
             <p className="text-xs sm:text-sm text-slate-600 mt-0.5">Control de Entradas y Salidas de Inventarios · Art. 177 Reglamento ISLR</p>
