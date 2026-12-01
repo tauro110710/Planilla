@@ -7,6 +7,7 @@ const { startUpdateChecks } = require('./updater.cjs');
 const { createLicensing } = require('./licensing.cjs');
 
 const PRODUCT_NAME = 'Planilla Art.177';
+const devUrl = process.env.PLANILLA_DEV_URL || null;
 let mainWindow = null;
 let isQuitting = false;
 let licensing = null;
@@ -57,12 +58,16 @@ function createMainWindow() {
     const allowedFile = path.resolve(__dirname, '..', 'dist', 'index.html');
     let targetPath = '';
     try { targetPath = path.normalize(decodeURIComponent(new URL(url).pathname).replace(/^\/([A-Za-z]:)/, '$1')); } catch {}
-    if (new URL(url).protocol !== 'file:' || targetPath !== path.normalize(allowedFile)) event.preventDefault();
+    const isAllowedFile = new URL(url).protocol === 'file:' && targetPath === path.normalize(allowedFile);
+    let isAllowedDevOrigin = false;
+    try { isAllowedDevOrigin = Boolean(devUrl) && new URL(url).origin === new URL(devUrl).origin; } catch {}
+    if (!isAllowedFile && !isAllowedDevOrigin) event.preventDefault();
   });
 
   mainWindow.once('ready-to-show', () => mainWindow && mainWindow.show());
   mainWindow.on('closed', () => { mainWindow = null; });
-  mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+  if (devUrl) mainWindow.loadURL(devUrl);
+  else mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
 }
 
 app.whenReady().then(async () => {
@@ -76,7 +81,7 @@ app.whenReady().then(async () => {
     ipcMain.handle('license:activate', (_event, key) => licensing.activate(key));
     ipcMain.handle('license:open-plans', () => licensing.openPlans());
     createMainWindow();
-    startUpdateChecks();
+    if (!devUrl) startUpdateChecks();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     dialog.showErrorBox(PRODUCT_NAME, message);
