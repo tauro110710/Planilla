@@ -50,7 +50,6 @@ import { exportPlanillaToPdf } from './utils/exportPdf';
 import {
   applyDispatchToRows,
   DispatchLineRequest,
-  extractProductsFromPlanillaRows,
 } from './utils/inventoryDispatch';
 
 type ActiveView = 'editor' | 'inventory' | 'ledger' | 'history' | 'monthly' | 'settings';
@@ -527,32 +526,6 @@ export default function App() {
     setProducts((prev) => prev.filter((p) => p.id !== id));
   };
 
-  const handleImportFromPlanilla = () => {
-    const extracted = extractProductsFromPlanillaRows(doc.rows);
-    if (extracted.length === 0) return;
-
-    const isSameProduct = (a: InventoryProduct, b: InventoryProduct) => {
-      const codeA = a.codigo.trim().toLowerCase();
-      const codeB = b.codigo.trim().toLowerCase();
-      if (codeA && codeB) return codeA === codeB;
-      const descA = a.descripcion.trim().toLowerCase();
-      const descB = b.descripcion.trim().toLowerCase();
-      return Boolean(descA && descB && descA === descB);
-    };
-    const unique = extracted.filter((item, index) =>
-      !products.some((p) => isSameProduct(p, item)) &&
-      !extracted.slice(0, index).some((p) => isSameProduct(p, item))
-    );
-    setProducts((prev) => {
-      const newItems = unique.filter((item) => !prev.some((p) => isSameProduct(p, item)));
-      return [...newItems, ...prev];
-    });
-    showFeedback(
-      unique.length > 0
-        ? `Se importaron ${unique.length} artículos nuevos al catálogo POS`
-        : 'No había artículos nuevos para importar: todos ya existen en el catálogo POS'
-    );
-  };
   const applyStockUpdates = (items: DispatchLineRequest[]) => {
     const today = localDateISO();
     setProducts((prev) => {
@@ -1165,7 +1138,6 @@ export default function App() {
             onUpdateProduct={handleUpdateProduct}
             onRegisterEntry={handleRegisterEntry}
             onDeleteProduct={handleDeleteProduct}
-            onImportFromPlanilla={handleImportFromPlanilla}
             onDispatchToPlanilla={handleDispatchToPlanilla}
           />
         )}
