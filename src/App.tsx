@@ -212,7 +212,7 @@ export default function App() {
     try {
       const ledger = await window.planillaDesktop.ledgerList();
       if (!ledger.baselines.some((baseline) => baseline.product_id === product.id)) { setFeedback('Movimiento POS aplicado, pero el Kardex de este producto aún no está activo. Registre su apertura conciliada para comenzar el seguimiento.'); return; }
-      await window.planillaDesktop.ledgerAddMovement({id:`pos-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,productId:product.id,date:localDateISO(),type,quantity:round2(quantity),unitCost:round2(unitCost),note:note||'Movimiento POS',sourceDocument:'POS / Inventario'});
+      await window.planillaDesktop.ledgerAddMovement({id:`pos-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,productId:product.id,date:movementDate,type,quantity:round2(quantity),unitCost:round2(unitCost),note:note||'Movimiento POS',sourceDocument:'POS / Inventario'});
     } catch (error) {
       setFeedback(error instanceof Error ? 'Stock POS guardado, pero no se pudo registrar en Kardex: '+error.message : 'Stock POS guardado, pero falló el Kardex.');
     }
@@ -437,7 +437,7 @@ export default function App() {
             : p.entradas;
         if (patch.stock !== undefined && round2(patch.stock - p.stock) !== 0) {
           const delta=round2(patch.stock-p.stock);
-          void recordLedgerMovement(p,delta>0?'adjustment_in':'adjustment_out',Math.abs(delta),patch.costoUnit??p.costoUnit,'Ajuste manual desde ficha de inventario');
+          void recordLedgerMovement(p,delta>0?'adjustment_in':'adjustment_out',Math.abs(delta),patch.costoUnit??p.costoUnit,localDateISO(),'Ajuste manual desde ficha de inventario');
         }
         return {
           ...p,
@@ -476,7 +476,7 @@ export default function App() {
           costoUnitario: round2(costoUnitario),
           nota,
         };
-        void recordLedgerMovement(p,'receipt',round2(unidades),round2(costoUnitario),nota||'Entrada POS');
+        void recordLedgerMovement(p,'receipt',round2(unidades),round2(costoUnitario),today,nota||'Entrada POS');
         const nextEntradas = [...p.entradas, newBatch];
         const nextCpp = computeProductCPP(nextEntradas, costoUnitario);
         return {
@@ -566,7 +566,7 @@ export default function App() {
 
         for (const m of matching) {
           const ledgerType=m.section==='entradas'?'receipt':m.section==='salidas'?'sale':m.section==='autoconsumo'?'consumption':m.section==='retiros'?'withdrawal':null;
-          if(ledgerType) void recordLedgerMovement(p,ledgerType,m.quantity,m.unitCost,'Movimiento transferido desde Planilla Oficial');
+          if(ledgerType) void recordLedgerMovement(p,ledgerType,m.quantity,m.unitCost,today,'Movimiento transferido desde Planilla Oficial · '+m.section);
           if (m.section === 'entradas') {
             nextEntradas.push({
               id: `disp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -585,7 +585,7 @@ export default function App() {
             nextStock = round2(nextStock - m.quantity);
           } else if (m.section === 'existenciaInicial') {
             const stockDelta=round2(m.quantity-nextStock);
-            if(stockDelta!==0) void recordLedgerMovement(p,stockDelta>0?'adjustment_in':'adjustment_out',Math.abs(stockDelta),m.unitCost,'Reconciliación desde existencia inicial de Planilla');
+            if(stockDelta!==0) void recordLedgerMovement(p,stockDelta>0?'adjustment_in':'adjustment_out',Math.abs(stockDelta),m.unitCost,today,'Reconciliación desde existencia inicial de Planilla');
             // Replace the prior opening-stock batch instead of leaving its old quantity in CPP.
             nextEntradas = nextEntradas.filter(
               (batch) => !['Stock inicial', 'Existencia inicial', 'Costo base'].includes(batch.nota ?? '')
@@ -602,7 +602,7 @@ export default function App() {
             nextStock = round2(m.quantity);
           } else if (m.section === 'inventarioFinal') {
             const stockDelta=round2(m.quantity-nextStock);
-            if(stockDelta!==0) void recordLedgerMovement(p,stockDelta>0?'adjustment_in':'adjustment_out',Math.abs(stockDelta),m.unitCost,'Reconciliación desde inventario final de Planilla');
+            if(stockDelta!==0) void recordLedgerMovement(p,stockDelta>0?'adjustment_in':'adjustment_out',Math.abs(stockDelta),m.unitCost,today,'Reconciliación desde inventario final de Planilla');
             nextStock = round2(m.quantity);
           }
         }
