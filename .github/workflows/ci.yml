@@ -106,6 +106,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Electron IPC backend smoke test failed." }
           Remove-Item ".embedded-smoke-data" -Recurse -Force -ErrorAction SilentlyContinue
           Remove-Item ".ipc-smoke-data" -Recurse -Force -ErrorAction SilentlyContinue
+      - name: Build Windows desktop installer (NSIS)
+        run: node ./node_modules/electron-builder/cli.js --win nsis --x64 --publish never
       - name: Verify installer output
         shell: pwsh
         run: |
