@@ -206,6 +206,17 @@ export default function App() {
     return () => { cancelled = true; };
   }, [sessionUser]);
 
+  const recordLedgerMovement = async (product: InventoryProduct, type: 'receipt' | 'sale' | 'consumption' | 'withdrawal' | 'adjustment_in' | 'adjustment_out', quantity: number, unitCost: number, note?: string) => {
+    if (!window.planillaDesktop || !Number.isFinite(quantity) || quantity <= 0) return;
+    try {
+      const ledger = await window.planillaDesktop.ledgerList();
+      if (!ledger.baselines.some((baseline) => baseline.product_id === product.id)) return;
+      await window.planillaDesktop.ledgerAddMovement({id:`pos-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,productId:product.id,date:new Date().toISOString().slice(0,10),type,quantity:round2(quantity),unitCost:round2(unitCost),note:note||'Movimiento POS',sourceDocument:'POS / Inventario'});
+    } catch (error) {
+      setFeedback(error instanceof Error ? 'Stock POS guardado, pero no se pudo registrar en Kardex: '+error.message : 'Stock POS guardado, pero falló el Kardex.');
+    }
+  };
+
   const showFeedback = (msg: string) => {
     setFeedback(msg);
     window.setTimeout(() => {
@@ -423,6 +434,10 @@ export default function App() {
                 ]
               : []
             : p.entradas;
+        if (patch.stock !== undefined && round2(patch.stock - p.stock) !== 0) {
+          const delta=round2(patch.stock-p.stock);
+          void recordLedgerMovement(p,delta>0?'adjustment_in':'adjustment_out',Math.abs(delta),patch.costoUnit??p.costoUnit,'Ajuste manual desde ficha de inventario');
+        }
         return {
           ...p,
           ...patch,
@@ -460,6 +475,7 @@ export default function App() {
           costoUnitario: round2(costoUnitario),
           nota,
         };
+        void recordLedgerMovement(p,'receipt',round2(unidades),round2(costoUnitario),nota||'Entrada POS');
         const nextEntradas = [...p.entradas, newBatch];
         const nextCpp = computeProductCPP(nextEntradas, costoUnitario);
         return {
@@ -548,6 +564,8 @@ export default function App() {
         let nextEntradas = [...p.entradas];
 
         for (const m of matching) {
+          const ledgerType=m.section==='entradas'?'receipt':m.section==='salidas'?'sale':m.section==='autoconsumo'?'consumption':m.section==='retiros'?'withdrawal':null;
+          if(ledgerType) void recordLedgerMovement(p,ledgerType,m.quantity,m.unitCost,'Movimiento transferido desde Planilla Oficial');
           if (m.section === 'entradas') {
             nextEntradas.push({
               id: `disp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
