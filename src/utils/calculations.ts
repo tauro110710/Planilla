@@ -58,6 +58,17 @@ export function round2(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
+/** Monthly closing stock derived from all movement categories, never from the last saved snapshot. */
+export function calculateMonthlyClosingInventory(
+  opening: number,
+  receipts: number,
+  sales: number,
+  consumption: number,
+  withdrawals: number
+): number {
+  return round2(opening + receipts - sales - consumption - withdrawals);
+}
+
 export function formatNumberVE(value: number | null | undefined, decimals = 2): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '';
   return new Intl.NumberFormat('es-VE', {
