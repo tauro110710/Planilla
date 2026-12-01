@@ -483,6 +483,28 @@ export default function App() {
     showFeedback('Entrada registrada: CPP y planilla recalculados automáticamente');
   };
 
+  const handleLedgerMovementApplied = (productId: string, type: 'receipt' | 'sale' | 'consumption' | 'withdrawal' | 'adjustment_in' | 'adjustment_out', quantity: number, unitCost: number, note?: string) => {
+    setProducts((prev) => {
+      const nextProducts = prev.map((product) => {
+        if (product.id !== productId) return product;
+        const increases = type === 'receipt' || type === 'adjustment_in';
+        const stock = round2(product.stock + (increases ? quantity : -quantity));
+        const incoming = increases ? [{
+          id: `kardex-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
+          fecha: new Date().toISOString().slice(0,10),
+          unidades: round2(quantity),
+          costoUnitario: round2(unitCost || product.costoUnit),
+          nota: note || (type === 'receipt' ? 'Entrada registrada en Kardex' : 'Ajuste positivo Kardex'),
+        }] : [];
+        const entradas = [...product.entradas, ...incoming];
+        const nextCost = increases && unitCost > 0 ? round2(unitCost) : product.costoUnit;
+        return {...product, stock, entradas, costoUnit: nextCost, cpp: computeProductCPP(entradas,nextCost), updatedAt:new Date().toISOString()};
+      });
+      setDoc((prevDoc) => ({...prevDoc, updatedAt:new Date().toISOString(), rows:syncPlanillaWithCostBasis(prevDoc.rows,nextProducts,costBasis)});
+      return nextProducts;
+    });
+  };
+
   const handleDeleteProduct = (id: string) => {
     setProducts((prev) => prev.filter((p) => p.id !== id));
   };
@@ -1144,7 +1166,7 @@ export default function App() {
           />
         )}
 
-        {activeView === 'ledger' && <InventoryLedgerView products={products} />}
+        {activeView === 'ledger' && <InventoryLedgerView products={products} onMovementApplied={handleLedgerMovementApplied} />}
 
         {activeView === 'history' && (
           <SavedPeriodsView
