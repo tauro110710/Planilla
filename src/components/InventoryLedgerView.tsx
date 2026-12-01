@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { InventoryProduct } from '../types/planilla';
 import { formatNumberVE } from '../utils/calculations';
-import { calculateInventoryLedgerBalance, InventoryLedgerBaseline, InventoryLedgerMovement, inventoryLedgerSignedQuantity } from '../utils/inventoryLedger';
+import { calculateInventoryLedgerBalance, inventoryLedgerSignedQuantity } from '../utils/inventoryLedger';
 
 type LedgerType = 'receipt' | 'sale' | 'consumption' | 'withdrawal' | 'adjustment_in' | 'adjustment_out';
 type Baseline = { product_id:string; product_code:string; product_description:string; start_date:string; opening_quantity:number; unit_cost:number; note:string; created_at:string; updated_at:string };
