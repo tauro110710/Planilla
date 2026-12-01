@@ -157,7 +157,7 @@ function registerDataIpc(options = {}) {
     const checks = integrity();
     if (!checks.length || checks.some(row=>row.integrity_check !== 'ok')) throw new Error('SQLite no superó la verificación de integridad. No se generó respaldo.');
     checkpoint();
-    const result = await dialog.showSaveDialog({ title: 'Guardar copia de seguridad de Planilla Art.177', defaultPath: path.join(app.getPath('downloads'), 'Planilla-Art177-backup-' + new Date().toISOString().slice(0,10) + '.sqlite3')), filters: [{ name: 'SQLite Database', extensions: ['sqlite3','db'] }] });
+    const result = await dialog.showSaveDialog({ title: 'Guardar copia de seguridad de Planilla Art.177', defaultPath: path.join(app.getPath('downloads'), 'Planilla-Art177-backup-' + new Date().toISOString().slice(0,10) + '.sqlite3'), filters: [{ name: 'SQLite Database', extensions: ['sqlite3','db'] }] });
     if (result.canceled || !result.filePath) return { canceled: true };
     fs.copyFileSync(dbPath, result.filePath);
     return { saved: true, filePath: result.filePath };
