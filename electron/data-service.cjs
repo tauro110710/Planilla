@@ -86,17 +86,24 @@ function saveState(key, value) {
 }
 function registerDataIpc(options = {}) {
   licensing = options.licensing;
+  const getMainWindow = options.getMainWindow || (() => null);
+  function assertTrusted(event) {
+    const win = getMainWindow();
+    if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame) throw new Error('Origen IPC no autorizado.');
+  }
   safeStorage = options.safeStorage;
   sessionToken = loadSession();
   // Remove a saved session if it is expired or references a deleted user.
   if (!sessionUser()) clearSession();
 
-  ipcMain.handle('auth:setup-status', () => ({ setupRequired: isSetupRequired() }));
-  ipcMain.handle('auth:session', () => {
+  ipcMain.handle('auth:setup-status', (event) => { assertTrusted(event); return { setupRequired: isSetupRequired() }; });
+  ipcMain.handle('auth:session', (event) => {
+    assertTrusted(event);
     const user = sessionUser();
     return { authenticated: Boolean(user), user: user ? { id: user.id, username: user.username } : null };
   });
-  ipcMain.handle('auth:setup-admin', async (_event, credentials) => {
+  ipcMain.handle('auth:setup-admin', async (event, credentials) => {
+    assertTrusted(event);
     const username = String(credentials?.username || '').trim();
     const password = String(credentials?.password || '');
     if (!isSetupRequired()) throw new Error('La configuración inicial ya fue completada.');
@@ -117,7 +124,8 @@ function registerDataIpc(options = {}) {
     issueSession(id);
     return { success: true, username };
   });
-  ipcMain.handle('auth:login', async (_event, credentials) => {
+  ipcMain.handle('auth:login', async (event, credentials) => {
+    assertTrusted(event);
     const username = String(credentials?.username || '').trim();
     const password = String(credentials?.password || '');
     const state = loginFailures.get(username.toLowerCase());
@@ -139,20 +147,23 @@ function registerDataIpc(options = {}) {
     issueSession(user.id);
     return { success: true, username: user.username };
   });
-  ipcMain.handle('auth:logout', () => { clearSession(); return { success: true }; });
-  ipcMain.handle('data:load', () => {
+  ipcMain.handle('auth:logout', (event) => { assertTrusted(event); clearSession(); return { success: true }; });
+  ipcMain.handle('data:load', (event) => {
+    assertTrusted(event);
     assertDataAccess();
     const rows = parseState();
     const inventoryRows = sqlite.prepare('SELECT id,payload,updated_at FROM inventory_products ORDER BY updated_at DESC').all();
     const documentsRows = sqlite.prepare('SELECT id,payload,updated_at FROM planilla_documents ORDER BY updated_at DESC').all();
     return { state: rows, inventory: inventoryRows.map(row=>JSON.parse(row.payload)), documents: documentsRows.map(row=>JSON.parse(row.payload)) };
   });
-  ipcMain.handle('data:save', (_event, args) => {
+  ipcMain.handle('data:save', (event, args) => {
+    assertTrusted(event);
     assertDataAccess();
     saveState(String(args?.key || ''), args?.value);
     return { saved: true };
   });
-  ipcMain.handle('data:backup', async () => {
+  ipcMain.handle('data:backup', async (event) => {
+    assertTrusted(event);
     assertSession();
     const checks = integrity();
     if (!checks.length || checks.some(row=>row.integrity_check !== 'ok')) throw new Error('SQLite no superó la verificación de integridad. No se generó respaldo.');
