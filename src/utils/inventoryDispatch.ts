@@ -216,17 +216,17 @@ export function extractProductsFromPlanillaRows(
       row.autoconsumo.unid !== null ||
       row.retiros.unid !== null;
 
-    const calculatedStock = round2(Math.max(0,
+    const calculatedStock = round2(
       (row.existenciaInicial.unid ?? 0) +
       (row.entradas.unid ?? 0) -
       (row.salidas.unid ?? 0) -
       (row.autoconsumo.unid ?? 0) -
       (row.retiros.unid ?? 0)
-    ));
+    );
 
     const stock =
       row.inventarioFinal.unid !== null
-        ? round2(Math.max(0, row.inventarioFinal.unid))
+        ? round2(row.inventarioFinal.unid)
         : hasMovementData
           ? calculatedStock
           : 0;
