@@ -17,6 +17,7 @@ import { MonthlyReportView } from './components/MonthlyReportView';
 import { InventoryModuleView } from './components/InventoryModuleView';
 import { QuickPosDispatchBar } from './components/QuickPosDispatchBar';
 import { LoginPage } from './components/LoginPage';
+import { PlanillaLogo } from './components/PlanillaLogo';
 import { SettingsView } from './components/SettingsView';
 import { LicensePanel } from './components/LicensePanel';
 import {
@@ -722,12 +723,8 @@ export default function App() {
       {/* Top Navigation Bar — responsive with strict 3-zone desktop contract */}
       <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3">
         <div className="flex items-center justify-between gap-4 lg:gap-8">
-          <button
-            type="button"
-            onClick={() => navigateTo('editor')}
-            className="text-lg font-bold tracking-tight text-slate-950 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-slate-900"
-          >
-            Planilla Art.177
+          <button type="button" onClick={() => navigateTo('editor')} className="shrink-0 focus-visible:outline-2 focus-visible:outline-slate-900" aria-label="Ir a Planilla Oficial">
+            <PlanillaLogo className="h-10 w-auto max-w-[220px]" />
           </button>
 
           <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-600">
