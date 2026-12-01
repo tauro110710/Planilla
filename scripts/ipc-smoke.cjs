@@ -38,7 +38,7 @@ async function main() {
   });
   const event = { sender: webContents, senderFrame: mainFrame };
   const call = (channel, ...args) => handlers.get(channel)(event, ...args);
-
+  await assert.rejects(() => handlers.get('auth:session')({ sender: {}, senderFrame: {} }), /Origen IPC no autorizado/);
   assert.equal((await call('auth:setup-status')).setupRequired, true);
   const created = await call('auth:setup-admin', { username: 'ipc-admin', password: 'TestPassword-177!' });
   assert.equal(created.username, 'ipc-admin');
@@ -47,6 +47,7 @@ async function main() {
   await call('data:save', { key: 'draft', value: { smoke: true } });
   const data = await call('data:load');
   assert.equal(JSON.parse(data.state.draft).smoke, true);
+  assert.equal((await call('data:integrity')).ok, true);
 
   await call('auth:logout');
   assert.equal((await call('auth:session')).authenticated, false);
