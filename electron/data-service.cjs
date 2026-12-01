@@ -1,5 +1,5 @@
 'use strict';
-const { ipcMain, dialog } = require('electron');
+const { app, ipcMain, dialog } = require('electron');
 const { promisify } = require('node:util');
 const { scrypt: scryptCallback, randomBytes, createHash, timingSafeEqual } = require('node:crypto');
 const fs = require('node:fs');
@@ -157,7 +157,7 @@ function registerDataIpc(options = {}) {
     const checks = integrity();
     if (!checks.length || checks.some(row=>row.integrity_check !== 'ok')) throw new Error('SQLite no superó la verificación de integridad. No se generó respaldo.');
     checkpoint();
-    const result = await dialog.showSaveDialog({ title: 'Guardar copia de seguridad de Planilla Art.177', defaultPath: path.join(require('node:os').homedir(), 'Downloads', 'Planilla-Art177-backup-' + new Date().toISOString().slice(0,10) + '.sqlite3'), filters: [{ name: 'SQLite Database', extensions: ['sqlite3','db'] }] });
+    const result = await dialog.showSaveDialog({ title: 'Guardar copia de seguridad de Planilla Art.177', defaultPath: path.join(app.getPath('downloads'), 'Planilla-Art177-backup-' + new Date().toISOString().slice(0,10) + '.sqlite3')), filters: [{ name: 'SQLite Database', extensions: ['sqlite3','db'] }] });
     if (result.canceled || !result.filePath) return { canceled: true };
     fs.copyFileSync(dbPath, result.filePath);
     return { saved: true, filePath: result.filePath };
@@ -172,4 +172,5 @@ function recordFailure(username, now) {
   if(state.count>=LOGIN_LIMIT) state.lockedUntil=now+LOGIN_LOCK;
   loginFailures.set(key,state);
 }
-module.exports = { registerDataIpc, checkLicense, trialStart };
+function shutdownDataService() { try { checkpoint(); sqlite.close(); } catch {} }
+module.exports = { registerDataIpc, checkLicense, trialStart, shutdownDataService };
