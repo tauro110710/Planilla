@@ -16,6 +16,7 @@ import { SavedPeriodsView } from './components/SavedPeriodsView';
 import { MonthlyReportView } from './components/MonthlyReportView';
 import { InventoryModuleView } from './components/InventoryModuleView';
 import { QuickPosDispatchBar } from './components/QuickPosDispatchBar';
+import { InventoryLedgerView } from './components/InventoryLedgerView';
 import { LoginPage } from './components/LoginPage';
 import { PlanillaIcon, PlanillaLogo } from './components/PlanillaLogo';
 import { SettingsView } from './components/SettingsView';
@@ -52,7 +53,7 @@ import {
   extractProductsFromPlanillaRows,
 } from './utils/inventoryDispatch';
 
-type ActiveView = 'editor' | 'inventory' | 'history' | 'monthly' | 'settings';
+type ActiveView = 'editor' | 'inventory' | 'ledger' | 'history' | 'monthly' | 'settings';
 
 // Serialize SQLite writes per key so stale requests cannot overwrite newer state.
 const localStateWriteQueues = new Map<string, Promise<void>>();
@@ -798,7 +799,14 @@ export default function App() {
             
             <button
               type="button"
-              onClick={() => navigateTo('history')}
+              onClick={() => navigateTo('ledger')}
+              className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${activeView === 'ledger' ? 'text-[#12304a] border-[#12304a]' : 'border-transparent hover:text-[#12304a'}`}
+            >
+              Kardex Cronológico
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateTo('history')
               className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${
                 activeView === 'history'
                   ? 'text-[#12304a] border-[#12304a]'
@@ -881,7 +889,14 @@ export default function App() {
             
             <button
               type="button"
-              onClick={() => navigateTo('history')}
+              onClick={() => navigateTo('ledger')}
+              className={`px-3 py-2.5 rounded-md text-left border ${activeView === 'ledger' ? 'bg-[#12304a] text-white border-[#12304a]' : 'bg-slate-50 text-slate-700 border-slate-200'}`}
+            >
+              Kardex Cronológico
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateTo('history')
               className={`px-3 py-2.5 rounded-md text-left border ${
                 activeView === 'history'
                   ? 'bg-[#12304a] text-white border-[#12304a]'
@@ -1128,6 +1143,8 @@ export default function App() {
             onDispatchToPlanilla={handleDispatchToPlanilla}
           />
         )}
+
+        {activeView === 'ledger' && <InventoryLedgerView products={products} />}
 
         {activeView === 'history' && (
           <SavedPeriodsView
