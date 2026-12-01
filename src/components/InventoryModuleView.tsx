@@ -682,15 +682,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
               >
                 Registrar Primer Producto
               </button>
-              {hasPlanillaRows && (
-                <button
-                  type="button"
-                  onClick={onImportFromPlanilla}
-                  className="px-4 py-2 text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-md hover:bg-slate-50"
-                >
-                  Importar de Planilla Actual
-                </button>
-              )}
+
             </div>
           </div>
         ) : (
