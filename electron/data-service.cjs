@@ -162,6 +162,31 @@ function registerDataIpc(options = {}) {
     saveState(String(args?.key || ''), args?.value);
     return { saved: true };
   });
+  ipcMain.handle('ledger:list', (event) => {
+    assertTrusted(event); assertDataAccess();
+    const baselines = sqlite.prepare('SELECT product_id,product_code,product_description,start_date,opening_quantity,unit_cost,note,created_at,updated_at FROM inventory_ledger_baselines ORDER BY product_description COLLATE NOCASE').all();
+    const movements = sqlite.prepare('SELECT id,product_id,movement_date,movement_type,quantity,unit_cost,note,source_document,created_at FROM inventory_ledger_movements ORDER BY movement_date,created_at,id').all();
+    return { baselines, movements };
+  });
+  ipcMain.handle('ledger:set-baseline', (event, input) => {
+    assertTrusted(event); assertDataAccess();
+    const productId=String(input?.productId||'').trim(), code=String(input?.code||'').trim(), description=String(input?.description||'').trim(), date=String(input?.date||''), note=String(input?.note||'').trim();
+    const quantity=Number(input?.quantity), cost=Number(input?.unitCost||0);
+    if(!productId || !description || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !Number.isFinite(quantity) || quantity<0 || !Number.isFinite(cost) || cost<0) throw new Error('Datos de apertura inválidos.');
+    sqlite.prepare(`INSERT INTO inventory_ledger_baselines(product_id,product_code,product_description,start_date,opening_quantity,unit_cost,note,updated_at)
+      VALUES(?,?,?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(product_id) DO UPDATE SET product_code=excluded.product_code,product_description=excluded.product_description,start_date=excluded.start_date,opening_quantity=excluded.opening_quantity,unit_cost=excluded.unit_cost,note=excluded.note,updated_at=CURRENT_TIMESTAMP`).run(productId,code,description,date,quantity,cost,note);
+    return { saved:true };
+  });
+  ipcMain.handle('ledger:add-movement', (event, input) => {
+    assertTrusted(event); assertDataAccess();
+    const id=String(input?.id||'').trim(), productId=String(input?.productId||'').trim(), date=String(input?.date||''), type=String(input?.type||''), note=String(input?.note||'').trim(), source=String(input?.sourceDocument||'').trim();
+    const quantity=Number(input?.quantity), cost=Number(input?.unitCost||0);
+    const allowed=new Set(['receipt','sale','consumption','withdrawal','adjustment_in','adjustment_out']);
+    if(!id || !productId || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !allowed.has(type) || !Number.isFinite(quantity) || quantity<=0 || !Number.isFinite(cost) || cost<0) throw new Error('Movimiento inválido. Verifique fecha, tipo, cantidad y costo.');
+    if(!sqlite.prepare('SELECT product_id FROM inventory_ledger_baselines WHERE product_id=?').get(productId)) throw new Error('Debe registrar y conciliar la existencia inicial del producto antes de agregar movimientos.');
+    sqlite.prepare('INSERT INTO inventory_ledger_movements(id,product_id,movement_date,movement_type,quantity,unit_cost,note,source_document) VALUES(?,?,?,?,?,?,?,?)').run(id,productId,date,type,quantity,cost,note,source);
+    return { saved:true };
+  });
   ipcMain.handle('data:integrity', (event) => {
     assertTrusted(event);
     assertSession();
