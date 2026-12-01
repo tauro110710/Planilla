@@ -18,6 +18,8 @@ jobs:
         run: bun install
       - name: TypeScript check
         run: bun run lint
+      - name: Business-rule regression tests
+        run: bun test
 
   build:
     runs-on: ubuntu-latest
