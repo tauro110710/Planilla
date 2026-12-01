@@ -54,6 +54,7 @@ async function main() {
   await call('ledger:set-baseline', { productId:'ledger-smoke', code:'K-1', description:'Kardex smoke test', date:todayISO, quantity:50, unitCost:3, note:'smoke' });
   await assert.rejects(() => call('ledger:set-baseline', { productId:'ledger-smoke', code:'K-1', description:'Kardex smoke test', date:todayISO, quantity:60, unitCost:3, note:'duplicate' }), /apertura ya está registrada/);
   await call('ledger:add-movement', { id:'ledger-smoke-receipt', productId:'ledger-smoke', date:todayISO, type:'receipt', quantity:4, unitCost:3, note:'entrada', sourceDocument:'smoke' });
+  await assert.rejects(() => call('ledger:add-movement', { id:'ledger-smoke-receipt', productId:'ledger-smoke', date:todayISO, type:'receipt', quantity:4, unitCost:3, note:'retry duplicate', sourceDocument:'smoke' }), /ID duplicado/);
   await call('ledger:add-movement', { id:'ledger-smoke-sale', productId:'ledger-smoke', date:todayISO, type:'sale', quantity:55, unitCost:3, note:'salida', sourceDocument:'smoke' });
   const ledger = await call('ledger:list');
   const baseline = ledger.baselines.find(row=>row.product_id==='ledger-smoke');
