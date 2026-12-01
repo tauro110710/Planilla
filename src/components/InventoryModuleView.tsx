@@ -369,6 +369,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
     : null;
 
   return (
+    <>
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       {/* Left 8 Columns: POS Product Catalog */}
       <section className="lg:col-span-8 min-w-0 w-full bg-white border border-slate-200 p-4 sm:p-5 space-y-4">
@@ -1060,17 +1061,12 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
           onClose={() => setShowImportModal(false)}
           onImport={(importRows: ImportedInventoryRow[]) => {
             const today = new Date().toISOString().slice(0, 10);
-            const imported = importRows.map((item) => {
-              const id = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `import-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-              const entradas = item.stock > 0 ? [{ id: `init-${id}`, fecha: today, unidades: item.stock, costoUnitario: item.costoUnit, nota: 'Stock inicial importado' }] : [];
-              return { ...item, id, entradas, cpp: item.costoUnit, updatedAt: new Date().toISOString() };
-            });
-            setProducts((prev) => [...imported, ...prev]);
+            importRows.forEach((item) => onAddProduct(item));
             setShowImportModal(false);
-            showFeedback(`Importación completada: ${imported.length} artículos agregados al inventario.`);
+            showFeedback(`Importación completada: ${importRows.length} artículos agregados al inventario.`);
           }}
         />
       )}
-    </div>
+    </>
   );
 };
