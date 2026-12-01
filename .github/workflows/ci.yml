@@ -101,7 +101,11 @@ jobs:
           $electron = (Resolve-Path "node_modules/electron/dist/electron.exe").Path
           & $electron "scripts/sqlite-smoke.cjs"
           if ($LASTEXITCODE -ne 0) { throw "Electron embedded SQLite smoke test failed." }
+          $env:PLANILLA_DATA_DIR = Join-Path $PWD ".ipc-smoke-data"
+          & $electron "scripts/ipc-smoke.cjs"
+          if ($LASTEXITCODE -ne 0) { throw "Electron IPC backend smoke test failed." }
           Remove-Item ".embedded-smoke-data" -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item ".ipc-smoke-data" -Recurse -Force -ErrorAction SilentlyContinue
       - name: Verify installer output
         shell: pwsh
         run: |
