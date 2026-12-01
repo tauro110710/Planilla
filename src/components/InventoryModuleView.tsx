@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { InventoryImportModal, ImportedInventoryRow } from './InventoryImportModal';
 import {
   ArrowRight,
   Check,
@@ -82,6 +83,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<'Todas' | ProductCategory>('Todas');
   const [showNewForm, setShowNewForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [showImportModal, setShowImportModal] = useState(false);
 
   // Entry batch form state (per product "+ Entrada")
   const [entryProductId, setEntryProductId] = useState<string | null>(null);
@@ -367,6 +369,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
     : null;
 
   return (
+    <>
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       {/* Left 8 Columns: POS Product Catalog */}
       <section className="lg:col-span-8 min-w-0 w-full bg-white border border-slate-200 p-4 sm:p-5 space-y-4">
@@ -382,6 +385,14 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowImportModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap"
+            >
+              <UploadCloud className="w-3.5 h-3.5" />
+              <span>Importar Excel / CSV</span>
+            </button>
             {hasPlanillaRows && (
               <button
                 type="button"
@@ -1043,6 +1054,19 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
           </button>
         </div>
       </aside>
-    </div>
+      </div>
+      {showImportModal && (
+        <InventoryImportModal
+          products={products}
+          onClose={() => setShowImportModal(false)}
+          onImport={(importRows: ImportedInventoryRow[]) => {
+            const today = new Date().toISOString().slice(0, 10);
+            importRows.forEach((item) => onAddProduct(item));
+            setShowImportModal(false);
+
+          }}
+        />
+      )}
+    </>
   );
 };
