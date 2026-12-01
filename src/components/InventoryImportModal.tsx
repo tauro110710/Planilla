@@ -50,7 +50,7 @@ function parseCSV(text: string, delimiter: string): string[][] {
       else if (ch === '"') quoted = false;
       else cell += ch;
     } else if (ch === '"') quoted = true;
-    else if (ch === ',' || ch === ';' || ch === '\t') { row.push(cell); cell = ''; }
+    else if (ch === delimiter) { row.push(cell); cell = ''; }
     else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
     else if (ch !== '\r') cell += ch;
   }
@@ -70,7 +70,6 @@ export const InventoryImportModal: React.FC<Props> = ({ products, onImport, onCl
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
-  const [headerFound, setHeaderFound] = useState(false);
   const existingCodes = useMemo(() => new Set(products.map(p => normalize(p.codigo)).filter(Boolean)), [products]);
 
   const downloadTemplate = async (kind: 'xlsx' | 'csv') => {
@@ -90,12 +89,13 @@ export const InventoryImportModal: React.FC<Props> = ({ products, onImport, onCl
   };
 
   const readFile = async (file: File) => {
-    setBusy(true); setFileName(file.name); setRows([]); setErrors([]); setNotice(''); setHeaderFound(false);
+    setBusy(true); setFileName(file.name); setRows([]); setErrors([]); setNotice('');
     try {
       let matrix: unknown[][];
       if (file.name.toLowerCase().endsWith('.csv')) {
         const csvText = await file.text();
-        const firstLine = csvText.split(/\\r?\\n/, 1)[0] ?? '';\n        const delimiter = firstLine.includes(';') ? ';' : firstLine.includes('\\t') ? '\\t' : ',';\n        matrix = parseCSV(csvText, delimiter);
+        const firstLine = csvText.split(/\r?\n/, 1)[0] ?? '';
+        const delimiter = firstLine.includes(';') ? ';' : firstLine.includes('\t') ? '\t' : ',';\n        matrix = parseCSV(csvText, delimiter);
       } else if (file.name.toLowerCase().endsWith('.xlsx')) {
         const wb = new ExcelJS.Workbook();
         await wb.xlsx.load(await file.arrayBuffer());
@@ -109,7 +109,6 @@ export const InventoryImportModal: React.FC<Props> = ({ products, onImport, onCl
         return aliases.codigo.some(a => values.includes(normalize(a))) && aliases.descripcion.some(a => values.includes(normalize(a)));
       });
       if (headerIndex < 0) throw new Error('No encontramos una fila de encabezados que incluya Codigo y Descripcion. Descargue y use la plantilla.');
-      setHeaderFound(true);
       const header = matrix[headerIndex].map(normalize);
       const col = (key: keyof typeof aliases) => header.findIndex(h => aliases[key].some(a => normalize(a) === h));
       const idx = { codigo: col('codigo'), descripcion: col('descripcion'), categoria: col('categoria'), cantidad: col('cantidad'), costo: col('costo'), precio: col('precio') };
