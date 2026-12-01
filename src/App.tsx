@@ -149,7 +149,7 @@ export default function App() {
         if (typeof data.blocked !== 'boolean' || typeof data.state !== 'string') throw new Error('Respuesta de licencia inválida.');
         const remainingDays = typeof data.remainingMs === 'number' ? Math.ceil(Math.max(0, data.remainingMs) / 86400000) : 0;
         const licenseData = data as Record<string, any>;
-        const normalized = { ...licenseData, expired: licenseData.blocked, remainingDays, expiresAt: licenseData.trialExpiresAt || null, trialDays: 5 };
+        const normalized = { ...licenseData, state: licenseData.state as string, blocked: licenseData.blocked as boolean, expired: licenseData.blocked as boolean, remainingDays, expiresAt: (licenseData.trialExpiresAt as string | undefined) || null, trialDays: 5 };
         if (!cancelled) setLicenseInfo(normalized);
       })
       .catch(error => {
