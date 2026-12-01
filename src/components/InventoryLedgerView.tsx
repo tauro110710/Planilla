@@ -9,7 +9,7 @@ type Movement = { id:string; product_id:string; movement_date:string; movement_t
 type LedgerData = { baselines:Baseline[]; movements:Movement[] };
 const movementLabels:Record<LedgerType,string>={receipt:'Entrada',sale:'Salida / venta',consumption:'Autoconsumo',withdrawal:'Retiro',adjustment_in:'Ajuste positivo',adjustment_out:'Ajuste negativo'};
 const signed=inventoryLedgerSignedQuantity;
-const today=()=>new Date().toISOString().slice(0,10);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 const uid=()=>typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():`mov-${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
 
 export const InventoryLedgerView:React.FC<{products:InventoryProduct[];onMovementApplied:(productId:string,type:LedgerType,quantity:number,cost:number,date:string,note?:string)=>void}> = ({products,onMovementApplied})=>{
