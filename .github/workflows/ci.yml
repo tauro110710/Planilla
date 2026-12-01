@@ -60,16 +60,20 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
       - name: Install dependencies
         run: bun install
+      - name: Install Electron runtime
+        run: node ./node_modules/electron/install.js
       - name: TypeScript validation
         run: bun run lint
       - name: Build production interface
         run: bun run build
-      - name: Include Bun runtime for local SQLite server
+      - name: Verify Electron's bundled Node SQLite runtime
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force runtime | Out-Null
-          Copy-Item (Get-Command bun).Source "runtime/bun.exe" -Force
-          if (!(Test-Path "runtime/bun.exe")) { throw "Bun runtime was not staged." }
+          node --check electron/main.cjs
+          $electron = (Resolve-Path "node_modules/electron/dist/electron.exe").Path
+          $env:ELECTRON_RUN_AS_NODE = "1"
+          & $electron --experimental-sqlite -e 'const {DatabaseSync}=require("node:sqlite"); const db=new DatabaseSync(":memory:"); db.exec("CREATE TABLE smoke (value TEXT)"); db.prepare("INSERT INTO smoke(value) VALUES (?)").run("ok"); if(db.prepare("SELECT value FROM smoke").get().value !== "ok") throw new Error("Electron SQLite smoke failed"); db.close();'
+          if ($LASTEXITCODE -ne 0) { throw "Electron bundled Node SQLite smoke failed." }
       - name: Validate desktop updater and packaging config
         shell: pwsh
         run: |
@@ -84,19 +88,20 @@ jobs:
           $env:NODE_ENV = "production"
           $env:PORT = "39871"
           $env:PLANILLA_DATA_DIR = Join-Path $PWD ".smoke-data"
-          $bun = (Resolve-Path "runtime/bun.exe").Path
-          $server = Start-Process -FilePath $bun -ArgumentList @("run", "server.ts") -WorkingDirectory $PWD -PassThru -WindowStyle Hidden -RedirectStandardOutput ".smoke-out.log" -RedirectStandardError ".smoke-err.log"
+          $node = (Get-Command node).Source
+          $tsx = (Resolve-Path "node_modules/tsx/dist/cli.mjs").Path
+          $server = Start-Process -FilePath $node -ArgumentList @("--experimental-sqlite", $tsx, "server.ts") -WorkingDirectory $PWD -PassThru -WindowStyle Hidden -RedirectStandardOutput ".smoke-out.log" -RedirectStandardError ".smoke-err.log"
           try {
             $ready = $false
             for ($i = 0; $i -lt 30; $i++) {
-              if ($server.HasExited) { $details = Get-Content ".smoke-err.log" -Raw -ErrorAction SilentlyContinue; throw "Local Bun server exited before becoming ready. $details" }
+              if ($server.HasExited) { $details = Get-Content ".smoke-err.log" -Raw -ErrorAction SilentlyContinue; throw "Local Node server exited before becoming ready. $details" }
               try {
                 $status = Invoke-RestMethod -Uri "http://127.0.0.1:39871/api/licensing/license-status" -TimeoutSec 2
                 if ($null -ne $status) { $ready = $true; break }
               } catch {}
               Start-Sleep -Seconds 1
             }
-            if (!$ready) { throw "Local SQLite server did not become ready." }
+            if (!$ready) { throw "Local Node/SQLite server did not become ready." }
           } finally {
             if (!$server.HasExited) { Stop-Process -Id $server.Id -Force }
             Remove-Item ".smoke-data" -Recurse -Force -ErrorAction SilentlyContinue

@@ -132,16 +132,16 @@ async function startBackend() {
   prepareDataDirectory();
   serverPort = await getAvailablePort();
 
-  const bunExecutable = path.join(APP_ROOT, 'runtime', 'bun.exe');
   const serverEntry = path.join(APP_ROOT, 'server.ts');
-  if (!fs.existsSync(bunExecutable)) {
-    throw new Error('No se encontró el motor local incluido (runtime/bun.exe).');
+  const tsxCli = path.join(APP_ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs');
+  if (!fs.existsSync(tsxCli)) {
+    throw new Error('No se encontró el runtime Node.js/tsx incluido para el servidor local.');
   }
   if (!fs.existsSync(serverEntry)) {
     throw new Error('No se encontró el servidor local de Planilla Art.177.');
   }
 
-  backend = spawn(bunExecutable, ['run', serverEntry], {
+  backend = spawn(process.execPath, ['--experimental-sqlite', tsxCli, serverEntry], {
     cwd: APP_ROOT,
     windowsHide: true,
     stdio: ['ignore', 'ignore', 'pipe'],
@@ -152,6 +152,7 @@ async function startBackend() {
       PLANILLA_DATA_DIR: dataDirectory,
       PLANILLA_LICENSE_BRIDGE_PORT: String(licenseBridgePort),
       PLANILLA_LICENSE_BRIDGE_TOKEN: licenseBridgeSecret,
+      ELECTRON_RUN_AS_NODE: '1',
     },
   });
 
