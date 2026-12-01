@@ -14,7 +14,7 @@ const uid=()=>typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID()
 
 export const InventoryLedgerView:React.FC<{products:InventoryProduct[];onMovementApplied:(productId:string,type:LedgerType,quantity:number,cost:number,date:string,note?:string)=>void}> = ({products,onMovementApplied})=>{
  const [data,setData]=useState<LedgerData>({baselines:[],movements:[]});
- const [loading,setLoading]=useState(true),[error,setError]=useState(''),[feedback,setFeedback]=useState('');
+ const [loading,setLoading]=useState(true),[error,setError]=useState(''),[feedback,setFeedback]=useState(''),[savingMovement,setSavingMovement]=useState(false);
  const [productId,setProductId]=useState(products[0]?.id||''),[baselineDate,setBaselineDate]=useState(today()),[date,setDate]=useState(today()),[quantity,setQuantity]=useState(''),[unitCost,setUnitCost]=useState('0'),[note,setNote]=useState(''),[source,setSource]=useState(''),[type,setType]=useState<LedgerType>('receipt');
  const load=useCallback(async()=>{setLoading(true);setError('');try{const result=await window.planillaDesktop?.ledgerList();if(!result)throw new Error('Servicio SQLite local no disponible');setData(result);}catch(e){setError(e instanceof Error?e.message:'Error leyendo Kardex');}finally{setLoading(false);}},[]);
  useEffect(()=>{void load();},[load]);
@@ -23,7 +23,7 @@ export const InventoryLedgerView:React.FC<{products:InventoryProduct[];onMovemen
  const selected=products.find(p=>p.id===productId);
  const baselineForSelected=data.baselines.find(b=>b.product_id===productId);
  const registerBaseline=async()=>{if(!selected)return;const stock=selected.stock;try{await window.planillaDesktop?.ledgerSetBaseline({productId:selected.id,code:selected.codigo,description:selected.descripcion,date:baselineDate,quantity:stock,unitCost:selected.cpp||selected.costoUnit,note:note.trim()||'Punto de partida conciliado manualmente contra Inventario POS'});setFeedback('Apertura registrada. No se importó ni inventó historial anterior.');await load();}catch(e){setError(e instanceof Error?e.message:'No se pudo guardar apertura.');}};
- const saveMovement=async(e:React.FormEvent)=>{e.preventDefault();setError('');const q=Number(quantity.replace(',','.')),cost=Number(unitCost.replace(',','.'));if(!baselineForSelected){setError('Registre primero la apertura conciliada para este artículo.');return;}if(!Number.isFinite(q)||q<=0||!Number.isFinite(cost)||cost<0){setError('Cantidad mayor que cero y costo válido requerido.');return;}try{await window.planillaDesktop?.ledgerAddMovement({id:uid(),productId,date,type,quantity:q,unitCost:cost,note,sourceDocument:source});setFeedback('Movimiento registrado en SQLite.');onMovementApplied(productId,type,q,cost,date,note);setQuantity('');setNote('');setSource('');await load();}catch(e){setError(e instanceof Error?e.message:'No se pudo registrar movimiento.');}};
+ const saveMovement=async(e:React.FormEvent)=>{e.preventDefault();if(savingMovement)return;setError('');const q=Number(quantity.replace(',','.')),cost=Number(unitCost.replace(',','.'));if(!baselineForSelected){setError('Registre primero la apertura conciliada para este artículo.');return;}if(!Number.isFinite(q)||q<=0||!Number.isFinite(cost)||cost<0){setError('Cantidad mayor que cero y costo válido requerido.');return;}setSavingMovement(true);try{await window.planillaDesktop?.ledgerAddMovement({id:uid(),productId,date,type,quantity:q,unitCost:cost,note,sourceDocument:source});setFeedback('Movimiento registrado en SQLite.');onMovementApplied(productId,type,q,cost,date,note);setQuantity('');setNote('');setSource('');await load();}catch(e){setError(e instanceof Error?e.message:'No se pudo registrar movimiento.');}finally{setSavingMovement(false);}};
  return <div className="space-y-4">
   <section className="bg-white border border-slate-200 p-4 sm:p-5">
    <h1 className="text-xl font-bold text-slate-900">Kardex cronológico · SQLite</h1>
@@ -47,7 +47,7 @@ export const InventoryLedgerView:React.FC<{products:InventoryProduct[];onMovemen
      <div className="grid grid-cols-2 gap-2"><div><label className="block text-xs font-semibold">Cantidad</label><input value={quantity} onChange={e=>setQuantity(e.target.value)} inputMode="decimal" placeholder="0" className="w-full border rounded p-2 text-sm"/></div><div><label className="block text-xs font-semibold">Costo unitario</label><input value={unitCost} onChange={e=>setUnitCost(e.target.value)} inputMode="decimal" className="w-full border rounded p-2 text-sm"/></div></div>
      <label className="block text-xs font-semibold">Documento / referencia</label><input value={source} onChange={e=>setSource(e.target.value)} placeholder="Factura, comprobante, referencia" className="w-full border rounded p-2 text-sm"/>
      <label className="block text-xs font-semibold">Detalle</label><input value={note} onChange={e=>setNote(e.target.value)} placeholder="Observaciones del movimiento" className="w-full border rounded p-2 text-sm"/>
-     <button type="submit" className="px-4 py-2 bg-[#12304a] text-white text-sm rounded">Guardar movimiento</button>
+     <button type="submit" disabled={savingMovement} className="px-4 py-2 bg-[#12304a] text-white text-sm rounded disabled:opacity-50 disabled:cursor-not-allowed">{savingMovement?'Guardando…':'Guardar movimiento'}</button>
     </form>
    </section>
   </div>
