@@ -4,13 +4,12 @@ import ExcelJS from 'exceljs';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { PlanillaDocument } from '../types/planilla';
-import { rowHasData, formatNumberVE, formatUnitsVE } from '../utils/calculations';
+import { rowHasData, formatNumberVE, formatUnitsVE, calculateMonthlyClosingInventory } from '../utils/calculations';
 
 type Props = { savedDocs: PlanillaDocument[] };
 type Aggregate = { codigo:string; descripcion:string; inicial:number; entradas:number; entradasValor:number; salidas:number; salidasValor:number; autoconsumo:number; autoconsumoValor:number; retiros:number; retirosValor:number; final:number; finalValor:number; recordedFinal:number; firstDate:string; lastDate:string };
 const toISO=(d:string)=>{if(/^\d{4}-\d{2}-\d{2}$/.test(d))return d;const m=d.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?m[3]+'-'+m[2]+'-'+m[1]:''};
 const asNumber=(v:number|null|undefined)=>v??0;
-const roundMonthly=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
 const monthBounds=(m:string)=>({start:m+'-01',end:m+'-'+String(new Date(Number(m.slice(0,4)),Number(m.slice(5,7)),0).getDate()).padStart(2,'0')});
 export const MonthlyReportView:React.FC<Props>=({savedDocs})=>{
  const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
@@ -29,7 +28,7 @@ export const MonthlyReportView:React.FC<Props>=({savedDocs})=>{
    prev.recordedFinal=asNumber(r.inventarioFinal.unid);prev.finalValor=asNumber(r.inventarioFinal.costoTotal);prev.lastDate=d.header.periodoHasta||d.header.periodoDesde||'';
    map.set(key,prev);
   }));
-  return [...map.values()].map(r=>({...r,final:roundMonthly(r.inicial+r.entradas-r.salidas-r.autoconsumo-r.retiros)})).sort((a,b)=>a.descripcion.localeCompare(b.descripcion));
+  return [...map.values()].map(r=>({...r,final:calculateMonthlyClosingInventory(r.inicial,r.entradas,r.salidas,r.autoconsumo,r.retiros)})).sort((a,b)=>a.descripcion.localeCompare(b.descripcion));
  },[docs]);
  const company=docs[0]?.header.empresa||'';
  const discrepancyRows=rows.filter(r=>Math.abs(r.final-r.recordedFinal)>0.01);
