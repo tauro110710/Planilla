@@ -48,6 +48,26 @@ async function main() {
   const data = await call('data:load');
   assert.equal(JSON.parse(data.state.draft).smoke, true);
   assert.equal((await call('data:integrity')).ok, true);
+  const today = new Date();
+  const todayISO = today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
+  await call('ledger:set-baseline', { productId:'ledger-smoke', code:'K-1', description:'Kardex smoke test', date:todayISO, quantity:50, unitCost:3, note:'smoke' });
+  await assert.rejects(() => call('ledger:set-baseline', { productId:'ledger-smoke', code:'K-1', description:'Kardex smoke test', date:todayISO, quantity:60, unitCost:3, note:'duplicate' }), /apertura ya está registrada/);
+  await call('ledger:add-movement', { id:'ledger-smoke-receipt', productId:'ledger-smoke', date:todayISO, type:'receipt', quantity:4, unitCost:3, note:'entrada', sourceDocument:'smoke' });
+  await call('ledger:add-movement', { id:'ledger-smoke-sale', productId:'ledger-smoke', date:todayISO, type:'sale', quantity:55, unitCost:3, note:'salida', sourceDocument:'smoke' });
+  const ledger = await call('ledger:list');
+  const baseline = ledger.baselines.find(row=>row.product_id==='ledger-smoke');
+  const movements = ledger.movements.filter(row=>row.product_id==='ledger-smoke');
+  assert.equal(baseline.opening_quantity,50);
+  assert.equal(movements.length,2);
+  assert.equal(baseline.opening_quantity+movements.reduce((sum,m)=>sum+(m.movement_type==='receipt'?m.quantity:-m.quantity),0),-1);
+  const future = new Date(today.getFullYear(),today.getMonth(),today.getDate()+1);
+  const futureISO = future.getFullYear()+'-'+String(future.getMonth()+1).padStart(2,'0')+'-'+String(future.getDate()).padStart(2,'0');
+  await assert.rejects(() => call('ledger:add-movement', { id:'ledger-smoke-future', productId:'ledger-smoke', date:futureISO, type:'receipt', quantity:1, unitCost:1 }), /Movimiento inválido/);
+  const yesterday = new Date(today.getFullYear(),today.getMonth(),today.getDate()-1);
+  const yesterdayISO = yesterday.getFullYear()+'-'+String(yesterday.getMonth()+1).padStart(2,'0')+'-'+String(yesterday.getDate()).padStart(2,'0');
+  await assert.rejects(() => call('ledger:add-movement', { id:'ledger-smoke-before', productId:'ledger-smoke', date:yesterdayISO, type:'receipt', quantity:1, unitCost:1 }), /no puede ser anterior/);
+  sqlite.prepare('DELETE FROM inventory_ledger_movements WHERE product_id=?').run('ledger-smoke');
+  sqlite.prepare('DELETE FROM inventory_ledger_baselines WHERE product_id=?').run('ledger-smoke');
 
   await call('auth:logout');
   assert.equal((await call('auth:session')).authenticated, false);
