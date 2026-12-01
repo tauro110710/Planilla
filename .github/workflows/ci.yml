@@ -99,7 +99,7 @@ jobs:
           $env:ELECTRON_RUN_AS_NODE = "1"
           $env:PLANILLA_DATA_DIR = Join-Path $PWD ".embedded-smoke-data"
           $electron = (Resolve-Path "node_modules/electron/dist/electron.exe").Path
-          & $electron --experimental-sqlite "scripts/sqlite-smoke.cjs"
+          & $electron "scripts/sqlite-smoke.cjs"
           if ($LASTEXITCODE -ne 0) { throw "Electron embedded SQLite smoke test failed." }
           Remove-Item ".embedded-smoke-data" -Recurse -Force -ErrorAction SilentlyContinue
       - name: Verify installer output
