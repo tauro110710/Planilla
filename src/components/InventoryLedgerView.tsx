@@ -11,7 +11,7 @@ const signed=(m:Movement)=>['receipt','adjustment_in'].includes(m.movement_type)
 const today=()=>new Date().toISOString().slice(0,10);
 const uid=()=>typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():`mov-${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
 
-export const InventoryLedgerView:React.FC<{products:InventoryProduct[]}> = ({products})=>{
+export const InventoryLedgerView:React.FC<{products:InventoryProduct[];onMovementApplied:(productId:string,type:LedgerType,quantity:number,cost:number,note?:string)=>void}> = ({products,onMovementApplied})=>{
  const [data,setData]=useState<LedgerData>({baselines:[],movements:[]});
  const [loading,setLoading]=useState(true),[error,setError]=useState(''),[feedback,setFeedback]=useState('');
  const [productId,setProductId]=useState(products[0]?.id||''),[date,setDate]=useState(today()),[quantity,setQuantity]=useState(''),[unitCost,setUnitCost]=useState('0'),[note,setNote]=useState(''),[source,setSource]=useState(''),[type,setType]=useState<LedgerType>('receipt');
@@ -22,7 +22,7 @@ export const InventoryLedgerView:React.FC<{products:InventoryProduct[]}> = ({pro
  const selected=products.find(p=>p.id===productId);
  const baselineForSelected=data.baselines.find(b=>b.product_id===productId);
  const registerBaseline=async()=>{if(!selected)return;const stock=selected.stock;try{await window.planillaDesktop?.ledgerSetBaseline({productId:selected.id,code:selected.codigo,description:selected.descripcion,date,quantity:stock,unitCost:selected.cpp||selected.costoUnit,note:'Punto de partida conciliado manualmente contra Inventario POS'});setFeedback('Apertura registrada. No se importó ni inventó historial anterior.');await load();}catch(e){setError(e instanceof Error?e.message:'No se pudo guardar apertura.');}};
- const saveMovement=async(e:React.FormEvent)=>{e.preventDefault();setError('');const q=Number(quantity.replace(',','.')),cost=Number(unitCost.replace(',','.'));if(!baselineForSelected){setError('Registre primero la apertura conciliada para este artículo.');return;}if(!Number.isFinite(q)||q<=0||!Number.isFinite(cost)||cost<0){setError('Cantidad mayor que cero y costo válido requerido.');return;}try{await window.planillaDesktop?.ledgerAddMovement({id:uid(),productId,date,type,quantity:q,unitCost:cost,note,sourceDocument:source});setFeedback('Movimiento registrado en SQLite.');setQuantity('');setNote('');setSource('');await load();}catch(e){setError(e instanceof Error?e.message:'No se pudo registrar movimiento.');}};
+ const saveMovement=async(e:React.FormEvent)=>{e.preventDefault();setError('');const q=Number(quantity.replace(',','.')),cost=Number(unitCost.replace(',','.'));if(!baselineForSelected){setError('Registre primero la apertura conciliada para este artículo.');return;}if(!Number.isFinite(q)||q<=0||!Number.isFinite(cost)||cost<0){setError('Cantidad mayor que cero y costo válido requerido.');return;}try{await window.planillaDesktop?.ledgerAddMovement({id:uid(),productId,date,type,quantity:q,unitCost:cost,note,sourceDocument:source});setFeedback('Movimiento registrado en SQLite.');onMovementApplied(productId,type,q,cost,note);setQuantity('');setNote('');setSource('');await load();}catch(e){setError(e instanceof Error?e.message:'No se pudo registrar movimiento.');}};
  return <div className="space-y-4">
   <section className="bg-white border border-slate-200 p-4 sm:p-5">
    <h1 className="text-xl font-bold text-slate-900">Kardex cronológico · SQLite</h1>
