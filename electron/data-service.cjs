@@ -18,7 +18,7 @@ let licensing = null;
 let safeStorage = null;
 
 function hashToken(token) { return createHash('sha256').update(token).digest('hex'); }
-function isValidIsoDate(value) { if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false; const d = new Date(value+'T00:00:00.000Z'); return Number.isFinite(d.getTime()) && d.toISOString().slice(0,10)===value; }
+function isValidIsoDate(value) { if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false; const d = new Date(value+'T00:00:00.000Z'); return Number.isFinite(d.getTime()) && d.toISOString().slice(0,10)===value; }
 function persistSession(token) {
   if (!safeStorage?.isEncryptionAvailable()) return;
   const encrypted = safeStorage.encryptString(token).toString('base64');
