@@ -47,7 +47,7 @@
   "build": {
     "appId": "com.sicoven.planillaart177",
     "productName": "Planilla Art.177",
-    "asar": false,
+    "asar": true,
     "directories": {
       "output": "release"
     },
