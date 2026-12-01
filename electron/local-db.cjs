@@ -12,7 +12,7 @@ const dbPath = path.join(dataDir, 'planilla177.sqlite3');
 const legacyPath = path.join(legacyDir, 'planilla177.sqlite3');
 if (!fs.existsSync(dbPath) && fs.existsSync(legacyPath)) {
   // SQLite WAL files are copied before opening the database to preserve legacy data.
-  for (const suffix of ['', '-wal', '-shm']) {
+  for (const suffix of ['', '-wal']) {
     if (fs.existsSync(legacyPath + suffix)) fs.copyFileSync(legacyPath + suffix, dbPath + suffix);
   }
 }
