@@ -206,7 +206,7 @@ export default function App() {
     return () => { cancelled = true; };
   }, [sessionUser]);
 
-  const recordLedgerMovement = async (product: InventoryProduct, type: 'receipt' | 'sale' | 'consumption' | 'withdrawal' | 'adjustment_in' | 'adjustment_out', quantity: number, unitCost: number, note?: string) => {
+  const recordLedgerMovement = async (product: InventoryProduct, type: 'receipt' | 'sale' | 'consumption' | 'withdrawal' | 'adjustment_in' | 'adjustment_out', quantity: number, unitCost: number, movementDate: string, note?: string) => {
     if (!window.planillaDesktop || !Number.isFinite(quantity) || quantity <= 0) return;
     try {
       const ledger = await window.planillaDesktop.ledgerList();
@@ -507,7 +507,7 @@ export default function App() {
         const stock = round2(product.stock + (increases ? quantity : -quantity));
         const incoming = increases ? [{
           id: `kardex-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
-          fecha: new Date().toISOString().slice(0,10),
+          fecha: movementDate,
           unidades: round2(quantity),
           costoUnitario: round2(unitCost || product.costoUnit),
           nota: note || (type === 'receipt' ? 'Entrada registrada en Kardex' : 'Ajuste positivo Kardex'),
