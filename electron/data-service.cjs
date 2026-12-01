@@ -162,6 +162,13 @@ function registerDataIpc(options = {}) {
     saveState(String(args?.key || ''), args?.value);
     return { saved: true };
   });
+  ipcMain.handle('data:integrity', (event) => {
+    assertTrusted(event);
+    assertSession();
+    const rows = integrity();
+    const ok = rows.length > 0 && rows.every(row => row.integrity_check === 'ok');
+    return { ok, checkedAt: new Date().toISOString(), message: ok ? 'SQLite está íntegra.' : 'SQLite reportó inconsistencias.' };
+  });
   ipcMain.handle('data:backup', async (event) => {
     assertTrusted(event);
     assertSession();
