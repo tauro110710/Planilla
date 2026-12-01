@@ -117,6 +117,37 @@ jobs:
           if (!(Test-Path $tsxCli)) { throw "Local TSX server runtime is not unpacked for packaged execution." }
           Write-Host "Electron embedded Node runtime: present"
           Write-Host "Unpacked TSX CLI: $tsxCli"
+      - name: Smoke test packaged Electron Node + TSX local server
+        shell: pwsh
+        run: |
+          $resources = Join-Path $PWD "release/win-unpacked/resources"
+          $electronExe = Join-Path $PWD "release/win-unpacked/Planilla Art.177.exe"
+          $serverEntry = Join-Path $resources "app.asar/server.ts"
+          $tsxCli = Join-Path $resources "app.asar.unpacked/node_modules/tsx/dist/cli.mjs"
+          if (!(Test-Path $electronExe)) { throw "Packaged Electron executable missing." }
+          if (!(Test-Path $serverEntry)) { throw "Packaged server entry missing." }
+          if (!(Test-Path $tsxCli)) { throw "Unpacked TSX CLI missing." }
+          $env:ELECTRON_RUN_AS_NODE = "1"
+          $env:NODE_ENV = "production"
+          $env:PORT = "39872"
+          $env:PLANILLA_DATA_DIR = Join-Path $PWD ".packaged-smoke-data"
+          $server = Start-Process -FilePath $electronExe -ArgumentList @("--experimental-sqlite", $tsxCli, $serverEntry) -WorkingDirectory $resources -PassThru -WindowStyle Hidden -RedirectStandardOutput ".packaged-smoke-out.log" -RedirectStandardError ".packaged-smoke-err.log"
+          try {
+            $ready = $false
+            for ($i = 0; $i -lt 30; $i++) {
+              if ($server.HasExited) { $details = Get-Content ".packaged-smoke-err.log" -Raw -ErrorAction SilentlyContinue; throw "Packaged local server exited before ready. $details" }
+              try {
+                $status = Invoke-RestMethod -Uri "http://127.0.0.1:39872/api/licensing/license-status" -TimeoutSec 2
+                if ($null -ne $status) { $ready = $true; break }
+              } catch {}
+              Start-Sleep -Seconds 1
+            }
+            if (!$ready) { $details = Get-Content ".packaged-smoke-err.log" -Raw -ErrorAction SilentlyContinue; throw "Packaged Node/tsx server did not become ready. $details" }
+            Write-Host "Packaged Electron Node + TSX local server startup and HTTP probe passed."
+          } finally {
+            if (!$server.HasExited) { Stop-Process -Id $server.Id -Force }
+            Remove-Item ".packaged-smoke-data" -Recurse -Force -ErrorAction SilentlyContinue
+          }
       - name: Verify installer output
         shell: pwsh
         run: |
