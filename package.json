@@ -4,20 +4,15 @@
   "version": "1.0.2",
   "type": "module",
   "scripts": {
-    "dev": "tsx server.ts",
-    "start": "tsx server.ts",
+    "dev": "node scripts/dev-electron.cjs",
+    "start": "electron .",
     "build": "vite build",
     "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
+    "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
     "build:installer": "node ./node_modules/electron-builder/cli.js --win nsis --x64 --publish never"
   },
-  "dependencies": {
-    "dotenv": "^17.2.3",
-    "express": "^4.21.2",
-    "cookie-parser": "^1.4.7",
-    "tsx": "^4.21.0"
-  },
+  "dependencies": {},
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
@@ -48,24 +43,18 @@
     "appId": "com.sicoven.planillaart177",
     "productName": "Planilla Art.177",
     "asar": true,
-    "asarUnpack": [
-      "node_modules/tsx/**/*",
-      "server.ts",
-      "src/server/**/*",
-      "dist/**/*"
-    ],
     "directories": {
       "output": "release"
     },
     "files": [
       "dist/**/*",
-      "src/server/**/*",
-      "server.ts",
       "package.json",
       "electron/main.cjs",
+      "electron/preload.cjs",
+      "electron/local-db.cjs",
+      "electron/data-service.cjs",
       "electron/updater.cjs",
-      "electron/licensing.cjs",
-      "electron/preload.cjs"
+      "electron/licensing.cjs"
     ],
     "win": {
       "target": [
