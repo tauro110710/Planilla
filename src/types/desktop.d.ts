@@ -13,6 +13,7 @@ declare global {
       authLogout: () => Promise<{ success: boolean }>;
       dataLoad: () => Promise<{ state: Record<string, string> }>;
       dataSave: (key: string, value: unknown) => Promise<{ saved: boolean }>;
+      dataIntegrity: () => Promise<{ ok: boolean; checkedAt: string; message: string }>;
       dataBackup: () => Promise<{ saved?: boolean; canceled?: boolean; filePath?: string }>;
     };
   }
