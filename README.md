@@ -4,42 +4,43 @@
 
 ## Instalación de escritorio (Windows)
 
-Descargue y ejecute `Planilla-Art177-Setup-vX.Y.Z.exe`. El instalador crea los accesos directos de escritorio y del menú Inicio. La aplicación abre en su propia ventana y levanta el servidor exclusivamente en `127.0.0.1`; no requiere Vercel ni una base de datos remota.
+Descargue y ejecute `Planilla-Art177-Setup-vX.Y.Z.exe`. El instalador crea los accesos directos de escritorio y del menú Inicio. La aplicación es autónoma: Electron incluye su propio runtime Node.js y el backend local, sin requerir Node.js, Bun, un servidor externo ni una conexión a Internet para las operaciones locales.
 
-## Datos y privacidad
+## Arquitectura local
 
-- **SQLite local exclusivamente**: en Windows, la base se guarda en `%APPDATA%\Planilla Art.177\planilla177.sqlite3`.
-- En ejecución directa con Bun, la ruta predeterminada es `~/.planilla177/planilla177.sqlite3` (o `PLANILLA_DATA_DIR` si se configura).
-- La primera ejecución de escritorio migra automáticamente la base anterior `~/.planilla177/planilla177.sqlite3`, incluidos sus archivos WAL/SHM si existen.
-- El servidor escucha únicamente en `127.0.0.1`, no expone la aplicación a la red local.
-- No usa localStorage ni IndexedDB como fuente de datos operativa.
+- **Backend integrado en Electron Main**: autenticación, sesiones, lógica de acceso y servicios de datos se ejecutan en el proceso principal.
+- **SQLite integrado (`node:sqlite`)**: la aplicación usa SQLite del runtime Node.js incluido con Electron; no instala un motor o módulo SQLite aparte.
+- **IPC restringido**: React se comunica con servicios de Main mediante un puente `preload` con `contextIsolation`, `nodeIntegration: false` y validación del origen de IPC.
+- **Datos persistentes**: en Windows, la base se guarda en `%APPDATA%\\Planilla Art.177\\planilla177.sqlite3`.
+- **Migración de datos previos**: la primera ejecución migra la base de `~/.planilla177/planilla177.sqlite3` (y el WAL cuando existe) si aún no hay una base nueva.
+- **Respaldos**: se verifica `PRAGMA integrity_check` y se permite guardar una copia SQLite con el diálogo del sistema.
+- No usa localStorage ni IndexedDB como fuente operativa de datos.
 - No contiene catálogo de inventario de demostración ni planilla de muestra.
 - El ingreso de datos es manual; no incorpora OCR ni procesamiento de imágenes con IA.
-- No se transmiten datos operativos a servicios remotos.
+- Los datos operativos permanecen locales; el módulo de licencias se conecta al CRM SICOVEN.
 
 ## Desarrollo
 
-Requiere Bun 1.4.5 y Windows para construir el instalador de Windows. SQLite se ejecuta con el motor integrado `bun:sqlite`, sin módulos nativos externos.
+Requiere Bun 1.4.5. El desarrollo de escritorio ejecuta Vite y Electron en paralelo:
 
 ```bash
 bun install
 bun run dev
 ```
 
-Para generar localmente el instalador NSIS de Windows, primero compile la interfaz y copie el ejecutable de Bun a `runtime/bun.exe`; luego ejecute:
+Para generar el instalador NSIS de Windows:
 
 ```bash
 bun run build
 bun run build:installer
 ```
 
-GitHub Actions realiza estos pasos automáticamente y publica el instalador `.exe` como artefacto de la ejecución.
+GitHub Actions valida TypeScript, compila la interfaz, prueba SQLite desde el Node integrado en Electron y empaqueta el instalador de Windows.
 
-La primera visita presenta la configuración inicial: crear el primer usuario administrador (contraseña mínima de 10 caracteres). El inicio de sesión se valida contra SQLite y la contraseña se almacena usando scrypt.
+La primera configuración permite crear el administrador (contraseña mínima de 10 caracteres). Las credenciales se validan contra SQLite y la contraseña se almacena usando scrypt.
 
-## Prueba local y licencia
+## Prueba y licencia
 
-- La prueba de 5 días comienza al crear el primer administrador.
-- El estado y vencimiento se conservan en SQLite.
-- Al vencer la prueba se bloquean las API operativas y se muestra el botón **VER PLANES** al CRM SICOVEN.
-- El enlace comercial apunta al CRM: https://crm-sicoven.vercel.app/
+El estado de prueba/licencia se conserva localmente y se valida a través del módulo de licenciamiento. Al vencer la prueba, se bloquean los datos operativos, se mantiene disponible el respaldo y se muestra la opción **VER PLANES** para el CRM SICOVEN.
+
+https://crm-sicoven.vercel.app/
