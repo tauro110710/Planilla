@@ -1063,7 +1063,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
             const today = new Date().toISOString().slice(0, 10);
             importRows.forEach((item) => onAddProduct(item));
             setShowImportModal(false);
-            showFeedback(`Importación completada: ${importRows.length} artículos agregados al inventario.`);
+
           }}
         />
       )}
