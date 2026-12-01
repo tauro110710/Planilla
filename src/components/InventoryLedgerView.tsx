@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { InventoryProduct } from '../types/planilla';
 import { formatNumberVE } from '../utils/calculations';
 import { calculateInventoryLedgerBalance, inventoryLedgerSignedQuantity } from '../utils/inventoryLedger';
@@ -16,8 +16,8 @@ export const InventoryLedgerView:React.FC<{products:InventoryProduct[];onMovemen
  const [data,setData]=useState<LedgerData>({baselines:[],movements:[]});
  const [loading,setLoading]=useState(true),[error,setError]=useState(''),[feedback,setFeedback]=useState('');
  const [productId,setProductId]=useState(products[0]?.id||''),[baselineDate,setBaselineDate]=useState(today()),[date,setDate]=useState(today()),[quantity,setQuantity]=useState(''),[unitCost,setUnitCost]=useState('0'),[note,setNote]=useState(''),[source,setSource]=useState(''),[type,setType]=useState<LedgerType>('receipt');
- const load=async()=>{setLoading(true);setError('');try{const result=await window.planillaDesktop?.ledgerList();if(!result)throw new Error('Servicio SQLite local no disponible');setData(result);}catch(e){setError(e instanceof Error?e.message:'Error leyendo Kardex');}finally{setLoading(false);}};
- useEffect(()=>{void load();},[]);
+ const load=useCallback(async()=>{setLoading(true);setError('');try{const result=await window.planillaDesktop?.ledgerList();if(!result)throw new Error('Servicio SQLite local no disponible');setData(result);}catch(e){setError(e instanceof Error?e.message:'Error leyendo Kardex');}finally{setLoading(false);}},[]);
+ useEffect(()=>{void load();},[load]);
  const baselineIds=new Set(data.baselines.map(b=>b.product_id));
  const balances=useMemo(()=>data.baselines.map(b=>{const moves=data.movements.filter(m=>m.product_id===b.product_id&&m.movement_date>=b.start_date);return {...b,balance:calculateInventoryLedgerBalance(b,data.movements,today()),movementCount:moves.length};}),[data]);
  const selected=products.find(p=>p.id===productId);
