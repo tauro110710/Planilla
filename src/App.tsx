@@ -210,7 +210,7 @@ export default function App() {
     if (!window.planillaDesktop || !Number.isFinite(quantity) || quantity <= 0) return;
     try {
       const ledger = await window.planillaDesktop.ledgerList();
-      if (!ledger.baselines.some((baseline) => baseline.product_id === product.id)) return;
+      if (!ledger.baselines.some((baseline) => baseline.product_id === product.id)) { setFeedback('Movimiento POS aplicado, pero el Kardex de este producto aún no está activo. Registre su apertura conciliada para comenzar el seguimiento.'); return; }
       await window.planillaDesktop.ledgerAddMovement({id:`pos-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,productId:product.id,date:new Date().toISOString().slice(0,10),type,quantity:round2(quantity),unitCost:round2(unitCost),note:note||'Movimiento POS',sourceDocument:'POS / Inventario'});
     } catch (error) {
       setFeedback(error instanceof Error ? 'Stock POS guardado, pero no se pudo registrar en Kardex: '+error.message : 'Stock POS guardado, pero falló el Kardex.');
