@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS inventory_ledger_baselines (
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS inventory_ledger_movements (
-  id TEXT PRIMARY PRIMARY KEY,
+  id TEXT PRIMARY KEY,
   product_id TEXT NOT NULL,
   movement_date TEXT NOT NULL,
   movement_type TEXT NOT NULL CHECK (movement_type IN ('receipt','sale','consumption','withdrawal','adjustment_in','adjustment_out')),
