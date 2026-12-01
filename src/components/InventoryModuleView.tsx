@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { InventoryImportModal, ImportedInventoryRow } from './InventoryImportModal';
 import {
   ArrowRight,
   Check,
@@ -82,6 +83,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<'Todas' | ProductCategory>('Todas');
   const [showNewForm, setShowNewForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [showImportModal, setShowImportModal] = useState(false);
 
   // Entry batch form state (per product "+ Entrada")
   const [entryProductId, setEntryProductId] = useState<string | null>(null);
@@ -382,6 +384,14 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowImportModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap"
+            >
+              <UploadCloud className="w-3.5 h-3.5" />
+              <span>Importar Excel / CSV</span>
+            </button>
             {hasPlanillaRows && (
               <button
                 type="button"
@@ -1043,6 +1053,24 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
           </button>
         </div>
       </aside>
+      </div>
+      {showImportModal && (
+        <InventoryImportModal
+          products={products}
+          onClose={() => setShowImportModal(false)}
+          onImport={(importRows: ImportedInventoryRow[]) => {
+            const today = new Date().toISOString().slice(0, 10);
+            const imported = importRows.map((item) => {
+              const id = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `import-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+              const entradas = item.stock > 0 ? [{ id: `init-${id}`, fecha: today, unidades: item.stock, costoUnitario: item.costoUnit, nota: 'Stock inicial importado' }] : [];
+              return { ...item, id, entradas, cpp: item.costoUnit, updatedAt: new Date().toISOString() };
+            });
+            setProducts((prev) => [...imported, ...prev]);
+            setShowImportModal(false);
+            showFeedback(`Importación completada: ${imported.length} artículos agregados al inventario.`);
+          }}
+        />
+      )}
     </div>
   );
 };
