@@ -840,13 +840,13 @@ export default function App() {
             <button
               type="button"
               onClick={() => navigateTo('ledger')}
-              className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${activeView === 'ledger' ? 'text-[#12304a] border-[#12304a]' : 'border-transparent hover:text-[#12304a'}`}
+              className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${activeView === 'ledger' ? 'text-[#12304a] border-[#12304a]' : 'border-transparent hover:text-[#12304a]`}
             >
               Kardex Cronológico
             </button>
             <button
               type="button"
-              onClick={() => navigateTo('history')
+              onClick={() => navigateTo('history')}
               className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${
                 activeView === 'history'
                   ? 'text-[#12304a] border-[#12304a]'
