@@ -82,7 +82,7 @@ export const QuickPosDispatchBar: React.FC<QuickPosDispatchBarProps> = ({
         <div className="flex items-center gap-2 text-slate-600 min-w-0">
           <Package className="w-4 h-4 text-slate-500 shrink-0" />
           <span>
-            Cargue sus repuestos, lubricantes y servicios en el módulo{' '}
+            Cargue sus productos en el módulo{' '}
             <strong className="font-semibold text-slate-900">Inventario POS</strong> para
             autocompletar la planilla por encabezado en un clic.
           </span>
@@ -122,7 +122,7 @@ export const QuickPosDispatchBar: React.FC<QuickPosDispatchBarProps> = ({
           onChange={(e) => handleProductSelect(e.target.value)}
           className="w-full min-w-0 px-2.5 py-2 sm:py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:bg-white focus:border-[#12304a]"
         >
-          <option value="">Seleccionar repuesto, lubricante o servicio...</option>
+          <option value="">Seleccionar artículo del inventario...</option>
           {products.map((p) => (
             <option key={p.id} value={p.id}>
               {p.codigo ? `[${p.codigo}] ` : ''}

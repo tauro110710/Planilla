@@ -61,7 +61,7 @@ export function normalizeInventoryProduct(
     id: raw.id,
     codigo: raw.codigo ?? '',
     descripcion: raw.descripcion,
-    categoria: raw.categoria ?? 'Repuestos',
+    categoria: (typeof raw.categoria === 'string' ? raw.categoria.trim() : '') || 'General',
     stock: round2(stock),
     costoUnit: round2(costoUnit),
     cpp: round2(cpp),
@@ -260,29 +260,7 @@ export function extractProductsFromPlanillaRows(
       });
     }
 
-    const lower = desc.toLowerCase();
-    let categoria: ProductCategory = 'Repuestos';
-    if (lower.includes('aceite') || lower.includes('valvulina')) {
-      categoria = 'Lubricantes';
-    } else if (lower.includes('filtro')) {
-      categoria = 'Filtros';
-    } else if (
-      lower.includes('silic') ||
-      lower.includes('flush') ||
-      lower.includes('limpia') ||
-      lower.includes('octanaje')
-    ) {
-      categoria = 'Aditivos y Químicos';
-    } else if (
-      lower.includes('buj') ||
-      lower.includes('rel') ||
-      lower.includes('bomb') ||
-      lower.includes('fusib')
-    ) {
-      categoria = 'Eléctrico';
-    } else if (lower.includes('serv') || lower.includes('cambio') || lower.includes('mano')) {
-      categoria = 'Servicios';
-    }
+    const categoria: ProductCategory = 'General';
 
     result.push({
       id:

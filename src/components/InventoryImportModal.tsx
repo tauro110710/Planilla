@@ -14,7 +14,6 @@ interface Props {
 
 const REQUIRED = ['Codigo', 'Descripcion', 'Cantidad', 'Costo', 'Precio'];
 const HEADERS = ['Codigo', 'Descripcion', 'Categoria', 'Cantidad', 'Costo', 'Precio'];
-const CATEGORIES: ProductCategory[] = ['Lubricantes', 'Repuestos', 'Filtros', 'Aditivos y Químicos', 'Eléctrico', 'Servicios'];
 
 const normalize = (v: unknown) => String(v ?? '').replace(/^\uFEFF/, '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\s_-]+/g, '');
 const aliases: Record<string, string[]> = {
@@ -61,8 +60,8 @@ function parseCSV(text: string, delimiter: string): string[][] {
 }
 
 const categoryOf = (value: unknown): ProductCategory => {
-  const v = normalize(value);
-  return CATEGORIES.find(c => normalize(c) === v) ?? 'Repuestos';
+  const v = String(value ?? '').trim();
+  return v || 'General';
 };
 
 export const InventoryImportModal: React.FC<Props> = ({ products, onImport, onClose }) => {
@@ -75,7 +74,7 @@ export const InventoryImportModal: React.FC<Props> = ({ products, onImport, onCl
 
   const downloadTemplate = async (kind: 'xlsx' | 'csv') => {
     if (kind === 'csv') {
-      const csv = HEADERS.join(';') + '\r\n' + ['001;Ejemplo de producto;Repuestos;10;2,50;4,00'].join('');
+      const csv = HEADERS.join(';') + '\r\n' + ['001;Ejemplo de producto;General;10;2,50;4,00'].join('');
       const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
       saveBlob(blob, 'Plantilla-Inventario.csv');
       return;
@@ -83,7 +82,7 @@ export const InventoryImportModal: React.FC<Props> = ({ products, onImport, onCl
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet('Inventario');
     ws.addRow(HEADERS);
-    ws.addRow(['001', 'Ejemplo de producto', 'Repuestos', 10, 2.5, 4]);
+    ws.addRow(['001', 'Ejemplo de producto', 'General', 10, 2.5, 4]);
     ws.getRow(1).font = { bold: true };
     const buffer = await wb.xlsx.writeBuffer();
     saveBlob(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'Plantilla-Inventario.xlsx');
@@ -146,7 +145,7 @@ export const InventoryImportModal: React.FC<Props> = ({ products, onImport, onCl
         if (key && existingCodes.has(key)) problems.push('Código ya existe en inventario (se omitirá)');
         if (problems.length) { errs.push('Fila ' + line + ': ' + problems.join('; ')); continue; }
         seen.add(key);
-        parsed.push({ codigo, descripcion, categoria: idx.categoria >= 0 ? categoryOf(r[idx.categoria]) : 'Repuestos', stock: cantidad!, costoUnit: costo!, precioVenta: precio! });
+        parsed.push({ codigo, descripcion, categoria: idx.categoria >= 0 ? categoryOf(r[idx.categoria]) : 'General', stock: cantidad!, costoUnit: costo!, precioVenta: precio! });
       }
       setRows(parsed); setErrors(errs);
       setNotice(parsed.length ? 'Vista previa lista. Confirme para registrar los artículos.' : 'No hay filas válidas para importar.');
@@ -165,7 +164,7 @@ export const InventoryImportModal: React.FC<Props> = ({ products, onImport, onCl
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-950">
           <strong>Columnas del archivo</strong>
           <p className="text-xs mt-1">Obligatorias: <b>Codigo, Descripcion, Cantidad, Costo y Precio.</b> Categoria es opcional. Se permiten columnas adicionales.</p>
-          <div className="overflow-x-auto mt-2"><table className="w-full text-xs border-collapse"><thead><tr>{HEADERS.map(h=><th key={h} className="text-left border border-blue-200 bg-blue-100 p-2 whitespace-nowrap">{h}</th>)}</tr></thead><tbody><tr>{['001','Producto de ejemplo','Repuestos','10','2,50','4,00'].map((v,i)=><td key={i} className="border border-blue-200 p-2 whitespace-nowrap">{v}</td>)}</tr></tbody></table></div>
+          <div className="overflow-x-auto mt-2"><table className="w-full text-xs border-collapse"><thead><tr>{HEADERS.map(h=><th key={h} className="text-left border border-blue-200 bg-blue-100 p-2 whitespace-nowrap">{h}</th>)}</tr></thead><tbody><tr>{['001','Producto de ejemplo','General','10','2,50','4,00'].map((v,i)=><td key={i} className="border border-blue-200 p-2 whitespace-nowrap">{v}</td>)}</tr></tbody></table></div>
           <div className="flex flex-wrap gap-2 mt-3"><button type="button" onClick={()=>void downloadTemplate('xlsx')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-[#1e6da4] hover:bg-[#12304a] text-white text-xs font-semibold transition-colors"><Download size={14}/> Descargar plantilla Excel</button><button type="button" onClick={()=>void downloadTemplate('csv')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-white border border-blue-300 text-blue-800 text-xs font-semibold"><Download size={14}/> Plantilla CSV</button></div>
         </div>
         <label className="block border-2 border-dashed border-slate-300 rounded-lg p-5 text-center cursor-pointer hover:border-blue-500">

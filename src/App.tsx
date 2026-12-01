@@ -516,7 +516,7 @@ export default function App() {
     const today = new Date().toISOString().slice(0, 10);
     setProducts((prev) => {
       const nextProducts = prev.map((p) => {
-        if (p.categoria === 'Servicios') return p;
+        if (p.categoria.trim().toLowerCase() === 'servicios') return p;
         const matching = items.filter((i) => i.product.id === p.id);
         if (matching.length === 0) return p;
 

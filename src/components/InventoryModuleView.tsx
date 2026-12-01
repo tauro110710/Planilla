@@ -30,14 +30,6 @@ import {
   getProductCostByBasis,
 } from '../utils/inventoryDispatch';
 
-const CATEGORIES: ProductCategory[] = [
-  'Lubricantes',
-  'Repuestos',
-  'Filtros',
-  'Aditivos y Químicos',
-  'Eléctrico',
-  'Servicios',
-];
 
 interface QueueItem {
   productId: string;
@@ -95,7 +87,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
   // New / Edit product form state
   const [formCodigo, setFormCodigo] = useState('');
   const [formDesc, setFormDesc] = useState('');
-  const [formCat, setFormCat] = useState<ProductCategory>('Repuestos');
+  const [formCat, setFormCat] = useState<ProductCategory>('');
   const [formStock, setFormStock] = useState('1');
   const [formCosto, setFormCosto] = useState('');
   const [formVenta, setFormVenta] = useState('');
@@ -108,10 +100,23 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
   const [mergeByProduct, setMergeByProduct] = useState(true);
   const [updateCatalogStock, setUpdateCatalogStock] = useState(true);
 
+  const availableCategories = useMemo(
+    () =>
+      Array.from(new Set(products.map((p) => p.categoria.trim()).filter(Boolean))).sort((a, b) =>
+        a.localeCompare(b, 'es')
+      ),
+    [products]
+  );
+
+  const activeCategory =
+    selectedCategory === 'Todas' || availableCategories.includes(selectedCategory)
+      ? selectedCategory
+      : 'Todas';
+
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
-      if (selectedCategory !== 'Todas' && p.categoria !== selectedCategory) return false;
+      if (activeCategory !== 'Todas' && p.categoria.trim() !== activeCategory) return false;
       if (!q) return true;
       return (
         p.codigo.toLowerCase().includes(q) ||
@@ -119,12 +124,12 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
         p.categoria.toLowerCase().includes(q)
       );
     });
-  }, [products, search, selectedCategory]);
+  }, [products, search, activeCategory]);
 
   const resetForm = () => {
     setFormCodigo('');
     setFormDesc('');
-    setFormCat('Repuestos');
+    setFormCat('');
     setFormStock('1');
     setFormCosto('');
     setFormVenta('');
@@ -171,7 +176,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
     setFormError(null);
 
     if (!formDesc.trim()) {
-      setFormError('Ingrese el nombre o descripción del producto o servicio.');
+      setFormError('Ingrese el nombre o descripción del producto.');
       return;
     }
 
@@ -206,11 +211,12 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
       return;
     }
 
+    const categoria = formCat.trim() || 'General';
     if (editingId) {
       onUpdateProduct(editingId, {
         codigo,
         descripcion: formDesc.trim(),
-        categoria: formCat,
+        categoria,
         stock: round2(stock),
         costoUnit: round2(costoUnit),
         precioVenta: round2(precioVenta),
@@ -219,7 +225,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
       onAddProduct({
         codigo,
         descripcion: formDesc.trim(),
-        categoria: formCat,
+        categoria,
         stock: round2(stock),
         costoUnit: round2(costoUnit),
         precioVenta: round2(precioVenta),
@@ -376,7 +382,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
           <div>
             <h1 className="text-xl font-bold text-slate-950">
-              Inventario POS — Repuestos, Lubricantes y Servicios
+              Inventario POS
             </h1>
             <p className="text-xs text-slate-600 mt-1">
               Cada producto calcula su <strong>CPP (Costo Promedio Ponderado)</strong> según sus
@@ -412,7 +418,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                   setEditingId(null);
                   setFormCodigo('');
                   setFormDesc('');
-                  setFormCat('Repuestos');
+                  setFormCat('');
                   setFormStock('1');
                   setFormCosto('');
                   setFormVenta('');
@@ -437,7 +443,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
             {entryError && <p role="alert" className="text-xs text-red-700 font-medium">{entryError}</p>}
             <div className="flex items-center justify-between">
               <h2 className="text-xs font-bold text-slate-900">
-                {editingId ? 'Editar Producto o Servicio' : 'Registrar Nuevo Producto o Servicio'}
+                {editingId ? 'Editar Producto' : 'Registrar Nuevo Producto'}
               </h2>
               <button
                 type="button"
@@ -458,7 +464,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                   type="text"
                   value={formCodigo}
                   onChange={(e) => setFormCodigo(e.target.value)}
-                  placeholder="LUB-01"
+                  placeholder="ART-001"
                   className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:border-[#12304a]"
                 />
               </div>
@@ -471,7 +477,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                   type="text"
                   value={formDesc}
                   onChange={(e) => setFormDesc(e.target.value)}
-                  placeholder="Ej. Aceite 20W50 Mineral"
+                  placeholder="Ej. Nombre o descripción del producto"
                   className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:border-[#12304a]"
                 />
               </div>
@@ -480,17 +486,19 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                 <label className="block text-[11px] font-medium text-slate-700 mb-1">
                   Categoría
                 </label>
-                <select
+                <input
+                  type="text"
+                  list="inventory-category-suggestions"
                   value={formCat}
-                  onChange={(e) => setFormCat(e.target.value as ProductCategory)}
-                  className="w-full px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:border-[#12304a]"
-                >
-                  {CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
+                  onChange={(e) => setFormCat(e.target.value)}
+                  placeholder="General"
+                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:border-[#12304a]"
+                />
+                <datalist id="inventory-category-suggestions">
+                  {availableCategories.map((c) => (
+                    <option key={c} value={c} />
                   ))}
-                </select>
+                </datalist>
               </div>
 
               <div className="sm:col-span-1">
@@ -638,22 +646,24 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
 
         {/* Filter & Search Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-md">
-            {(['Todas', ...CATEGORIES] as const).map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-2.5 py-1 text-xs font-medium rounded-sm transition-colors whitespace-nowrap ${
-                  selectedCategory === cat
-                    ? 'bg-white text-slate-950 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-950'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
+          {availableCategories.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-md">
+              {(['Todas', ...availableCategories] as const).map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`px-2.5 py-1 text-xs font-medium rounded-sm transition-colors whitespace-nowrap ${
+                    activeCategory === cat
+                      ? 'bg-white text-slate-950 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-950'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="relative w-full sm:w-64">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -671,7 +681,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
         {products.length === 0 ? (
           <div className="border border-dashed border-slate-300 py-12 px-6 text-center space-y-3">
             <p className="text-sm font-semibold text-slate-900">
-              Su catálogo POS de repuestos, lubricantes y servicios está vacío
+              Su catálogo POS está vacío
             </p>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
               Registre sus productos manualmente o impórtelos desde la planilla que ya tiene abierta.
@@ -756,7 +766,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                             product.stock <= 0 ? 'text-red-700 font-semibold' : 'text-slate-800'
                           }`}
                         >
-                          {product.categoria === 'Servicios'
+                          {product.categoria.trim().toLowerCase() === 'servicios'
                             ? 'Servicio'
                             : formatUnitsVE(product.stock)}
                         </td>

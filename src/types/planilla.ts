@@ -42,13 +42,7 @@ export interface ExportOptions {
   minRowsPerSheet: number;
 }
 
-export type ProductCategory =
-  | 'Lubricantes'
-  | 'Repuestos'
-  | 'Filtros'
-  | 'Aditivos y Químicos'
-  | 'Eléctrico'
-  | 'Servicios';
+export type ProductCategory = string;
 
 export interface ProductEntryBatch {
   id: string;
