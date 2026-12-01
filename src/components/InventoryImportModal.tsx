@@ -15,7 +15,7 @@ const REQUIRED = ['Codigo', 'Descripcion', 'Cantidad', 'Costo', 'Precio'];
 const HEADERS = ['Codigo', 'Descripcion', 'Categoria', 'Cantidad', 'Costo', 'Precio'];
 const CATEGORIES: ProductCategory[] = ['Lubricantes', 'Repuestos', 'Filtros', 'Aditivos y Químicos', 'Eléctrico', 'Servicios'];
 
-const normalize = (v: unknown) => String(v ?? '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\s_-]+/g, '');
+const normalize = (v: unknown) => String(v ?? '').replace(/^\uFEFF/, '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\s_-]+/g, '');
 const aliases: Record<string, string[]> = {
   codigo: ['codigo', 'cod', 'sku', 'referencia', 'ref', 'idproducto'],
   descripcion: ['descripcion', 'producto', 'nombre', 'articulo', 'detalle'],
@@ -95,7 +95,8 @@ export const InventoryImportModal: React.FC<Props> = ({ products, onImport, onCl
       if (file.name.toLowerCase().endsWith('.csv')) {
         const csvText = await file.text();
         const firstLine = csvText.split(/\r?\n/, 1)[0] ?? '';
-        const delimiter = firstLine.includes(';') ? ';' : firstLine.includes('\t') ? '\t' : ',';\n        matrix = parseCSV(csvText, delimiter);
+        const delimiter = firstLine.includes(';') ? ';' : firstLine.includes('\t') ? '\t' : ',';
+        matrix = parseCSV(csvText, delimiter);
       } else if (file.name.toLowerCase().endsWith('.xlsx')) {
         const wb = new ExcelJS.Workbook();
         await wb.xlsx.load(await file.arrayBuffer());
