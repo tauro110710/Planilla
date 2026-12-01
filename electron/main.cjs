@@ -75,11 +75,14 @@ app.whenReady().then(async () => {
   try {
     licensing = createLicensing({ app, safeStorage, shell, initialTrialStartedAt: trialStart() });
     await licensing.initialize();
-    registerDataIpc({ licensing, safeStorage });
-    ipcMain.handle('license:status', () => licensing.status());
-    ipcMain.handle('license:refresh', () => licensing.refresh(true));
-    ipcMain.handle('license:activate', (_event, key) => licensing.activate(key));
-    ipcMain.handle('license:open-plans', () => licensing.openPlans());
+    registerDataIpc({ licensing, safeStorage, getMainWindow: () => mainWindow });
+    const assertTrustedIpc = (event) => {
+      if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame) throw new Error('Origen IPC no autorizado.');
+    };
+    ipcMain.handle('license:status', (event) => { assertTrustedIpc(event); return licensing.status(); });
+    ipcMain.handle('license:refresh', (event) => { assertTrustedIpc(event); return licensing.refresh(true); });
+    ipcMain.handle('license:activate', (event, key) => { assertTrustedIpc(event); return licensing.activate(key); });
+    ipcMain.handle('license:open-plans', (event) => { assertTrustedIpc(event); return licensing.openPlans(); });
     createMainWindow();
     if (!devUrl) startUpdateChecks();
   } catch (error) {
