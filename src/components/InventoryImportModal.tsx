@@ -94,15 +94,16 @@ export const InventoryImportModal: React.FC<Props> = ({ products, onImport, onCl
     try {
       let matrix: unknown[][];
       if (file.name.toLowerCase().endsWith('.csv')) {
-        const csvText = await file.text();\n        const firstLine = csvText.split(/\\r?\\n/, 1)[0] ?? '';\n        const delimiter = firstLine.includes(';') ? ';' : firstLine.includes('\\t') ? '\\t' : ',';\n        matrix = parseCSV(csvText, delimiter);
-      } else {
+        const csvText = await file.text();
+        const firstLine = csvText.split(/\\r?\\n/, 1)[0] ?? '';\n        const delimiter = firstLine.includes(';') ? ';' : firstLine.includes('\\t') ? '\\t' : ',';\n        matrix = parseCSV(csvText, delimiter);
+      } else if (file.name.toLowerCase().endsWith('.xlsx')) {
         const wb = new ExcelJS.Workbook();
         await wb.xlsx.load(await file.arrayBuffer());
         const ws = wb.worksheets[0];
         if (!ws) throw new Error('El libro no contiene hojas de cálculo.');
         matrix = [];
         ws.eachRow({ includeEmpty: false }, row => matrix.push(row.values.slice(1).map((v: any) => v?.text ?? v?.result ?? v ?? '')));
-      }
+      } else { throw new Error('Formato no compatible. Use Excel .xlsx o CSV.'); }
       const headerIndex = matrix.findIndex(row => {
         const values = row.map(normalize);
         return aliases.codigo.some(a => values.includes(normalize(a))) && aliases.descripcion.some(a => values.includes(normalize(a)));
