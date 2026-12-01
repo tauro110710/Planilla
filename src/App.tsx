@@ -54,6 +54,7 @@ import {
 } from './utils/inventoryDispatch';
 
 type ActiveView = 'editor' | 'inventory' | 'ledger' | 'history' | 'monthly' | 'settings';
+const localDateISO = (date = new Date()) => date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
 
 // Serialize SQLite writes per key so stale requests cannot overwrite newer state.
 const localStateWriteQueues = new Map<string, Promise<void>>();
@@ -211,7 +212,7 @@ export default function App() {
     try {
       const ledger = await window.planillaDesktop.ledgerList();
       if (!ledger.baselines.some((baseline) => baseline.product_id === product.id)) { setFeedback('Movimiento POS aplicado, pero el Kardex de este producto aún no está activo. Registre su apertura conciliada para comenzar el seguimiento.'); return; }
-      await window.planillaDesktop.ledgerAddMovement({id:`pos-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,productId:product.id,date:new Date().toISOString().slice(0,10),type,quantity:round2(quantity),unitCost:round2(unitCost),note:note||'Movimiento POS',sourceDocument:'POS / Inventario'});
+      await window.planillaDesktop.ledgerAddMovement({id:`pos-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,productId:product.id,date:localDateISO(),type,quantity:round2(quantity),unitCost:round2(unitCost),note:note||'Movimiento POS',sourceDocument:'POS / Inventario'});
     } catch (error) {
       setFeedback(error instanceof Error ? 'Stock POS guardado, pero no se pudo registrar en Kardex: '+error.message : 'Stock POS guardado, pero falló el Kardex.');
     }
@@ -388,7 +389,7 @@ export default function App() {
       typeof crypto !== 'undefined' && crypto.randomUUID
         ? crypto.randomUUID()
         : `prod-${Date.now()}`;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDateISO();
     const entradas: ProductEntryBatch[] =
       newProd.stock > 0
         ? [
@@ -426,7 +427,7 @@ export default function App() {
               ? [
                   {
                     id: p.entradas[0]?.id ?? `init-${p.id}`,
-                    fecha: p.entradas[0]?.fecha ?? new Date().toISOString().slice(0, 10),
+                    fecha: p.entradas[0]?.fecha ?? localDateISO(),
                     unidades: nextStock,
                     costoUnitario: nextCostoUnit,
                     nota: p.entradas[0]?.nota ?? 'Costo base',
@@ -464,7 +465,7 @@ export default function App() {
     costoUnitario: number,
     nota?: string
   ) => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDateISO();
     setProducts((prev) => {
       const nextProducts = prev.map((p) => {
         if (p.id !== productId) return p;
@@ -552,7 +553,7 @@ export default function App() {
     );
   };
   const applyStockUpdates = (items: DispatchLineRequest[]) => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDateISO();
     setProducts((prev) => {
       const nextProducts = prev.map((p) => {
         if (p.categoria.trim().toLowerCase() === 'servicios') return p;
