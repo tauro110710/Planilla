@@ -40,7 +40,7 @@ function parseNumber(value: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-function parseCSV(text: string): string[][] {
+function parseCSV(text: string, delimiter: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [], cell = '', quoted = false;
   for (let i = 0; i < text.length; i++) {
@@ -71,7 +71,7 @@ export const InventoryImportModal: React.FC<Props> = ({ products, onImport, onCl
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [headerFound, setHeaderFound] = useState(false);
-  const existingCodes = useMemo(() => new Set(products.map(p => normalize(p.codigo)).filter(Boolean)), [products);
+  const existingCodes = useMemo(() => new Set(products.map(p => normalize(p.codigo)).filter(Boolean)), [products]);
 
   const downloadTemplate = async (kind: 'xlsx' | 'csv') => {
     if (kind === 'csv') {
@@ -94,7 +94,7 @@ export const InventoryImportModal: React.FC<Props> = ({ products, onImport, onCl
     try {
       let matrix: unknown[][];
       if (file.name.toLowerCase().endsWith('.csv')) {
-        matrix = parseCSV(await file.text());
+        const csvText = await file.text();\n        const firstLine = csvText.split(/\\r?\\n/, 1)[0] ?? '';\n        const delimiter = firstLine.includes(';') ? ';' : firstLine.includes('\\t') ? '\\t' : ',';\n        matrix = parseCSV(csvText, delimiter);
       } else {
         const wb = new ExcelJS.Workbook();
         await wb.xlsx.load(await file.arrayBuffer());
@@ -160,7 +160,7 @@ export const InventoryImportModal: React.FC<Props> = ({ products, onImport, onCl
           <div className="flex flex-wrap gap-2 mt-3"><button type="button" onClick={()=>void downloadTemplate('xlsx')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-blue-700 text-white text-xs font-semibold"><Download size={14}/> Descargar plantilla Excel</button><button type="button" onClick={()=>void downloadTemplate('csv')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-white border border-blue-300 text-blue-800 text-xs font-semibold"><Download size={14}/> Plantilla CSV</button></div>
         </div>
         <label className="block border-2 border-dashed border-slate-300 rounded-lg p-5 text-center cursor-pointer hover:border-blue-500">
-          <FileSpreadsheet className="mx-auto w-8 h-8 text-slate-500"/><span className="block text-sm font-semibold mt-2">Seleccionar archivo .xlsx, .xls o .csv</span><span className="block text-xs text-slate-500 mt-1">{fileName || 'Excel o CSV para importar'}</span><input type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={e=>{const f=e.target.files?.[0];if(f)void readFile(f);e.currentTarget.value='';}}/>
+          <FileSpreadsheet className="mx-auto w-8 h-8 text-slate-500"/><span className="block text-sm font-semibold mt-2">Seleccionar archivo .xlsx o .csv</span><span className="block text-xs text-slate-500 mt-1">{fileName || 'Excel o CSV para importar'}</span><input type="file" accept=".xlsx,.csv" className="hidden" onChange={e=>{const f=e.target.files?.[0];if(f)void readFile(f);e.currentTarget.value='';}}/>
         </label>
         {busy && <p className="text-sm text-slate-600">Leyendo archivo y validando datos…</p>}
         {notice && <p className="text-sm text-emerald-700">{notice}</p>}
