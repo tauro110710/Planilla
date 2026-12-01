@@ -175,9 +175,11 @@ function registerDataIpc(options = {}) {
     const productId=String(input?.productId||'').trim(), code=String(input?.code||'').trim(), description=String(input?.description||'').trim(), date=String(input?.date||''), note=String(input?.note||'').trim();
     const quantity=Number(input?.quantity), cost=Number(input?.unitCost||0);
     if(!productId || !description || !isValidIsoDate(date) || date>localDateString() || !Number.isFinite(quantity) || quantity<0 || !Number.isFinite(cost) || cost<0) throw new Error('Datos de apertura inválidos.');
-    if(sqlite.prepare('SELECT product_id FROM inventory_ledger_baselines WHERE product_id=?').get(productId)) throw new Error('La apertura ya está registrada. Corrija el saldo mediante un movimiento de ajuste, no reemplazando el punto inicial.');
-    sqlite.prepare('INSERT INTO inventory_ledger_baselines(product_id,product_code,product_description,start_date,opening_quantity,unit_cost,note) VALUES(?,?,?,?,?,?,?)').run(productId,code,description,date,quantity,cost,note);
-    return { saved:true };
+    return transaction(() => {
+      if(sqlite.prepare('SELECT product_id FROM inventory_ledger_baselines WHERE product_id=?').get(productId)) throw new Error('La apertura ya está registrada. Corrija el saldo mediante un movimiento de ajuste, no reemplazando el punto inicial.');
+      sqlite.prepare('INSERT INTO inventory_ledger_baselines(product_id,product_code,product_description,start_date,opening_quantity,unit_cost,note) VALUES(?,?,?,?,?,?,?)').run(productId,code,description,date,quantity,cost,note);
+      return { saved:true };
+    });
   });
   ipcMain.handle('ledger:add-movement', (event, input) => {
     assertTrusted(event); assertDataAccess();
@@ -185,11 +187,14 @@ function registerDataIpc(options = {}) {
     const quantity=Number(input?.quantity), cost=Number(input?.unitCost||0);
     const allowed=new Set(['receipt','sale','consumption','withdrawal','adjustment_in','adjustment_out']);
     if(!id || !productId || !isValidIsoDate(date) || date>localDateString() || !allowed.has(type) || !Number.isFinite(quantity) || quantity<=0 || !Number.isFinite(cost) || cost<0) throw new Error('Movimiento inválido. Verifique fecha, tipo, cantidad y costo.');
-    if(!sqlite.prepare('SELECT product_id FROM inventory_ledger_baselines WHERE product_id=?').get(productId)) throw new Error('Debe registrar y conciliar la existencia inicial del producto antes de agregar movimientos.');
-    const baseline=sqlite.prepare('SELECT start_date FROM inventory_ledger_baselines WHERE product_id=?').get(productId);
-    if(date<baseline.start_date) throw new Error('La fecha del movimiento no puede ser anterior a la apertura del Kardex.');
-    sqlite.prepare('INSERT INTO inventory_ledger_movements(id,product_id,movement_date,movement_type,quantity,unit_cost,note,source_document) VALUES(?,?,?,?,?,?,?,?)').run(id,productId,date,type,quantity,cost,note,source);
-    return { saved:true };
+    return transaction(() => {
+      if(sqlite.prepare('SELECT id FROM inventory_ledger_movements WHERE id=?').get(id)) throw new Error('Este movimiento ya fue registrado (ID duplicado). No se volvió a aplicar.');
+      const baseline=sqlite.prepare('SELECT start_date FROM inventory_ledger_baselines WHERE product_id=?').get(productId);
+      if(!baseline) throw new Error('Debe registrar y conciliar la existencia inicial del producto antes de agregar movimientos.');
+      if(date<baseline.start_date) throw new Error('La fecha del movimiento no puede ser anterior a la apertura del Kardex.');
+      sqlite.prepare('INSERT INTO inventory_ledger_movements(id,product_id,movement_date,movement_type,quantity,unit_cost,note,source_document) VALUES(?,?,?,?,?,?,?,?)').run(id,productId,date,type,quantity,cost,note,source);
+      return { saved:true };
+    });
   });
   ipcMain.handle('data:integrity', (event) => {
     assertTrusted(event);
