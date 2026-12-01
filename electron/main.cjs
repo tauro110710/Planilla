@@ -50,6 +50,16 @@ function createMainWindow() {
     },
   });
 
+  mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL) => {
+    console.error('[renderer-load-failed]', errorCode, errorDescription, validatedURL);
+  });
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    console.error('[renderer-process-gone]', details.reason, details.exitCode);
+  });
+  mainWindow.webContents.on('console-message', (_event, level, message, line, sourceId) => {
+    if (level >= 2) console.error('[renderer-console-error]', message, sourceId, line);
+  });
+
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) shell.openExternal(url);
     return { action: 'deny' };
@@ -73,6 +83,32 @@ function createMainWindow() {
 
 app.whenReady().then(async () => {
   if (!app.requestSingleInstanceLock()) return;
+  if (process.env.PLANILLA_RENDERER_SMOKE === '1') {
+    const timeout = setTimeout(() => {
+      console.error('[renderer-smoke] timed out waiting for renderer');
+      app.exit(1);
+    }, 20000);
+    createMainWindow();
+    mainWindow.webContents.once('did-finish-load', async () => {
+      try {
+        const mounted = await mainWindow.webContents.executeJavaScript(
+          'Boolean(document.getElementById("root") && document.getElementById("root").children.length > 0)'
+        );
+        if (!mounted) {
+          console.error('[renderer-smoke] React root is empty');
+          app.exit(1);
+          return;
+        }
+        console.log('[renderer-smoke] renderer loaded and React mounted');
+        clearTimeout(timeout);
+        app.exit(0);
+      } catch (error) {
+        console.error('[renderer-smoke] check failed', error);
+        app.exit(1);
+      }
+    });
+    return;
+  }
   try {
     licensing = createLicensing({ app, safeStorage, shell, initialTrialStartedAt: trialStart() });
     await licensing.initialize();
