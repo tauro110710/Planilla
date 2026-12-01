@@ -16,6 +16,7 @@ import { SavedPeriodsView } from './components/SavedPeriodsView';
 import { MonthlyReportView } from './components/MonthlyReportView';
 import { InventoryModuleView } from './components/InventoryModuleView';
 import { QuickPosDispatchBar } from './components/QuickPosDispatchBar';
+import { InventoryLedgerView } from './components/InventoryLedgerView';
 import { LoginPage } from './components/LoginPage';
 import { PlanillaIcon, PlanillaLogo } from './components/PlanillaLogo';
 import { SettingsView } from './components/SettingsView';
@@ -49,10 +50,10 @@ import { exportPlanillaToPdf } from './utils/exportPdf';
 import {
   applyDispatchToRows,
   DispatchLineRequest,
-  extractProductsFromPlanillaRows,
 } from './utils/inventoryDispatch';
 
-type ActiveView = 'editor' | 'inventory' | 'history' | 'monthly' | 'settings';
+type ActiveView = 'editor' | 'inventory' | 'ledger' | 'history' | 'monthly' | 'settings';
+const localDateISO = (date = new Date()) => date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
 
 // Serialize SQLite writes per key so stale requests cannot overwrite newer state.
 const localStateWriteQueues = new Map<string, Promise<void>>();
@@ -204,6 +205,17 @@ export default function App() {
       .finally(() => { if (!cancelled) setLicenseChecked(true); });
     return () => { cancelled = true; };
   }, [sessionUser]);
+
+  const recordLedgerMovement = async (product: InventoryProduct, type: 'receipt' | 'sale' | 'consumption' | 'withdrawal' | 'adjustment_in' | 'adjustment_out', quantity: number, unitCost: number, movementDate: string, note?: string, movementId?: string, sourceDocument?: string) => {
+    if (!window.planillaDesktop || !Number.isFinite(quantity) || quantity <= 0) return;
+    try {
+      const ledger = await window.planillaDesktop.ledgerList();
+      if (!ledger.baselines.some((baseline) => baseline.product_id === product.id)) { setFeedback('Movimiento POS aplicado, pero el Kardex de este producto aún no está activo. Registre su apertura conciliada para comenzar el seguimiento.'); return; }
+      await window.planillaDesktop.ledgerAddMovement({id:movementId || `pos-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,productId:product.id,date:movementDate,type,quantity:round2(quantity),unitCost:round2(unitCost),note:note||'Movimiento POS',sourceDocument:sourceDocument || 'POS / Inventario'});
+    } catch (error) {
+      setFeedback(error instanceof Error ? 'Stock POS guardado, pero no se pudo registrar en Kardex: '+error.message : 'Stock POS guardado, pero falló el Kardex.');
+    }
+  };
 
   const showFeedback = (msg: string) => {
     setFeedback(msg);
@@ -376,7 +388,7 @@ export default function App() {
       typeof crypto !== 'undefined' && crypto.randomUUID
         ? crypto.randomUUID()
         : `prod-${Date.now()}`;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDateISO();
     const entradas: ProductEntryBatch[] =
       newProd.stock > 0
         ? [
@@ -414,7 +426,7 @@ export default function App() {
               ? [
                   {
                     id: p.entradas[0]?.id ?? `init-${p.id}`,
-                    fecha: p.entradas[0]?.fecha ?? new Date().toISOString().slice(0, 10),
+                    fecha: p.entradas[0]?.fecha ?? localDateISO(),
                     unidades: nextStock,
                     costoUnitario: nextCostoUnit,
                     nota: p.entradas[0]?.nota ?? 'Costo base',
@@ -422,6 +434,10 @@ export default function App() {
                 ]
               : []
             : p.entradas;
+        if (patch.stock !== undefined && round2(patch.stock - p.stock) !== 0) {
+          const delta=round2(patch.stock-p.stock);
+          void recordLedgerMovement(p,delta>0?'adjustment_in':'adjustment_out',Math.abs(delta),patch.costoUnit??p.costoUnit,localDateISO(),'Ajuste manual desde ficha de inventario');
+        }
         return {
           ...p,
           ...patch,
@@ -448,17 +464,19 @@ export default function App() {
     costoUnitario: number,
     nota?: string
   ) => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDateISO();
     setProducts((prev) => {
       const nextProducts = prev.map((p) => {
         if (p.id !== productId) return p;
+        const batchId = `ent-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
         const newBatch: ProductEntryBatch = {
-          id: `ent-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          id: batchId,
           fecha: today,
           unidades: round2(unidades),
           costoUnitario: round2(costoUnitario),
           nota,
         };
+        void recordLedgerMovement(p,'receipt',round2(unidades),round2(costoUnitario),today,nota||'Entrada POS',`entry-${batchId}`,`Entrada POS · ${batchId}`);
         const nextEntradas = [...p.entradas, newBatch];
         const nextCpp = computeProductCPP(nextEntradas, costoUnitario);
         return {
@@ -482,38 +500,34 @@ export default function App() {
     showFeedback('Entrada registrada: CPP y planilla recalculados automáticamente');
   };
 
+  const handleLedgerMovementApplied = (productId: string, type: 'receipt' | 'sale' | 'consumption' | 'withdrawal' | 'adjustment_in' | 'adjustment_out', quantity: number, unitCost: number, movementDate: string, note?: string) => {
+    setProducts((prev) => {
+      const nextProducts = prev.map((product) => {
+        if (product.id !== productId) return product;
+        const increases = type === 'receipt' || type === 'adjustment_in';
+        const stock = round2(product.stock + (increases ? quantity : -quantity));
+        const incoming = increases ? [{
+          id: `kardex-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
+          fecha: movementDate,
+          unidades: round2(quantity),
+          costoUnitario: round2(unitCost || product.costoUnit),
+          nota: note || (type === 'receipt' ? 'Entrada registrada en Kardex' : 'Ajuste positivo Kardex'),
+        }] : [];
+        const entradas = [...product.entradas, ...incoming];
+        const nextCost = increases && unitCost > 0 ? round2(unitCost) : product.costoUnit;
+        return {...product, stock, entradas, costoUnit: nextCost, cpp: computeProductCPP(entradas,nextCost), updatedAt:new Date().toISOString()};
+      });
+      setDoc((prevDoc) => ({...prevDoc, updatedAt:new Date().toISOString(), rows:syncPlanillaWithCostBasis(prevDoc.rows,nextProducts,costBasis)}));
+      return nextProducts;
+    });
+  };
+
   const handleDeleteProduct = (id: string) => {
     setProducts((prev) => prev.filter((p) => p.id !== id));
   };
 
-  const handleImportFromPlanilla = () => {
-    const extracted = extractProductsFromPlanillaRows(doc.rows);
-    if (extracted.length === 0) return;
-
-    const isSameProduct = (a: InventoryProduct, b: InventoryProduct) => {
-      const codeA = a.codigo.trim().toLowerCase();
-      const codeB = b.codigo.trim().toLowerCase();
-      if (codeA && codeB) return codeA === codeB;
-      const descA = a.descripcion.trim().toLowerCase();
-      const descB = b.descripcion.trim().toLowerCase();
-      return Boolean(descA && descB && descA === descB);
-    };
-    const unique = extracted.filter((item, index) =>
-      !products.some((p) => isSameProduct(p, item)) &&
-      !extracted.slice(0, index).some((p) => isSameProduct(p, item))
-    );
-    setProducts((prev) => {
-      const newItems = unique.filter((item) => !prev.some((p) => isSameProduct(p, item)));
-      return [...newItems, ...prev];
-    });
-    showFeedback(
-      unique.length > 0
-        ? `Se importaron ${unique.length} artículos nuevos al catálogo POS`
-        : 'No había artículos nuevos para importar: todos ya existen en el catálogo POS'
-    );
-  };
   const applyStockUpdates = (items: DispatchLineRequest[]) => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDateISO();
     setProducts((prev) => {
       const nextProducts = prev.map((p) => {
         if (p.categoria.trim().toLowerCase() === 'servicios') return p;
@@ -525,14 +539,18 @@ export default function App() {
         let nextEntradas = [...p.entradas];
 
         for (const m of matching) {
+          const ledgerType=m.section==='entradas'?'receipt':m.section==='salidas'?'sale':m.section==='autoconsumo'?'consumption':m.section==='retiros'?'withdrawal':null;
+          if(ledgerType && m.section !== 'entradas') void recordLedgerMovement(p,ledgerType,m.quantity,m.unitCost,today,'Movimiento transferido desde Planilla Oficial · '+m.section);
           if (m.section === 'entradas') {
+            const batchId = `disp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
             nextEntradas.push({
-              id: `disp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              id: batchId,
               fecha: today,
               unidades: m.quantity,
               costoUnitario: m.unitCost,
               nota: 'Despacho a Entradas',
             });
+            void recordLedgerMovement(p,'receipt',m.quantity,m.unitCost,today,'Movimiento transferido desde Planilla Oficial · entradas',`planilla-entry-${batchId}`,`Planilla Oficial · ${batchId}`);
             nextCostoUnit = round2(m.unitCost);
             nextStock = round2(nextStock + m.quantity);
           } else if (
@@ -540,8 +558,10 @@ export default function App() {
             m.section === 'autoconsumo' ||
             m.section === 'retiros'
           ) {
-            nextStock = round2(Math.max(0, nextStock - m.quantity));
+            nextStock = round2(nextStock - m.quantity);
           } else if (m.section === 'existenciaInicial') {
+            const stockDelta=round2(m.quantity-nextStock);
+            if(stockDelta!==0) void recordLedgerMovement(p,stockDelta>0?'adjustment_in':'adjustment_out',Math.abs(stockDelta),m.unitCost,today,'Reconciliación desde existencia inicial de Planilla');
             // Replace the prior opening-stock batch instead of leaving its old quantity in CPP.
             nextEntradas = nextEntradas.filter(
               (batch) => !['Stock inicial', 'Existencia inicial', 'Costo base'].includes(batch.nota ?? '')
@@ -557,6 +577,8 @@ export default function App() {
             }
             nextStock = round2(m.quantity);
           } else if (m.section === 'inventarioFinal') {
+            const stockDelta=round2(m.quantity-nextStock);
+            if(stockDelta!==0) void recordLedgerMovement(p,stockDelta>0?'adjustment_in':'adjustment_out',Math.abs(stockDelta),m.unitCost,today,'Reconciliación desde inventario final de Planilla');
             nextStock = round2(m.quantity);
           }
         }
@@ -798,14 +820,10 @@ export default function App() {
             
             <button
               type="button"
-              onClick={() => navigateTo('history')}
-              className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${
-                activeView === 'history'
-                  ? 'text-[#12304a] border-[#12304a]'
-                  : 'border-transparent hover:text-[#12304a]'
-              }`}
+              onClick={() => navigateTo('ledger')}
+              className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${activeView === 'ledger' ? 'text-[#12304a] border-[#12304a]' : 'border-transparent hover:text-[#12304a]'}`}
             >
-              Historial
+              Kardex Cronológico
             </button>
             <button type="button" onClick={() => navigateTo('monthly')} className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${activeView === 'monthly' ? 'text-[#12304a] border-[#12304a]' : 'border-transparent hover:text-[#12304a]'}`}>Reporte Mensual</button>
             <button
@@ -881,14 +899,10 @@ export default function App() {
             
             <button
               type="button"
-              onClick={() => navigateTo('history')}
-              className={`px-3 py-2.5 rounded-md text-left border ${
-                activeView === 'history'
-                  ? 'bg-[#12304a] text-white border-[#12304a]'
-                  : 'bg-slate-50 text-slate-700 border-slate-200'
-              }`}
+              onClick={() => navigateTo('ledger')}
+              className={`px-3 py-2.5 rounded-md text-left border ${activeView === 'ledger' ? 'bg-[#12304a] text-white border-[#12304a]' : 'bg-slate-50 text-slate-700 border-slate-200'}`}
             >
-              Historial
+              Kardex Cronológico
             </button>
             <button
               type="button"
@@ -1124,10 +1138,11 @@ export default function App() {
             onUpdateProduct={handleUpdateProduct}
             onRegisterEntry={handleRegisterEntry}
             onDeleteProduct={handleDeleteProduct}
-            onImportFromPlanilla={handleImportFromPlanilla}
             onDispatchToPlanilla={handleDispatchToPlanilla}
           />
         )}
+
+        {activeView === 'ledger' && <InventoryLedgerView products={products} onMovementApplied={handleLedgerMovementApplied} />}
 
         {activeView === 'history' && (
           <SavedPeriodsView

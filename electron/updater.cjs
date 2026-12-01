@@ -109,7 +109,7 @@ async function checkForUpdate() {
   try {
     const release = await getJson('https://api.github.com/repos/' + OWNER + '/' + REPO + '/releases/latest');
     if (release.draft || release.prerelease || !release.tag_name) return;
-    const version = release.tag_name.replace(/^v/, '');
+    const version = release.tag_name.replace(/^[vV]/, '');
     if (compareVersions(version, app.getVersion()) <= 0) return;
     const asset = (release.assets || []).find(a => /^Planilla-Art177-Setup-v.*\.exe$/i.test(a.name));
     if (!asset || !asset.browser_download_url) return;

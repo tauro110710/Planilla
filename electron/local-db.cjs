@@ -30,6 +30,30 @@ CREATE TABLE IF NOT EXISTS planilla_documents (id TEXT PRIMARY KEY,payload TEXT 
 CREATE TABLE IF NOT EXISTS inventory_products (id TEXT PRIMARY KEY,payload TEXT NOT NULL,updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,expires_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS telemetry_events (id INTEGER PRIMARY KEY AUTOINCREMENT,event_name TEXT NOT NULL,payload_json TEXT NOT NULL DEFAULT '{}',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,sent_at TEXT);
+CREATE TABLE IF NOT EXISTS inventory_ledger_baselines (
+  product_id TEXT PRIMARY KEY,
+  product_code TEXT NOT NULL DEFAULT '',
+  product_description TEXT NOT NULL,
+  start_date TEXT NOT NULL,
+  opening_quantity REAL NOT NULL,
+  unit_cost REAL NOT NULL DEFAULT 0,
+  note TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS inventory_ledger_movements (
+  id TEXT PRIMARY KEY,
+  product_id TEXT NOT NULL,
+  movement_date TEXT NOT NULL,
+  movement_type TEXT NOT NULL CHECK (movement_type IN ('receipt','sale','consumption','withdrawal','adjustment_in','adjustment_out')),
+  quantity REAL NOT NULL CHECK (quantity > 0),
+  unit_cost REAL NOT NULL DEFAULT 0 CHECK (unit_cost >= 0),
+  note TEXT NOT NULL DEFAULT '',
+  source_document TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS inventory_ledger_movements_product_date
+  ON inventory_ledger_movements(product_id, movement_date, created_at);
 `);
 const statements = {
   hasAdmin: sqlite.prepare('SELECT id FROM app_users LIMIT 1'),

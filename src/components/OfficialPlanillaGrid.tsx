@@ -244,6 +244,7 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
                 const salMismatch = getTripleMismatch(row.salidas);
                 const autMismatch = getTripleMismatch(row.autoconsumo);
                 const invMismatch = getTripleMismatch(row.inventarioFinal);
+                const negativeStock = typeof row.inventarioFinal.unid === 'number' && row.inventarioFinal.unid < 0;
 
                 return (
                   <tr key={row.id} className="h-[28px] hover:bg-slate-50/80 transition-colors">
@@ -419,6 +420,8 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
                         ariaLabel={`Inventario Final Unidades fila ${idx + 1}`}
                         value={row.inventarioFinal.unid}
                         isUnit
+                        hasMismatch={negativeStock}
+                        mismatchTitle="Stock negativo: las salidas superan las existencias disponibles. Revise y corrija los movimientos."
                         onChange={(v) =>
                           onRowFieldChange(row.id, 'inventarioFinal', 'unid', v)
                         }

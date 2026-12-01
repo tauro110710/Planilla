@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
     "lint": "tsc --noEmit",
+    "test": "bun test",
     "build:installer": "node ./node_modules/electron-builder/cli.js --win nsis --x64 --publish never"
   },
   "devDependencies": {

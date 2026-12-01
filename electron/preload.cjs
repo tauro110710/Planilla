@@ -13,5 +13,8 @@ contextBridge.exposeInMainWorld('planillaDesktop', {
   dataLoad: () => ipcRenderer.invoke('data:load'),
   dataSave: (key, value) => ipcRenderer.invoke('data:save', { key, value }),
   dataIntegrity: () => ipcRenderer.invoke('data:integrity'),
-  dataBackup: () => ipcRenderer.invoke('data:backup')
+  dataBackup: () => ipcRenderer.invoke('data:backup'),
+  ledgerList: () => ipcRenderer.invoke('ledger:list'),
+  ledgerSetBaseline: (payload) => ipcRenderer.invoke('ledger:set-baseline', payload),
+  ledgerAddMovement: (payload) => ipcRenderer.invoke('ledger:add-movement', payload)
 });
