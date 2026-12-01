@@ -94,7 +94,7 @@ jobs:
           foreach ($file in @("electron/main.cjs","electron/preload.cjs","electron/local-db.cjs","electron/data-service.cjs")) {
             if ($package.build.files -notcontains $file) { throw "Required embedded module missing from packaging: $file" }
           }
-          if ($package.dependencies -and ($package.dependencies.express -or $package.dependencies.tsx -or $package.dependencies["cookie-parser"])) { throw "Standalone server runtime dependency still exists." }
+          if ($package.PSObject.Properties.Name -contains 'dependencies') { throw "Production dependencies should be empty; the backend must be embedded." }
           if ($package.build.files -contains "server.ts" -or $package.build.files -contains "src/server/**/*") { throw "Standalone HTTP backend still included in installer." }
           $env:ELECTRON_RUN_AS_NODE = "1"
           $env:PLANILLA_DATA_DIR = Join-Path $PWD ".embedded-smoke-data"
