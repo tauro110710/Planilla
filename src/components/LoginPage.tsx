@@ -18,7 +18,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onSetupAdmin }) =
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch('/api/auth/setup-status').then(r => r.json()).then(data => setSetupRequired(Boolean(data.setupRequired))).catch(() => setError('No se pudo comprobar la configuración inicial.')).finally(() => setLoading(false));
+    window.planillaDesktop?.authSetupStatus().then(data => setSetupRequired(Boolean(data.setupRequired))).catch(() => setError('No se pudo comprobar la configuración inicial.')).finally(() => setLoading(false));
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
