@@ -672,7 +672,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
               Su catálogo POS está vacío
             </p>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Registre sus productos manualmente o impórtelos desde la planilla que ya tiene abierta.
+              Registre sus productos manualmente o impórtelos desde un archivo compatible. Luego podrá seleccionar movimientos del inventario para transferirlos a la planilla oficial.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
               <button
