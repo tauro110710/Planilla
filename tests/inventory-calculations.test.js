@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   computeProductCPP,
+  calculateMonthlyClosingInventory,
   createEmptyRow,
   parseFlexibleNumber,
   recalculateInventarioFinal,
@@ -36,6 +37,19 @@ describe('inventory balances', () => {
     ], 0)).toBe(2.67);
   });
 });
+
+describe('monthly inventory continuity arithmetic', () => {
+  test('month closing balance is derived from opening plus receipts less all outgoing categories', () => {
+    expect(calculateMonthlyClosingInventory(100, 50, 35, 5, 3)).toBe(107);
+  });
+  test('next month opening can inherit previous closing balance without resetting', () => {
+    const januaryClose = calculateMonthlyClosingInventory(100, 50, 35, 5, 3);
+    const februaryClose = calculateMonthlyClosingInventory(januaryClose, 30, 22, 4, 1);
+    expect(januaryClose).toBe(107);
+    expect(februaryClose).toBe(110);
+  });
+});
+
 
 describe('numeric parsing', () => {
   test('handles Venezuelan and US grouped decimal notation', () => {
