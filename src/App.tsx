@@ -581,8 +581,10 @@ export default function App() {
             m.section === 'autoconsumo' ||
             m.section === 'retiros'
           ) {
-            nextStock = round2(Math.max(0, nextStock - m.quantity));
+            nextStock = round2(nextStock - m.quantity);
           } else if (m.section === 'existenciaInicial') {
+            const stockDelta=round2(m.quantity-nextStock);
+            if(stockDelta!==0) void recordLedgerMovement(p,stockDelta>0?'adjustment_in':'adjustment_out',Math.abs(stockDelta),m.unitCost,'Reconciliación desde existencia inicial de Planilla');
             // Replace the prior opening-stock batch instead of leaving its old quantity in CPP.
             nextEntradas = nextEntradas.filter(
               (batch) => !['Stock inicial', 'Existencia inicial', 'Costo base'].includes(batch.nota ?? '')
@@ -598,6 +600,8 @@ export default function App() {
             }
             nextStock = round2(m.quantity);
           } else if (m.section === 'inventarioFinal') {
+            const stockDelta=round2(m.quantity-nextStock);
+            if(stockDelta!==0) void recordLedgerMovement(p,stockDelta>0?'adjustment_in':'adjustment_out',Math.abs(stockDelta),m.unitCost,'Reconciliación desde inventario final de Planilla');
             nextStock = round2(m.quantity);
           }
         }
