@@ -54,8 +54,10 @@ function createMainWindow() {
   });
 
   mainWindow.webContents.on('will-navigate', (event, url) => {
-    const localOrigin = `http://127.0.0.1:${serverPort}/`;
-    if (!url.startsWith(localOrigin)) event.preventDefault();
+    const allowedFile = path.resolve(__dirname, '..', 'dist', 'index.html');
+    let targetPath = '';
+    try { targetPath = path.normalize(decodeURIComponent(new URL(url).pathname)); } catch {}
+    if (new URL(url).protocol !== 'file:' || targetPath !== path.normalize(allowedFile)) event.preventDefault();
   });
 
   mainWindow.once('ready-to-show', () => mainWindow && mainWindow.show());
