@@ -11,7 +11,7 @@ declare global {
       authLogin: (credentials: { username: string; password: string }) => Promise<{ success: boolean; username: string }>;
       authSetupAdmin: (credentials: { username: string; password: string }) => Promise<{ success: boolean; username: string }>;
       authLogout: () => Promise<{ success: boolean }>;
-      dataLoad: () => Promise<{ state: Record<string, string>; inventory: unknown[]; documents: unknown[] }>;
+      dataLoad: () => Promise<{ state: Record<string, string> }>;
       dataSave: (key: string, value: unknown) => Promise<{ saved: boolean }>;
       dataBackup: () => Promise<{ saved?: boolean; canceled?: boolean; filePath?: string }>;
     };
