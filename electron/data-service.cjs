@@ -184,6 +184,8 @@ function registerDataIpc(options = {}) {
     const allowed=new Set(['receipt','sale','consumption','withdrawal','adjustment_in','adjustment_out']);
     if(!id || !productId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !allowed.has(type) || !Number.isFinite(quantity) || quantity<=0 || !Number.isFinite(cost) || cost<0) throw new Error('Movimiento inválido. Verifique fecha, tipo, cantidad y costo.');
     if(!sqlite.prepare('SELECT product_id FROM inventory_ledger_baselines WHERE product_id=?').get(productId)) throw new Error('Debe registrar y conciliar la existencia inicial del producto antes de agregar movimientos.');
+    const baseline=sqlite.prepare('SELECT start_date FROM inventory_ledger_baselines WHERE product_id=?').get(productId);
+    if(date<baseline.start_date) throw new Error('La fecha del movimiento no puede ser anterior a la apertura del Kardex.');
     sqlite.prepare('INSERT INTO inventory_ledger_movements(id,product_id,movement_date,movement_type,quantity,unit_cost,note,source_document) VALUES(?,?,?,?,?,?,?,?)').run(id,productId,date,type,quantity,cost,note,source);
     return { saved:true };
   });
