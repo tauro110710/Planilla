@@ -12,5 +12,6 @@ contextBridge.exposeInMainWorld('planillaDesktop', {
   authLogout: () => ipcRenderer.invoke('auth:logout'),
   dataLoad: () => ipcRenderer.invoke('data:load'),
   dataSave: (key, value) => ipcRenderer.invoke('data:save', { key, value }),
+  dataIntegrity: () => ipcRenderer.invoke('data:integrity'),
   dataBackup: () => ipcRenderer.invoke('data:backup')
 });
