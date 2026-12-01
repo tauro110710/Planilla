@@ -103,7 +103,14 @@ export const InventoryImportModal: React.FC<Props> = ({ products, onImport, onCl
         const ws = wb.worksheets[0];
         if (!ws) throw new Error('El libro no contiene hojas de cálculo.');
         matrix = [];
-        ws.eachRow({ includeEmpty: false }, row => matrix.push(row.values.slice(1).map((v: any) => v?.text ?? v?.result ?? v ?? '')));
+        ws.eachRow({ includeEmpty: false }, (row) => {
+          const values: unknown[] = [];
+          for (let column = 1; column <= row.cellCount; column++) {
+            const value = row.getCell(column).value as any;
+            values.push(value?.text ?? value?.result ?? (value?.richText ? value.richText.map((part: any) => part.text).join('') : value) ?? '');
+          }
+          matrix.push(values);
+        });
       } else { throw new Error('Formato no compatible. Use Excel .xlsx o CSV.'); }
       const headerIndex = matrix.findIndex(row => {
         const values = row.map(normalize);
