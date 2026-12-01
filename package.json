@@ -59,13 +59,7 @@
       "electron/main.cjs",
       "electron/updater.cjs",
       "electron/licensing.cjs",
-      "electron/preload.cjs",
-      "node_modules/**/*",
-      "!node_modules/electron/**/*",
-      "!node_modules/electron-builder/**/*",
-      "!node_modules/@electron/**/*",
-      "!node_modules/.cache/**/*",
-      "!node_modules/.bin/**/*"
+      "electron/preload.cjs"
     ],
     "win": {
       "target": [
