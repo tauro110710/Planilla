@@ -91,7 +91,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 value={empresa}
                 onChange={(e) => setEmpresa(e.target.value)}
                 placeholder="Ej. Multiservicios CCAR Group, C.A"
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-md text-slate-950 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-slate-900"
+                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-md text-slate-950 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#12304a]"
               />
             </div>
 
@@ -108,7 +108,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 value={rif}
                 onChange={(e) => setRif(e.target.value.toUpperCase())}
                 placeholder="Ej. J-50839683-9"
-                className="w-full px-3 py-2 text-sm font-mono bg-slate-50 border border-slate-300 rounded-md text-slate-950 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-slate-900"
+                className="w-full px-3 py-2 text-sm font-mono bg-slate-50 border border-slate-300 rounded-md text-slate-950 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#12304a]"
               />
             </div>
           </div>
@@ -128,7 +128,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100">
             <button
               type="submit"
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-slate-900 rounded-md hover:bg-slate-800 transition-colors"
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-[#12304a] rounded-md hover:bg-[#0d2438] transition-colors"
             >
               <Check className="w-4 h-4" />
               <span>Guardar y Aplicar a Planillas</span>
@@ -186,7 +186,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             } finally {
               setIntegrityBusy(false);
             }
-          }} className="inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-white bg-slate-900 rounded-md hover:bg-slate-800 disabled:opacity-50">
+          }} className="inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-white bg-[#12304a] rounded-md hover:bg-[#0d2438] disabled:opacity-50">
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>{integrityBusy ? 'Verificando…' : 'Verificar integridad SQLite'}</span>
           </button>
@@ -217,7 +217,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 setBackupBusy(false);
               }
             }}
-            className="inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-white bg-slate-900 rounded-md hover:bg-slate-800 disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-white bg-[#12304a] rounded-md hover:bg-[#0d2438] disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" />
             <span>{backupBusy ? 'Generando respaldo…' : 'Descargar copia SQLite'}</span>

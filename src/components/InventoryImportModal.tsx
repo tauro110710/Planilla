@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import * as ExcelJS from 'exceljs';
 import { Download, FileSpreadsheet, Upload, X } from 'lucide-react';
+import { PlanillaIcon } from './PlanillaLogo';
 import { InventoryProduct, ProductCategory } from '../types/planilla';
 
 export type ImportedInventoryRow = Omit<InventoryProduct, 'id' | 'updatedAt' | 'cpp' | 'entradas'>;
@@ -157,7 +158,7 @@ export const InventoryImportModal: React.FC<Props> = ({ products, onImport, onCl
   return <div className="fixed inset-0 z-[100] bg-black/50 flex items-center justify-center p-3 sm:p-6">
     <div className="bg-white w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-xl shadow-2xl">
       <header className="flex items-start justify-between gap-3 p-4 sm:p-5 border-b">
-        <div className="min-w-0"><h2 className="text-base font-bold text-slate-900">Importar inventario desde Excel / CSV</h2><p className="text-xs text-slate-600 mt-1">Prepare el archivo con estos encabezados (los encabezados equivalentes también se reconocen).</p></div>
+        <div className="flex items-start gap-3 min-w-0"><PlanillaIcon className="w-8 h-8 rounded-md shrink-0 mt-0.5" /><div className="min-w-0"><h2 className="text-base font-bold text-[#12304a]">Importar inventario desde Excel / CSV</h2><p className="text-xs text-slate-600 mt-1">Prepare el archivo con estos encabezados (los encabezados equivalentes también se reconocen).</p></div></div>
         <button onClick={onClose} aria-label="Cerrar" className="p-1 text-slate-500 hover:text-slate-900"><X className="w-5 h-5"/></button>
       </header>
       <div className="p-4 sm:p-5 space-y-4">
@@ -165,7 +166,7 @@ export const InventoryImportModal: React.FC<Props> = ({ products, onImport, onCl
           <strong>Columnas del archivo</strong>
           <p className="text-xs mt-1">Obligatorias: <b>Codigo, Descripcion, Cantidad, Costo y Precio.</b> Categoria es opcional. Se permiten columnas adicionales.</p>
           <div className="overflow-x-auto mt-2"><table className="w-full text-xs border-collapse"><thead><tr>{HEADERS.map(h=><th key={h} className="text-left border border-blue-200 bg-blue-100 p-2 whitespace-nowrap">{h}</th>)}</tr></thead><tbody><tr>{['001','Producto de ejemplo','Repuestos','10','2,50','4,00'].map((v,i)=><td key={i} className="border border-blue-200 p-2 whitespace-nowrap">{v}</td>)}</tr></tbody></table></div>
-          <div className="flex flex-wrap gap-2 mt-3"><button type="button" onClick={()=>void downloadTemplate('xlsx')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-blue-700 text-white text-xs font-semibold"><Download size={14}/> Descargar plantilla Excel</button><button type="button" onClick={()=>void downloadTemplate('csv')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-white border border-blue-300 text-blue-800 text-xs font-semibold"><Download size={14}/> Plantilla CSV</button></div>
+          <div className="flex flex-wrap gap-2 mt-3"><button type="button" onClick={()=>void downloadTemplate('xlsx')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-[#1e6da4] hover:bg-[#12304a] text-white text-xs font-semibold transition-colors"><Download size={14}/> Descargar plantilla Excel</button><button type="button" onClick={()=>void downloadTemplate('csv')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-white border border-blue-300 text-blue-800 text-xs font-semibold"><Download size={14}/> Plantilla CSV</button></div>
         </div>
         <label className="block border-2 border-dashed border-slate-300 rounded-lg p-5 text-center cursor-pointer hover:border-blue-500">
           <FileSpreadsheet className="mx-auto w-8 h-8 text-slate-500"/><span className="block text-sm font-semibold mt-2">Seleccionar archivo .xlsx o .csv</span><span className="block text-xs text-slate-500 mt-1">{fileName || 'Excel o CSV para importar'}</span><input type="file" accept=".xlsx,.csv" className="hidden" onChange={e=>{const f=e.target.files?.[0];if(f)void readFile(f);e.currentTarget.value='';}}/>
@@ -175,7 +176,7 @@ export const InventoryImportModal: React.FC<Props> = ({ products, onImport, onCl
         {errors.length>0 && <div className="border border-amber-300 bg-amber-50 rounded p-3 text-xs text-amber-950"><strong>Filas omitidas / observaciones ({errors.length})</strong><ul className="mt-1 space-y-1 max-h-36 overflow-y-auto">{errors.map((e,i)=><li key={i}>{e}</li>)}</ul></div>}
         {rows.length>0 && <div className="space-y-2"><p className="text-sm font-semibold text-slate-800">Artículos válidos: {rows.length} (sin duplicados)</p><div className="overflow-auto max-h-64 border rounded"><table className="min-w-full text-xs"><thead className="sticky top-0 bg-slate-100"><tr>{HEADERS.map(h=><th key={h} className="text-left p-2 border-b whitespace-nowrap">{h}</th>)}</tr></thead><tbody>{rows.slice(0,100).map((r,i)=><tr key={i}>{[r.codigo,r.descripcion,r.categoria,r.stock,r.costoUnit,r.precioVenta].map((v,j)=><td key={j} className="p-2 border-b whitespace-nowrap">{v}</td>)}</tr>)}</tbody></table></div>{rows.length>100&&<p className="text-xs text-slate-500">Se muestran los primeros 100 de {rows.length}.</p>}</div>}
       </div>
-      <footer className="flex flex-wrap justify-end gap-2 p-4 border-t bg-slate-50"><button type="button" onClick={onClose} className="px-3 py-2 text-xs font-medium border rounded bg-white">Cancelar</button><button type="button" disabled={!rows.length||busy} onClick={()=>onImport(rows)} className="px-4 py-2 text-xs font-semibold rounded bg-slate-900 text-white disabled:opacity-40"><Upload size={14} className="inline mr-1"/>Importar {rows.length} artículos</button></footer>
+      <footer className="flex flex-wrap justify-end gap-2 p-4 border-t bg-slate-50"><button type="button" onClick={onClose} className="px-3 py-2 text-xs font-medium border rounded bg-white">Cancelar</button><button type="button" disabled={!rows.length||busy} onClick={()=>onImport(rows)} className="px-4 py-2 text-xs font-semibold rounded bg-[#12304a] text-white disabled:opacity-40"><Upload size={14} className="inline mr-1"/>Importar {rows.length} artículos</button></footer>
     </div>
   </div>;
 };

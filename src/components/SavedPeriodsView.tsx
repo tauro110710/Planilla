@@ -43,7 +43,7 @@ export const SavedPeriodsView: React.FC<SavedPeriodsViewProps> = ({
         <button
           type="button"
           onClick={onCreateNew}
-          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-md hover:bg-slate-800 transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#12304a] rounded-md hover:bg-[#0d2438] transition-colors whitespace-nowrap"
         >
           <FilePlus2 className="w-4 h-4" />
           <span>Nueva Planilla en Blanco</span>

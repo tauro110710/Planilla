@@ -120,7 +120,7 @@ export const QuickPosDispatchBar: React.FC<QuickPosDispatchBarProps> = ({
         <select
           value={selectedProductId}
           onChange={(e) => handleProductSelect(e.target.value)}
-          className="w-full min-w-0 px-2.5 py-2 sm:py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:bg-white focus:border-slate-900"
+          className="w-full min-w-0 px-2.5 py-2 sm:py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:bg-white focus:border-[#12304a]"
         >
           <option value="">Seleccionar repuesto, lubricante o servicio...</option>
           {products.map((p) => (
@@ -140,7 +140,7 @@ export const QuickPosDispatchBar: React.FC<QuickPosDispatchBarProps> = ({
         <select
           value={section}
           onChange={(e) => handleSectionSelect(e.target.value as PlanillaSectionKey)}
-          className="w-full min-w-0 px-2.5 py-2 sm:py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:bg-white focus:border-slate-900"
+          className="w-full min-w-0 px-2.5 py-2 sm:py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:bg-white focus:border-[#12304a]"
         >
           {PLANILLA_SECTION_OPTIONS.map((opt) => (
             <option key={opt.key} value={opt.key}>
@@ -160,7 +160,7 @@ export const QuickPosDispatchBar: React.FC<QuickPosDispatchBarProps> = ({
           step="any"
           value={quantity}
           onChange={(e) => setQuantity(e.target.value)}
-          className="w-full min-w-0 px-2.5 py-2 sm:py-1.5 text-xs font-mono tabular-nums text-right bg-slate-50 border border-slate-300 rounded-md focus:outline-none focus:bg-white focus:border-slate-900"
+          className="w-full min-w-0 px-2.5 py-2 sm:py-1.5 text-xs font-mono tabular-nums text-right bg-slate-50 border border-slate-300 rounded-md focus:outline-none focus:bg-white focus:border-[#12304a]"
         />
       </div>
 
@@ -175,7 +175,7 @@ export const QuickPosDispatchBar: React.FC<QuickPosDispatchBarProps> = ({
           value={customUnitCost}
           onChange={(e) => setCustomUnitCost(e.target.value)}
           placeholder="0.00"
-          className="w-full min-w-0 px-2.5 py-2 sm:py-1.5 text-xs font-mono tabular-nums text-right bg-slate-50 border border-slate-300 rounded-md focus:outline-none focus:bg-white focus:border-slate-900"
+          className="w-full min-w-0 px-2.5 py-2 sm:py-1.5 text-xs font-mono tabular-nums text-right bg-slate-50 border border-slate-300 rounded-md focus:outline-none focus:bg-white focus:border-[#12304a]"
         />
       </div>
 
@@ -189,7 +189,7 @@ export const QuickPosDispatchBar: React.FC<QuickPosDispatchBarProps> = ({
         <button
           type="submit"
           disabled={!selectedProduct}
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 sm:py-1.5 text-xs font-semibold text-white bg-slate-900 rounded-md hover:bg-slate-800 disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 sm:py-1.5 text-xs font-semibold text-white bg-[#12304a] rounded-md hover:bg-[#0d2438] disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
         >
           <ArrowDownToLine className="w-3.5 h-3.5" />
           <span>Autocompletar</span>

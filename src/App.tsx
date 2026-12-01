@@ -17,7 +17,7 @@ import { MonthlyReportView } from './components/MonthlyReportView';
 import { InventoryModuleView } from './components/InventoryModuleView';
 import { QuickPosDispatchBar } from './components/QuickPosDispatchBar';
 import { LoginPage } from './components/LoginPage';
-import { PlanillaLogo } from './components/PlanillaLogo';
+import { PlanillaIcon, PlanillaLogo } from './components/PlanillaLogo';
 import { SettingsView } from './components/SettingsView';
 import { LicensePanel } from './components/LicensePanel';
 import {
@@ -666,22 +666,24 @@ export default function App() {
   if (dataLoadError && sessionUser && !dataLoaded) return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-white border border-red-200 p-7 text-center space-y-4">
-        <h1 className="text-xl font-bold">No se pudo leer la base SQLite local</h1>
+        <PlanillaLogo className="h-8 w-auto mx-auto" />
+        <h1 className="text-xl font-bold text-[#12304a]">No se pudo leer la base SQLite local</h1>
         <p className="text-sm text-slate-600">{dataLoadError}</p>
         <p className="text-xs text-slate-500">No se abrirá la aplicación con valores iniciales ni datos de demostración.</p>
-        <button type="button" onClick={() => window.location.reload()} className="inline-flex w-full justify-center px-4 py-3 bg-slate-900 text-white text-sm font-semibold rounded-md">Reintentar lectura</button>
+        <button type="button" onClick={() => window.location.reload()} className="inline-flex w-full justify-center px-4 py-3 bg-[#12304a] text-white text-sm font-semibold rounded-md">Reintentar lectura</button>
         <button type="button" onClick={handleLogout} className="text-sm text-slate-600 underline">Cerrar sesión</button>
       </div>
     </div>
   );
-  if (sessionUser && !licenseChecked) return <div className="min-h-screen flex items-center justify-center text-sm text-slate-600">Verificando prueba/licencia local...</div>;
+  if (sessionUser && !licenseChecked) return <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-3 text-sm text-slate-600"><PlanillaIcon className="w-11 h-11 rounded-lg" /><span>Verificando prueba/licencia local...</span></div>;
   if (sessionUser && licenseError) return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-white border border-amber-200 p-7 text-center space-y-4">
-        <h1 className="text-xl font-bold">No se pudo verificar la licencia</h1>
+        <PlanillaLogo className="h-8 w-auto mx-auto" />
+        <h1 className="text-xl font-bold text-[#12304a]">No se pudo verificar la licencia</h1>
         <p className="text-sm text-slate-600">{licenseError}</p>
         <p className="text-xs text-slate-500">Por seguridad, Planilla no abrirá los módulos hasta confirmar el estado de la prueba o licencia. Sus datos SQLite permanecen en este equipo.</p>
-        <button type="button" onClick={() => window.location.reload()} className="inline-flex w-full justify-center px-4 py-3 bg-slate-900 text-white text-sm font-semibold rounded-md">Reintentar verificación</button>
+        <button type="button" onClick={() => window.location.reload()} className="inline-flex w-full justify-center px-4 py-3 bg-[#12304a] text-white text-sm font-semibold rounded-md">Reintentar verificación</button>
         <button type="button" onClick={handleLogout} className="text-sm text-slate-600 underline">Cerrar sesión</button>
       </div>
     </div>
@@ -689,10 +691,11 @@ export default function App() {
   if (licenseInfo?.expired) return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-white border border-slate-200 p-7 text-center space-y-4">
-        <h1 className="text-xl font-bold">Prueba de Planilla Art.177 finalizada</h1>
+        <PlanillaLogo className="h-8 w-auto mx-auto" />
+        <h1 className="text-xl font-bold text-[#12304a]">Prueba de Planilla Art.177 finalizada</h1>
         <p className="text-sm text-slate-600">La prueba de 5 días ha vencido. Sus datos permanecen en esta computadora, dentro de SQLite local.</p>
         <LicensePanel />
-        <a href="https://crm-sicoven.vercel.app/" target="_blank" rel="noreferrer" className="inline-flex w-full justify-center px-4 py-3 bg-slate-900 text-white text-sm font-semibold rounded-md">VER PLANES</a>
+        <a href="https://crm-sicoven.vercel.app/" target="_blank" rel="noreferrer" className="inline-flex w-full justify-center px-4 py-3 bg-[#12304a] text-white text-sm font-semibold rounded-md">VER PLANES</a>
         <button type="button" disabled={expiredBackupBusy} onClick={async () => {
           setExpiredBackupBusy(true);
           setExpiredBackupError(null);
@@ -723,8 +726,8 @@ export default function App() {
       {/* Top Navigation Bar — responsive with strict 3-zone desktop contract */}
       <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3">
         <div className="flex items-center justify-between gap-4 lg:gap-8">
-          <button type="button" onClick={() => navigateTo('editor')} className="shrink-0 focus-visible:outline-2 focus-visible:outline-slate-900" aria-label="Ir a Planilla Oficial">
-            <PlanillaLogo className="h-10 w-auto max-w-[220px]" />
+          <button type="button" onClick={() => navigateTo('editor')} className="shrink-0 focus-visible:outline-2 focus-visible:outline-[#1e6da4]" aria-label="Ir a Planilla Oficial">
+            <PlanillaLogo className="h-9 sm:h-10 w-auto max-w-[240px]" />
           </button>
 
           <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-600">
@@ -733,8 +736,8 @@ export default function App() {
               onClick={() => navigateTo('editor')}
               className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${
                 activeView === 'editor'
-                  ? 'text-slate-950 border-slate-950'
-                  : 'border-transparent hover:text-slate-950'
+                  ? 'text-[#12304a] border-[#12304a]'
+                  : 'border-transparent hover:text-[#12304a]'
               }`}
             >
               Planilla Oficial
@@ -744,8 +747,8 @@ export default function App() {
               onClick={() => navigateTo('inventory')}
               className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${
                 activeView === 'inventory'
-                  ? 'text-slate-950 border-slate-950'
-                  : 'border-transparent hover:text-slate-950'
+                  ? 'text-[#12304a] border-[#12304a]'
+                  : 'border-transparent hover:text-[#12304a]'
               }`}
             >
               Inventario POS
@@ -756,20 +759,20 @@ export default function App() {
               onClick={() => navigateTo('history')}
               className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${
                 activeView === 'history'
-                  ? 'text-slate-950 border-slate-950'
-                  : 'border-transparent hover:text-slate-950'
+                  ? 'text-[#12304a] border-[#12304a]'
+                  : 'border-transparent hover:text-[#12304a]'
               }`}
             >
               Historial
             </button>
-            <button type="button" onClick={() => navigateTo('monthly')} className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${activeView === 'monthly' ? 'text-slate-950 border-slate-950' : 'border-transparent hover:text-slate-950'}`}>Reporte Mensual</button>
+            <button type="button" onClick={() => navigateTo('monthly')} className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${activeView === 'monthly' ? 'text-[#12304a] border-[#12304a]' : 'border-transparent hover:text-[#12304a]'}`}>Reporte Mensual</button>
             <button
               type="button"
               onClick={() => navigateTo('settings')}
               className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${
                 activeView === 'settings'
-                  ? 'text-slate-950 border-slate-950'
-                  : 'border-transparent hover:text-slate-950'
+                  ? 'text-[#12304a] border-[#12304a]'
+                  : 'border-transparent hover:text-[#12304a]'
               }`}
             >
               Configuración
@@ -781,7 +784,7 @@ export default function App() {
               type="button"
               onClick={handleLogout}
               title="Cerrar sesión"
-              className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-600 hover:text-slate-950 transition-colors whitespace-nowrap shrink-0"
+              className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-600 hover:text-[#12304a] transition-colors whitespace-nowrap shrink-0"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Salir</span>
@@ -790,7 +793,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleExportPdf}
-              className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-md hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 text-xs font-semibold text-white bg-[#12304a] rounded-md hover:bg-[#0d2438] transition-colors whitespace-nowrap shrink-0"
             >
               <FileDown className="w-4 h-4" />
               <span>Exportar PDF</span>
@@ -816,7 +819,7 @@ export default function App() {
               onClick={() => navigateTo('editor')}
               className={`px-3 py-2.5 rounded-md text-left border ${
                 activeView === 'editor'
-                  ? 'bg-slate-900 text-white border-slate-900'
+                  ? 'bg-[#12304a] text-white border-[#12304a]'
                   : 'bg-slate-50 text-slate-700 border-slate-200'
               }`}
             >
@@ -827,7 +830,7 @@ export default function App() {
               onClick={() => navigateTo('inventory')}
               className={`px-3 py-2.5 rounded-md text-left border ${
                 activeView === 'inventory'
-                  ? 'bg-slate-900 text-white border-slate-900'
+                  ? 'bg-[#12304a] text-white border-[#12304a]'
                   : 'bg-slate-50 text-slate-700 border-slate-200'
               }`}
             >
@@ -839,7 +842,7 @@ export default function App() {
               onClick={() => navigateTo('history')}
               className={`px-3 py-2.5 rounded-md text-left border ${
                 activeView === 'history'
-                  ? 'bg-slate-900 text-white border-slate-900'
+                  ? 'bg-[#12304a] text-white border-[#12304a]'
                   : 'bg-slate-50 text-slate-700 border-slate-200'
               }`}
             >
@@ -847,10 +850,21 @@ export default function App() {
             </button>
             <button
               type="button"
+              onClick={() => navigateTo('monthly')}
+              className={`px-3 py-2.5 rounded-md text-left border ${
+                activeView === 'monthly'
+                  ? 'bg-[#12304a] text-white border-[#12304a]'
+                  : 'bg-slate-50 text-slate-700 border-slate-200'
+              }`}
+            >
+              Reporte Mensual
+            </button>
+            <button
+              type="button"
               onClick={() => navigateTo('settings')}
               className={`px-3 py-2.5 rounded-md text-left border ${
                 activeView === 'settings'
-                  ? 'bg-slate-900 text-white border-slate-900'
+                  ? 'bg-[#12304a] text-white border-[#12304a]'
                   : 'bg-slate-50 text-slate-700 border-slate-200'
               }`}
             >
@@ -862,7 +876,7 @@ export default function App() {
                 setMobileMenuOpen(false);
                 handleLogout();
               }}
-              className="px-3 py-2.5 rounded-md text-left border bg-white text-slate-600 border-slate-200 hover:text-slate-950"
+              className="px-3 py-2.5 rounded-md text-left border bg-white text-slate-600 border-slate-200 hover:text-[#12304a]"
             >
               Cerrar sesión
             </button>
@@ -931,7 +945,7 @@ export default function App() {
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Filtrar código o descripción..."
                     aria-label="Filtrar artículos por código o descripción"
-                    className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-slate-900"
+                    className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#12304a]"
                   />
                 </div>
               </div>
@@ -950,7 +964,7 @@ export default function App() {
                         className={`px-2.5 py-1 text-xs font-medium rounded-sm transition-colors whitespace-nowrap ${
                           costBasis === 'precio_costo'
                             ? 'bg-white text-slate-950 shadow-xs'
-                            : 'text-slate-600 hover:text-slate-950'
+                            : 'text-slate-600 hover:text-[#12304a]'
                         }`}
                       >
                         Precio de Costo
@@ -961,7 +975,7 @@ export default function App() {
                         className={`px-2.5 py-1 text-xs font-medium rounded-sm transition-colors whitespace-nowrap ${
                           costBasis === 'cpp'
                             ? 'bg-white text-slate-950 shadow-xs'
-                            : 'text-slate-600 hover:text-slate-950'
+                            : 'text-slate-600 hover:text-[#12304a]'
                         }`}
                       >
                         CPP
@@ -974,7 +988,7 @@ export default function App() {
                       type="checkbox"
                       checked={autoCalculate}
                       onChange={(e) => setAutoCalculate(e.target.checked)}
-                      className="rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+                      className="rounded border-slate-300 text-[#12304a] focus:ring-[#12304a]"
                     />
                     <span>Cálculo automático</span>
                   </label>
@@ -989,7 +1003,7 @@ export default function App() {
                           includeTotalsRow: e.target.checked,
                         }))
                       }
-                      className="rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+                      className="rounded border-slate-300 text-[#12304a] focus:ring-[#12304a]"
                     />
                     <span>Incluir fila TOTALES</span>
                   </label>
@@ -1004,7 +1018,7 @@ export default function App() {
                           padBlankRows: e.target.checked,
                         }))
                       }
-                      className="rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+                      className="rounded border-slate-300 text-[#12304a] focus:ring-[#12304a]"
                     />
                     <span>Completar 27 filas</span>
                   </label>
@@ -1036,7 +1050,7 @@ export default function App() {
             {feedback && (
               <div
                 role="status"
-                className="px-4 py-2 bg-slate-900 text-white text-xs font-medium flex items-center justify-between"
+                className="px-4 py-2 bg-[#12304a] text-white text-xs font-medium flex items-center justify-between"
               >
                 <span>{feedback}</span>
               </div>
@@ -1120,6 +1134,14 @@ export default function App() {
           </>
         )}
       </main>
+      <footer className="mt-auto bg-[#12304a] border-t border-[#0d2438] text-slate-200 px-4 sm:px-6 py-4">
+        <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+          <PlanillaLogo dark className="h-7 w-auto max-w-[220px]" />
+          <p className="text-xs text-[#a9bbcb] text-center sm:text-right">
+            Control de Entradas y Salidas de Inventarios · Artículo 177 Reglamento de la Ley de ISLR
+          </p>
+        </div>
+      </footer>
     </div>
   );
 }

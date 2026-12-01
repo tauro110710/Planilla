@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, RefreshCw, ShieldCheck, KeyRound, ExternalLink } from 'lucide-react';
+import { CheckCircle2, RefreshCw, KeyRound, ExternalLink } from 'lucide-react';
+import { PlanillaIcon } from './PlanillaLogo';
 
 type LicenseStatus = {
   state?: string;
@@ -64,7 +65,7 @@ export function LicensePanel() {
   return (
     <section className="bg-white border border-slate-200 rounded-lg p-4 sm:p-5 space-y-4">
       <div className="flex items-start gap-3">
-        <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center shrink-0"><ShieldCheck className="w-5 h-5 text-slate-800"/></div>
+        <PlanillaIcon className="w-11 h-11 rounded-lg shrink-0" />
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-bold text-slate-900">Licencia de Planilla Art.177</h2>
           <p className="text-xs text-slate-600 mt-1">{statusLabels[current] || (current === 'loading' ? 'Verificando estado…' : current)}</p>
@@ -76,9 +77,9 @@ export function LicensePanel() {
       </div>
       <div className="grid sm:grid-cols-[1fr_auto] gap-2">
         <input value={key} onChange={e => setKey(e.target.value.toUpperCase())} maxLength={120} placeholder="Introduce tu clave de licencia" aria-label="Clave de licencia" className="w-full min-w-0 px-3 py-2 text-sm border border-slate-300 rounded-md font-mono"/>
-        <button type="button" onClick={() => void activate()} disabled={busy || !key.trim()} className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-slate-900 text-white text-sm font-semibold rounded-md disabled:opacity-50"><KeyRound className="w-4 h-4"/>{busy ? 'Validando…' : 'Activar licencia'}</button>
+        <button type="button" onClick={() => void activate()} disabled={busy || !key.trim()} className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#12304a] text-white text-sm font-semibold rounded-md disabled:opacity-50"><KeyRound className="w-4 h-4"/>{busy ? 'Validando…' : 'Activar licencia'}</button>
       </div>
-      <button type="button" onClick={() => window.planillaDesktop?.licenseOpenPlans()} className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 underline"><ExternalLink className="w-3.5 h-3.5"/>Ver planes y comprar</button>
+      <button type="button" onClick={() => window.planillaDesktop?.licenseOpenPlans()} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1e6da4] hover:text-[#12304a] underline"><ExternalLink className="w-3.5 h-3.5"/>Ver planes y comprar</button>
       {notice && <p role="status" className="text-xs text-emerald-700 flex items-center gap-1"><CheckCircle2 className="w-4 h-4"/>{notice}</p>}
       {activated && <button type="button" onClick={() => window.location.reload()} className="w-full px-4 py-2 bg-emerald-700 text-white text-sm font-semibold rounded-md">Continuar con Planilla</button>}
       {error && <p role="alert" className="text-xs text-red-700">{error}</p>}

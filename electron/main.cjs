@@ -31,6 +31,17 @@ if (!app.requestSingleInstanceLock()) {
   });
 }
 
+function resolveAppIcon() {
+  const distFile = process.platform === 'win32' ? 'planilla-icon.ico' : 'planilla-icon.png';
+  const buildFile = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
+  const candidates = [
+    path.join(__dirname, '..', 'dist', distFile),
+    path.join(__dirname, '..', 'public', distFile),
+    path.join(__dirname, '..', 'build-resources', buildFile),
+  ];
+  return candidates.find((candidate) => fs.existsSync(candidate)) || candidates[0];
+}
+
 function createMainWindow() {
   mainWindow = new BrowserWindow({
     title: PRODUCT_NAME,
@@ -41,7 +52,7 @@ function createMainWindow() {
     autoHideMenuBar: true,
     show: false,
     backgroundColor: '#f8fafc',
-    icon: path.join(__dirname, '..', 'dist', 'planilla-icon.svg'),
+    icon: resolveAppIcon(),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,

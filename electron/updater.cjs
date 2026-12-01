@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, dialog, shell } = require('electron');
+const { app, dialog, nativeImage, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -80,7 +80,14 @@ async function downloadAsset(asset, target) {
 async function promptInstall(release) {
   if (dismissedThisSession || !downloadedInstaller) return;
   dismissedThisSession = true;
+  const iconCandidate = [
+    path.join(__dirname, '..', 'dist', 'planilla-icon.png'),
+    path.join(__dirname, '..', 'public', 'planilla-icon.png'),
+    path.join(__dirname, '..', 'build-resources', 'icon.png'),
+  ].find((p) => fs.existsSync(p));
+  const dialogIcon = iconCandidate ? nativeImage.createFromPath(iconCandidate) : undefined;
   const choice = await dialog.showMessageBox({
+    ...(dialogIcon && !dialogIcon.isEmpty() ? { icon: dialogIcon } : {}),
     type: 'info', title: PRODUCT, message: 'La actualización ' + release.tag_name + ' está lista.',
     detail: 'El instalador se descargó en segundo plano. Puedes instalarla ahora o dejarlo para más tarde. Tus datos locales SQLite se conservarán.',
     buttons: ['Instalar ahora', 'Recordar más tarde'], defaultId: 1, cancelId: 1, noLink: true

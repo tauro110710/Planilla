@@ -4,6 +4,11 @@
   --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-sans: "DM Sans", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --color-brand-navy: #12304a;
+  --color-brand-navy-hover: #0d2438;
+  --color-brand-blue: #1e6da4;
+  --color-brand-sky: #7db9de;
+  --color-brand-amber: #f2a33a;
 }
 
 @layer base {
@@ -15,10 +20,20 @@
 
   body {
     font-family: var(--font-sans);
+    background-color: #f8fafc;
+    color: #0f172a;
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid #1e6da4;
+    outline-offset: 2px;
   }
 }
 

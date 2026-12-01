@@ -420,7 +420,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                   setShowNewForm(true);
                 }
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-slate-900 rounded-md hover:bg-slate-800 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#12304a] rounded-md hover:bg-[#0d2438] transition-colors whitespace-nowrap"
             >
               <PackagePlus className="w-4 h-4" />
               <span>Nuevo Producto</span>
@@ -459,7 +459,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                   value={formCodigo}
                   onChange={(e) => setFormCodigo(e.target.value)}
                   placeholder="LUB-01"
-                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:border-slate-900"
+                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-300 rounded-md focus:outline-none focus:border-[#12304a]"
                 />
               </div>
 
@@ -472,7 +472,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                   value={formDesc}
                   onChange={(e) => setFormDesc(e.target.value)}
                   placeholder="Ej. Aceite 20W50 Mineral"
-                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:border-slate-900"
+                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:border-[#12304a]"
                 />
               </div>
 
@@ -483,7 +483,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                 <select
                   value={formCat}
                   onChange={(e) => setFormCat(e.target.value as ProductCategory)}
-                  className="w-full px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:border-slate-900"
+                  className="w-full px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:border-[#12304a]"
                 >
                   {CATEGORIES.map((c) => (
                     <option key={c} value={c}>
@@ -502,7 +502,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                   inputMode="decimal"
                   value={formStock}
                   onChange={(e) => setFormStock(e.target.value)}
-                  className="w-full px-2 py-1.5 text-xs font-mono text-right bg-white border border-slate-300 rounded-md focus:outline-none focus:border-slate-900"
+                  className="w-full px-2 py-1.5 text-xs font-mono text-right bg-white border border-slate-300 rounded-md focus:outline-none focus:border-[#12304a]"
                 />
               </div>
 
@@ -516,7 +516,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                   value={formCosto}
                   onChange={(e) => setFormCosto(e.target.value)}
                   placeholder="0,00"
-                  className="w-full px-2 py-1.5 text-xs font-mono text-right bg-white border border-slate-300 rounded-md focus:outline-none focus:border-slate-900"
+                  className="w-full px-2 py-1.5 text-xs font-mono text-right bg-white border border-slate-300 rounded-md focus:outline-none focus:border-[#12304a]"
                 />
               </div>
 
@@ -530,7 +530,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                   value={formVenta}
                   onChange={(e) => setFormVenta(e.target.value)}
                   placeholder="0,00"
-                  className="w-full px-2 py-1.5 text-xs font-mono text-right bg-white border border-slate-300 rounded-md focus:outline-none focus:border-slate-900"
+                  className="w-full px-2 py-1.5 text-xs font-mono text-right bg-white border border-slate-300 rounded-md focus:outline-none focus:border-[#12304a]"
                 />
               </div>
             </div>
@@ -547,7 +547,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
               </button>
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-slate-900 rounded-md hover:bg-slate-800"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-[#12304a] rounded-md hover:bg-[#0d2438]"
               >
                 <Check className="w-3.5 h-3.5" />
                 <span>{editingId ? 'Guardar Cambios' : 'Agregar al Catálogo'}</span>
@@ -593,7 +593,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                   inputMode="decimal"
                   value={entryUnits}
                   onChange={(e) => setEntryUnits(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs font-mono text-right bg-white border border-slate-300 rounded-md focus:outline-none focus:border-slate-900"
+                  className="w-full px-2.5 py-1.5 text-xs font-mono text-right bg-white border border-slate-300 rounded-md focus:outline-none focus:border-[#12304a]"
                 />
               </div>
 
@@ -606,7 +606,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                   inputMode="decimal"
                   value={entryCost}
                   onChange={(e) => setEntryCost(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs font-mono text-right bg-white border border-slate-300 rounded-md focus:outline-none focus:border-slate-900"
+                  className="w-full px-2.5 py-1.5 text-xs font-mono text-right bg-white border border-slate-300 rounded-md focus:outline-none focus:border-[#12304a]"
                 />
               </div>
 
@@ -619,14 +619,14 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                   value={entryNote}
                   onChange={(e) => setEntryNote(e.target.value)}
                   placeholder="Ej. Compra Fact. 00412"
-                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:border-slate-900"
+                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:border-[#12304a]"
                 />
               </div>
 
               <div className="sm:col-span-2 flex justify-end">
                 <button
                   type="submit"
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-slate-900 rounded-md hover:bg-slate-800 whitespace-nowrap"
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#12304a] rounded-md hover:bg-[#0d2438] whitespace-nowrap"
                 >
                   <Check className="w-3.5 h-3.5" />
                   <span>Guardar</span>
@@ -662,7 +662,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar producto o código..."
-              className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-md focus:outline-none focus:bg-white focus:border-slate-900"
+              className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-md focus:outline-none focus:bg-white focus:border-[#12304a]"
             />
           </div>
         </div>
@@ -680,7 +680,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowNewForm(true)}
-                className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-md hover:bg-slate-800"
+                className="px-4 py-2 text-xs font-semibold text-white bg-[#12304a] rounded-md hover:bg-[#0d2438]"
               >
                 Registrar Primer Producto
               </button>
@@ -795,7 +795,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                             <button
                               type="button"
                               onClick={() => addToQueue(product)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-white bg-slate-900 rounded-sm hover:bg-slate-800 transition-colors"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-white bg-[#12304a] rounded-sm hover:bg-[#0d2438] transition-colors"
                             >
                               <Plus className="w-3 h-3" />
                               <span>Seleccionar</span>
@@ -895,7 +895,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                   onClick={() => setTargetSection(sec.key)}
                   className={`px-2.5 py-2 text-[11px] font-semibold rounded-md border text-left transition-colors ${
                     active
-                      ? 'bg-slate-900 text-white border-slate-900'
+                      ? 'bg-[#12304a] text-white border-[#12304a]'
                       : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                   }`}
                 >
@@ -972,7 +972,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                             quantity: Number.isFinite(val) && val >= 0 ? val : 0,
                           });
                         }}
-                        className="w-full px-2 py-1 text-xs font-mono tabular-nums text-right border border-slate-300 rounded-sm focus:outline-none focus:border-slate-900"
+                        className="w-full px-2 py-1 text-xs font-mono tabular-nums text-right border border-slate-300 rounded-sm focus:outline-none focus:border-[#12304a]"
                       />
                     </div>
                     <div>
@@ -990,7 +990,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
                             unitCost: Number.isFinite(val) && val >= 0 ? val : 0,
                           });
                         }}
-                        className="w-full px-2 py-1 text-xs font-mono tabular-nums text-right border border-slate-300 rounded-sm focus:outline-none focus:border-slate-900"
+                        className="w-full px-2 py-1 text-xs font-mono tabular-nums text-right border border-slate-300 rounded-sm focus:outline-none focus:border-[#12304a]"
                       />
                     </div>
                     <div className="text-right pb-1">
@@ -1013,7 +1013,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
               type="checkbox"
               checked={mergeByProduct}
               onChange={(e) => setMergeByProduct(e.target.checked)}
-              className="mt-0.5 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+              className="mt-0.5 rounded border-slate-300 text-[#12304a] focus:ring-[#12304a]"
             />
             <span>
               Si el producto ya está en la planilla, completar su misma fila y recalcular el
@@ -1026,7 +1026,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
               type="checkbox"
               checked={updateCatalogStock}
               onChange={(e) => setUpdateCatalogStock(e.target.checked)}
-              className="mt-0.5 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+              className="mt-0.5 rounded border-slate-300 text-[#12304a] focus:ring-[#12304a]"
             />
             <span>Actualizar stock y entradas del inventario POS automáticamente</span>
           </label>
@@ -1045,7 +1045,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
             type="button"
             disabled={queueResolved.length === 0}
             onClick={handleSubmitDispatch}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-slate-900 rounded-md hover:bg-slate-800 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#12304a] rounded-md hover:bg-[#0d2438] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
           >
             <span>
               Enviar a {currentSectionMeta?.shortLabel} en Planilla

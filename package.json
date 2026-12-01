@@ -41,7 +41,8 @@
     "productName": "Planilla Art.177",
     "asar": true,
     "directories": {
-      "output": "release"
+      "output": "release",
+      "buildResources": "build-resources"
     },
     "files": [
       "dist/**/*",
@@ -64,7 +65,8 @@
       ],
       "executableName": "Planilla Art.177",
       "artifactName": "Planilla-Art177-Setup-v${version}.${ext}",
-      "requestedExecutionLevel": "asInvoker"
+      "requestedExecutionLevel": "asInvoker",
+      "icon": "build-resources/icon.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -75,9 +77,19 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Planilla Art.177",
       "uninstallDisplayName": "Planilla Art.177",
-      "deleteAppDataOnUninstall": false
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build-resources/icon.ico",
+      "uninstallerIcon": "build-resources/icon.ico",
+      "installerHeaderIcon": "build-resources/icon.ico"
     },
-    "npmRebuild": false
+    "npmRebuild": false,
+    "icon": "build-resources/icon.png",
+    "mac": {
+      "icon": "build-resources/icon.png"
+    },
+    "linux": {
+      "icon": "build-resources/icon.png"
+    }
   },
   "trustedDependencies": [
     "electron",
