@@ -84,9 +84,14 @@ export default function App() {
   const [expiredBackupBusy, setExpiredBackupBusy] = useState(false);
   const [expiredBackupError, setExpiredBackupError] = useState<string | null>(null);
 
-  const readStored = (value: unknown, fallback: unknown) => {
+  const readStored = <T,>(value: unknown, fallback: T): T => {
     if (typeof value !== 'string') return fallback;
-    try { return JSON.parse(value); } catch { return fallback; }
+    try {
+      const parsed = JSON.parse(value);
+      return parsed === null || parsed === undefined ? fallback : (parsed as T);
+    } catch {
+      return fallback;
+    }
   };
   const writeLocalDbState = async (key: string, value: unknown) => {
     if (!window.planillaDesktop) throw new Error('Backend local integrado no disponible.');
@@ -103,25 +108,57 @@ export default function App() {
   };
 
   useEffect(() => {
-    window.planillaDesktop?.authSession().then(data => {
-      if (data.authenticated && data.user?.username) setSessionUser(data.user.username);
+    if (!window.planillaDesktop) {
+      setAuthChecked(true);
+      return;
+    }
+    window.planillaDesktop.authSession().then(data => {
+      if (data?.authenticated && data.user?.username) setSessionUser(data.user.username);
     }).catch(() => {}).finally(() => setAuthChecked(true));
   }, []);
 
   useEffect(() => {
     if (!sessionUser) { setDataLoaded(false); return; }
     let cancelled = false;
-    window.planillaDesktop!.dataLoad().then(data => {
+    if (!window.planillaDesktop) {
+      setDataLoadError('Backend local integrado no disponible.');
+      return;
+    }
+    window.planillaDesktop.dataLoad().then(data => {
       if (cancelled) return;
-      const state = data.state || {};
-      const settings = readStored(state.company_settings, { empresa: '', rif: '' }) as CompanySettings;
+      const state = data?.state || {};
+      const rawSettings = readStored<Partial<CompanySettings>>(state.company_settings, {});
+      const settings: CompanySettings = {
+        empresa: typeof rawSettings?.empresa === 'string' ? rawSettings.empresa : '',
+        rif: typeof rawSettings?.rif === 'string' ? rawSettings.rif : '',
+      };
       setCompanySettings(settings);
-      setDoc(readStored(state.draft, createEmptyDocument(settings)) as PlanillaDocument);
-      setSavedDocs(readStored(state.history, []) as PlanillaDocument[]);
-      setProducts(readStored(state.inventory, []) as InventoryProduct[]);
-      setCostBasis(readStored(state.cost_basis, 'cpp') as CostBasis);
-      setAutoCalculate(readStored(state.auto_calculate, true) as boolean);
-      setExportOptions(readStored(state.export_options, { includeTotalsRow: true, padBlankRows: true, minRowsPerSheet: 27 }) as ExportOptions);
+      const fallbackDoc = createEmptyDocument(settings);
+      const rawDraft = readStored<Partial<PlanillaDocument>>(state.draft, {});
+      const normalizedDoc: PlanillaDocument = {
+        ...fallbackDoc,
+        ...(rawDraft && typeof rawDraft === 'object' ? rawDraft : {}),
+        header: {
+          ...fallbackDoc.header,
+          ...(rawDraft?.header && typeof rawDraft.header === 'object' ? rawDraft.header : {}),
+        },
+        rows: Array.isArray(rawDraft?.rows) && rawDraft.rows.length > 0 ? rawDraft.rows : fallbackDoc.rows,
+      };
+      setDoc(normalizedDoc);
+      const rawHistory = readStored<unknown>(state.history, []);
+      setSavedDocs(Array.isArray(rawHistory) ? (rawHistory as PlanillaDocument[]) : []);
+      const rawInventory = readStored<unknown>(state.inventory, []);
+      setProducts(Array.isArray(rawInventory) ? (rawInventory as InventoryProduct[]) : []);
+      const rawCostBasis = readStored<unknown>(state.cost_basis, 'cpp');
+      setCostBasis(rawCostBasis === 'precio_costo' ? 'precio_costo' : 'cpp');
+      const rawAutoCalc = readStored<unknown>(state.auto_calculate, true);
+      setAutoCalculate(typeof rawAutoCalc === 'boolean' ? rawAutoCalc : true);
+      const rawExportOpts = readStored<Partial<ExportOptions>>(state.export_options, {});
+      setExportOptions({
+        includeTotalsRow: typeof rawExportOpts?.includeTotalsRow === 'boolean' ? rawExportOpts.includeTotalsRow : true,
+        padBlankRows: typeof rawExportOpts?.padBlankRows === 'boolean' ? rawExportOpts.padBlankRows : true,
+        minRowsPerSheet: typeof rawExportOpts?.minRowsPerSheet === 'number' ? rawExportOpts.minRowsPerSheet : 27,
+      });
       setDataLoaded(true);
     }).catch(error => { if (!cancelled) setDataLoadError(error instanceof Error ? error.message : 'Error leyendo SQLite local.'); });
     return () => { cancelled = true; };
@@ -145,7 +182,12 @@ export default function App() {
     let cancelled = false;
     setLicenseChecked(false);
     setLicenseError(null);
-    window.planillaDesktop!.licenseStatus()
+    if (!window.planillaDesktop) {
+      setLicenseError('Backend local integrado no disponible.');
+      setLicenseChecked(true);
+      return;
+    }
+    window.planillaDesktop.licenseStatus()
       .then(data => {
         if (typeof data.blocked !== 'boolean' || typeof data.state !== 'string') throw new Error('Respuesta de licencia inválida.');
         const remainingDays = typeof data.remainingMs === 'number' ? Math.ceil(Math.max(0, data.remainingMs) / 86400000) : 0;
