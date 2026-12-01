@@ -108,6 +108,15 @@ jobs:
           }
       - name: Build Windows desktop installer (NSIS)
         run: node ./node_modules/electron-builder/cli.js --win nsis --x64 --publish never
+      - name: Verify packaged local Node/tsx runtime
+        shell: pwsh
+        run: |
+          $appAsar = "release/win-unpacked/resources/app.asar"
+          $tsxCli = "release/win-unpacked/resources/app.asar.unpacked/node_modules/tsx/dist/cli.mjs"
+          if (!(Test-Path $appAsar)) { throw "Electron ASAR application archive was not generated." }
+          if (!(Test-Path $tsxCli)) { throw "Local TSX server runtime is not unpacked for packaged execution." }
+          Write-Host "Electron embedded Node runtime: present"
+          Write-Host "Unpacked TSX CLI: $tsxCli"
       - name: Verify installer output
         shell: pwsh
         run: |
