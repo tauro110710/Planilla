@@ -4,20 +4,18 @@
   "version": "1.0.2",
   "type": "module",
   "scripts": {
-    "dev": "tsx server.ts",
-    "start": "tsx server.ts",
+    "dev": "node scripts/dev-electron.cjs",
+    "start": "electron .",
     "build": "vite build",
     "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
     "lint": "tsc --noEmit",
     "build:installer": "node ./node_modules/electron-builder/cli.js --win nsis --x64 --publish never"
   },
-  "dependencies": {
+  "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
-    "dotenv": "^17.2.3",
     "exceljs": "^4.4.0",
-    "express": "^4.21.2",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
     "lucide-react": "^0.546.0",
@@ -25,19 +23,13 @@
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "vite": "^8.3.0",
-    "cookie-parser": "^1.4.7"
-  },
-  "devDependencies": {
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
     "esbuild": "^0.25.0",
     "tailwindcss": "^4.3.3",
-    "tsx": "^4.21.0",
     "typescript": "^7.0.2",
-    "@types/express": "^4.17.21",
-    "@types/cookie-parser": "^1.4.8",
     "electron": "45.5.0",
     "electron-builder": "26.16.1"
   },
@@ -47,25 +39,19 @@
   "build": {
     "appId": "com.sicoven.planillaart177",
     "productName": "Planilla Art.177",
-    "asar": false,
+    "asar": true,
     "directories": {
       "output": "release"
     },
     "files": [
       "dist/**/*",
-      "src/server/**/*",
-      "server.ts",
       "package.json",
       "electron/main.cjs",
-      "electron/updater.cjs",
-      "electron/licensing.cjs",
       "electron/preload.cjs",
-      "node_modules/**/*",
-      "!node_modules/electron/**/*",
-      "!node_modules/electron-builder/**/*",
-      "!node_modules/@electron/**/*",
-      "!node_modules/.cache/**/*",
-      "!node_modules/.bin/**/*"
+      "electron/local-db.cjs",
+      "electron/data-service.cjs",
+      "electron/updater.cjs",
+      "electron/licensing.cjs"
     ],
     "win": {
       "target": [

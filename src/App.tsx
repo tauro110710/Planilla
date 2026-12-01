@@ -88,14 +88,10 @@ export default function App() {
     try { return JSON.parse(value); } catch { return fallback; }
   };
   const writeLocalDbState = async (key: string, value: unknown) => {
+    if (!window.planillaDesktop) throw new Error('Backend local integrado no disponible.');
     const previous = localStateWriteQueues.get(key) ?? Promise.resolve();
     const current = previous.catch(() => undefined).then(async () => {
-      const response = await fetch('/api/auth/app-data/' + key, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ value }),
-      });
-      if (!response.ok) throw new Error('No se pudo guardar en SQLite local.');
+      await window.planillaDesktop!.dataSave(key, value);
     });
     localStateWriteQueues.set(key, current);
     try {
@@ -106,7 +102,7 @@ export default function App() {
   };
 
   useEffect(() => {
-    fetch('/api/auth/session').then(r => r.json()).then(data => {
+    window.planillaDesktop?.authSession().then(data => {
       if (data.authenticated && data.user?.username) setSessionUser(data.user.username);
     }).catch(() => {}).finally(() => setAuthChecked(true));
   }, []);
@@ -114,9 +110,7 @@ export default function App() {
   useEffect(() => {
     if (!sessionUser) { setDataLoaded(false); return; }
     let cancelled = false;
-    fetch('/api/auth/app-data').then(async response => {
-      if (!response.ok) throw new Error('No se pudo cargar la base SQLite local.');
-      const data = await response.json();
+    window.planillaDesktop!.dataLoad().then(data => {
       if (cancelled) return;
       const state = data.state || {};
       const settings = readStored(state.company_settings, { empresa: '', rif: '' }) as CompanySettings;
@@ -150,13 +144,12 @@ export default function App() {
     let cancelled = false;
     setLicenseChecked(false);
     setLicenseError(null);
-    fetch('/api/licensing/license-status')
-      .then(async response => {
-        if (!response.ok) throw new Error('No se pudo verificar el estado de licencia local.');
-        const data = await response.json();
+    window.planillaDesktop!.licenseStatus()
+      .then(data => {
         if (typeof data.blocked !== 'boolean' || typeof data.state !== 'string') throw new Error('Respuesta de licencia inválida.');
         const remainingDays = typeof data.remainingMs === 'number' ? Math.ceil(Math.max(0, data.remainingMs) / 86400000) : 0;
-        const normalized = { ...data, expired: data.blocked, remainingDays, expiresAt: data.trialExpiresAt || null, trialDays: 5 };
+        const licenseData = data as Record<string, any>;
+        const normalized = { ...licenseData, state: licenseData.state as string, blocked: licenseData.blocked as boolean, expired: licenseData.blocked as boolean, remainingDays, expiresAt: (licenseData.trialExpiresAt as string | undefined) || null, trialDays: 5 };
         if (!cancelled) setLicenseInfo(normalized);
       })
       .catch(error => {
@@ -650,21 +643,19 @@ export default function App() {
   const totals = useMemo(() => computePlanillaTotals(activeRows), [activeRows]);
 
   const handleLogin = async (username: string, password: string) => {
-    const response = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || 'Credenciales incorrectas.');
+    if (!window.planillaDesktop) throw new Error('Backend local integrado no disponible.');
+    const result = await window.planillaDesktop.authLogin({ username, password });
     setSessionUser(result.username);
   };
 
   const handleSetupAdmin = async (username: string, password: string) => {
-    const response = await fetch('/api/auth/setup-admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || 'No se pudo crear administrador.');
+    if (!window.planillaDesktop) throw new Error('Backend local integrado no disponible.');
+    const result = await window.planillaDesktop.authSetupAdmin({ username, password });
     setSessionUser(result.username);
   };
 
   const handleLogout = async () => {
-    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    await window.planillaDesktop?.authLogout().catch(() => {});
     setSessionUser(null);
     setDataLoaded(false);
   };
@@ -705,17 +696,10 @@ export default function App() {
           setExpiredBackupBusy(true);
           setExpiredBackupError(null);
           try {
-            const response = await fetch('/api/auth/backup/download');
-            if (!response.ok) throw new Error('No se pudo generar el respaldo. Verifique su sesión.');
-            const blob = await response.blob();
-            const url = URL.createObjectURL(blob);
-            const anchor = document.createElement('a');
-            anchor.href = url;
-            anchor.download = `Planilla-Art177-backup-${new Date().toISOString().slice(0,10)}.sqlite3`;
-            document.body.appendChild(anchor);
-            anchor.click();
-            anchor.remove();
-            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+            const result = await window.planillaDesktop?.dataBackup();
+            if (!result) throw new Error('Backend local integrado no disponible.');
+            if (result.canceled) setExpiredBackupError('Respaldo cancelado.');
+            else if (result.saved) setExpiredBackupError(null);
           } catch (error) {
             setExpiredBackupError(error instanceof Error ? error.message : 'Error descargando respaldo.');
           } finally {

@@ -178,9 +178,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             setIntegrityBusy(true);
             setIntegrityResult(null);
             try {
-              const response = await fetch('/api/auth/database/integrity');
-              const result = await response.json();
-              if (!response.ok) throw new Error(result.message || 'No se pudo verificar SQLite.');
+              const result = await window.planillaDesktop?.dataIntegrity();
+              if (!result) throw new Error('Backend local integrado no disponible.');
               setIntegrityResult(result);
             } catch (error) {
               setIntegrityResult({ ok: false, message: error instanceof Error ? error.message : 'Error de integridad.' });
@@ -208,17 +207,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               setBackupBusy(true);
               setBackupError(null);
               try {
-                const response = await fetch('/api/auth/backup/download');
-                if (!response.ok) throw new Error('El servidor no pudo generar el respaldo.');
-                const blob = await response.blob();
-                const url = URL.createObjectURL(blob);
-                const anchor = document.createElement('a');
-                anchor.href = url;
-                anchor.download = `Planilla177-backup-${new Date().toISOString().slice(0,10)}.sqlite3`;
-                document.body.appendChild(anchor);
-                anchor.click();
-                anchor.remove();
-                window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                const result = await window.planillaDesktop?.dataBackup();
+                if (!result) throw new Error('Backend local integrado no disponible.');
+                if (result.canceled) setBackupError('Respaldo cancelado.');
+                else if (result.saved) setBackupError(null);
               } catch (error) {
                 setBackupError(error instanceof Error ? error.message : 'No se pudo descargar el respaldo.');
               } finally {
