@@ -192,6 +192,9 @@ function registerDataIpc(options = {}) {
       const baseline=sqlite.prepare('SELECT start_date FROM inventory_ledger_baselines WHERE product_id=?').get(productId);
       if(!baseline) throw new Error('Debe registrar y conciliar la existencia inicial del producto antes de agregar movimientos.');
       if(date<baseline.start_date) throw new Error('La fecha del movimiento no puede ser anterior a la apertura del Kardex.');
+      const priorBalance=Number(sqlite.prepare("SELECT opening_quantity + COALESCE(SUM(CASE WHEN movement_type IN ('receipt','adjustment_in') THEN quantity ELSE -quantity END),0) AS balance FROM inventory_ledger_baselines b LEFT JOIN inventory_ledger_movements m ON m.product_id=b.product_id AND m.movement_date>=b.start_date AND m.movement_date<=? WHERE b.product_id=? GROUP BY b.product_id").get(date,productId)?.balance ?? 0);
+      const delta=['receipt','adjustment_in'].includes(type)?quantity:-quantity;
+      if(priorBalance+delta < -0.00001) throw new Error('Saldo Kardex insuficiente para la fecha. Disponible: '+priorBalance+'.');
       sqlite.prepare('INSERT INTO inventory_ledger_movements(id,product_id,movement_date,movement_type,quantity,unit_cost,note,source_document) VALUES(?,?,?,?,?,?,?,?)').run(id,productId,date,type,quantity,cost,note,source);
       return { saved:true };
     });
