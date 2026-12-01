@@ -56,7 +56,7 @@ function createMainWindow() {
   mainWindow.webContents.on('will-navigate', (event, url) => {
     const allowedFile = path.resolve(__dirname, '..', 'dist', 'index.html');
     let targetPath = '';
-    try { targetPath = path.normalize(decodeURIComponent(new URL(url).pathname)); } catch {}
+    try { targetPath = path.normalize(decodeURIComponent(new URL(url).pathname).replace(/^\\/([A-Za-z]:)/, '$1')); } catch {}
     if (new URL(url).protocol !== 'file:' || targetPath !== path.normalize(allowedFile)) event.preventDefault();
   });
 
