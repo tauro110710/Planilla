@@ -12,7 +12,7 @@ const { startUpdateChecks } = require('./updater.cjs');
 const { createLicensing } = require('./licensing.cjs');
 
 const PRODUCT_NAME = 'Planilla Art.177';
-const APP_ROOT = app.isPackaged ? app.getAppPath() : path.resolve(__dirname, '..');
+const APP_ROOT = app.isPackaged ? path.join(process.resourcesPath, 'app.asar.unpacked') : path.resolve(__dirname, '..');
 const LEGACY_DATA_DIR = path.join(os.homedir(), '.planilla177');
 
 let backend = null;
