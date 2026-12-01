@@ -25,11 +25,17 @@ Module._load = function(request, parent, isMain) {
 async function main() {
   const service = require('../electron/data-service.cjs');
   const license = { status: () => ({ state: licenseBlocked ? 'trial_expired' : 'trial', blocked: licenseBlocked }) };
-  service.registerDataIpc({ licensing: license, safeStorage: {
+  const safeStorageMock = {
     isEncryptionAvailable: () => true,
     encryptString: value => Buffer.from('enc:' + value),
     decryptString: value => value.toString('utf8').slice(4)
-  }, getMainWindow: () => ({ webContents }) };
+  };
+  const trustedWindow = { webContents };
+  service.registerDataIpc({
+    licensing: license,
+    safeStorage: safeStorageMock,
+    getMainWindow: () => trustedWindow
+  });
   const event = { sender: webContents, senderFrame: mainFrame };
   const call = (channel, ...args) => handlers.get(channel)(event, ...args);
 
