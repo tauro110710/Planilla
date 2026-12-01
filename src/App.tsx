@@ -499,7 +499,7 @@ export default function App() {
     showFeedback('Entrada registrada: CPP y planilla recalculados automáticamente');
   };
 
-  const handleLedgerMovementApplied = (productId: string, type: 'receipt' | 'sale' | 'consumption' | 'withdrawal' | 'adjustment_in' | 'adjustment_out', quantity: number, unitCost: number, note?: string) => {
+  const handleLedgerMovementApplied = (productId: string, type: 'receipt' | 'sale' | 'consumption' | 'withdrawal' | 'adjustment_in' | 'adjustment_out', quantity: number, unitCost: number, movementDate: string, note?: string) => {
     setProducts((prev) => {
       const nextProducts = prev.map((product) => {
         if (product.id !== productId) return product;
