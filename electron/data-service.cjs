@@ -55,7 +55,7 @@ function trialStart() {
   if (saved?.value) return saved.value;
   const user = sqlite.prepare('SELECT created_at FROM app_users ORDER BY id ASC LIMIT 1').get();
   if (!user?.created_at) return null;
-  const parsed = Date.parse(/Z|[+-]\\d{2}:?\\d{2}$/.test(user.created_at) ? user.created_at : user.created_at.replace(' ','T') + 'Z');
+  const parsed = Date.parse(/Z|[+-]\d{2}:?\d{2}$/.test(user.created_at) ? user.created_at : user.created_at.replace(' ','T') + 'Z');
   if (!Number.isFinite(parsed)) return null;
   const iso = new Date(parsed).toISOString();
   statements.setTrialStart.run(iso);
