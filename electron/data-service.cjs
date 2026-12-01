@@ -19,6 +19,7 @@ let safeStorage = null;
 
 function hashToken(token) { return createHash('sha256').update(token).digest('hex'); }
 function isValidIsoDate(value) { if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false; const d = new Date(value+'T00:00:00.000Z'); return Number.isFinite(d.getTime()) && d.toISOString().slice(0,10)===value; }
+function localDateString() { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function persistSession(token) {
   if (!safeStorage?.isEncryptionAvailable()) return;
   const encrypted = safeStorage.encryptString(token).toString('base64');
@@ -173,7 +174,7 @@ function registerDataIpc(options = {}) {
     assertTrusted(event); assertDataAccess();
     const productId=String(input?.productId||'').trim(), code=String(input?.code||'').trim(), description=String(input?.description||'').trim(), date=String(input?.date||''), note=String(input?.note||'').trim();
     const quantity=Number(input?.quantity), cost=Number(input?.unitCost||0);
-    if(!productId || !description || !isValidIsoDate(date) || !Number.isFinite(quantity) || quantity<0 || !Number.isFinite(cost) || cost<0) throw new Error('Datos de apertura inválidos.');
+    if(!productId || !description || !isValidIsoDate(date) || date>localDateString() || !Number.isFinite(quantity) || quantity<0 || !Number.isFinite(cost) || cost<0) throw new Error('Datos de apertura inválidos.');
     if(sqlite.prepare('SELECT product_id FROM inventory_ledger_baselines WHERE product_id=?').get(productId)) throw new Error('La apertura ya está registrada. Corrija el saldo mediante un movimiento de ajuste, no reemplazando el punto inicial.');
     sqlite.prepare('INSERT INTO inventory_ledger_baselines(product_id,product_code,product_description,start_date,opening_quantity,unit_cost,note) VALUES(?,?,?,?,?,?,?)').run(productId,code,description,date,quantity,cost,note);
     return { saved:true };
@@ -183,7 +184,7 @@ function registerDataIpc(options = {}) {
     const id=String(input?.id||'').trim(), productId=String(input?.productId||'').trim(), date=String(input?.date||''), type=String(input?.type||''), note=String(input?.note||'').trim(), source=String(input?.sourceDocument||'').trim();
     const quantity=Number(input?.quantity), cost=Number(input?.unitCost||0);
     const allowed=new Set(['receipt','sale','consumption','withdrawal','adjustment_in','adjustment_out']);
-    if(!id || !productId || !isValidIsoDate(date) || !allowed.has(type) || !Number.isFinite(quantity) || quantity<=0 || !Number.isFinite(cost) || cost<0) throw new Error('Movimiento inválido. Verifique fecha, tipo, cantidad y costo.');
+    if(!id || !productId || !isValidIsoDate(date) || date>localDateString() || !allowed.has(type) || !Number.isFinite(quantity) || quantity<=0 || !Number.isFinite(cost) || cost<0) throw new Error('Movimiento inválido. Verifique fecha, tipo, cantidad y costo.');
     if(!sqlite.prepare('SELECT product_id FROM inventory_ledger_baselines WHERE product_id=?').get(productId)) throw new Error('Debe registrar y conciliar la existencia inicial del producto antes de agregar movimientos.');
     const baseline=sqlite.prepare('SELECT start_date FROM inventory_ledger_baselines WHERE product_id=?').get(productId);
     if(date<baseline.start_date) throw new Error('La fecha del movimiento no puede ser anterior a la apertura del Kardex.');
