@@ -27,17 +27,46 @@ const aliases: Record<string, string[]> = {
 
 function parseNumber(value: unknown): number | null {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-  let s = String(value ?? '').trim().replace(/[^0-9,.-]/g, '');
+  let s = String(value ?? '').trim().replace(/\s+/g, '');
   if (!s) return null;
-  if (s.includes(',') && s.includes('.')) {
-    if (s.lastIndexOf(',') > s.lastIndexOf('.')) s = s.replace(/\./g, '').replace(',', '.');
-    else s = s.replace(/,/g, '');
-  } else if (s.includes(',')) {
-    const parts = s.split(',');
-    s = parts.length > 2 || (parts[1]?.length === 3 && parts[0].length > 0) ? s.replace(/,/g, '') : s.replace(',', '.');
+  const negative = s.startsWith('(') && s.endsWith(')');
+  if (negative) s = s.slice(1, -1);
+  if (!/^[+-]?[\d.,]+$/.test(s)) return null;
+  const sign = s.startsWith('-') ? -1 : 1;
+  s = s.replace(/^[+-]/, '');
+  const commas = (s.match(/,/g) || []).length;
+  const dots = (s.match(/\./g) || []).length;
+  let normalized = s;
+  if (commas && dots) {
+    if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
+      const parts = s.split(',');
+      if (parts.length !== 2 || !/^\d{1,3}(?:\.\d{3})+$/.test(parts[0]) || !/^\d+$/.test(parts[1])) return null;
+      normalized = parts[0].replace(/\./g, '') + '.' + parts[1];
+    } else {
+      const parts = s.split('.');
+      if (parts.length !== 2 || !/^\d{1,3}(?:,\d{3})+$/.test(parts[0]) || !/^\d+$/.test(parts[1])) return null;
+      normalized = parts[0].replace(/,/g, '') + '.' + parts[1];
+    }
+  } else if (commas > 1) {
+    if (!/^\d{1,3}(?:,\d{3})+$/.test(s)) return null;
+    normalized = s.replace(/,/g, '');
+  } else if (dots > 1) {
+    if (!/^\d{1,3}(?:\.\d{3})+$/.test(s)) return null;
+    normalized = s.replace(/\./g, '');
+  } else if (commas === 1) {
+    const [whole, decimal] = s.split(',');
+    if (!decimal || !/^\d+$/.test(decimal) || (whole && !/^\d+$/.test(whole))) return null;
+    normalized = (whole || '0') + '.' + decimal;
+  } else if (dots === 1) {
+    const [whole, decimal] = s.split('.');
+    if (!decimal || !/^\d+$/.test(decimal) || (whole && !/^\d+$/.test(whole))) return null;
+    normalized = whole && !whole.startsWith('0') && decimal.length === 3 && whole.length <= 3
+      ? whole + decimal
+      : (whole || '0') + '.' + decimal;
   }
-  const n = Number(s);
-  return Number.isFinite(n) ? n : null;
+  const n = Number(normalized);
+  if (!Number.isFinite(n)) return null;
+  return negative ? -Math.abs(n) : sign * n;
 }
 
 function parseCSV(text: string, delimiter: string): string[][] {
