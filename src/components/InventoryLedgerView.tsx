@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { InventoryProduct } from '../types/planilla';
 import { formatNumberVE } from '../utils/calculations';
+import { calculateInventoryLedgerBalance, InventoryLedgerBaseline, InventoryLedgerMovement, inventoryLedgerSignedQuantity } from '../utils/inventoryLedger';
 
 type LedgerType = 'receipt' | 'sale' | 'consumption' | 'withdrawal' | 'adjustment_in' | 'adjustment_out';
 type Baseline = { product_id:string; product_code:string; product_description:string; start_date:string; opening_quantity:number; unit_cost:number; note:string; created_at:string; updated_at:string };
 type Movement = { id:string; product_id:string; movement_date:string; movement_type:LedgerType; quantity:number; unit_cost:number; note:string; source_document:string; created_at:string };
 type LedgerData = { baselines:Baseline[]; movements:Movement[] };
 const movementLabels:Record<LedgerType,string>={receipt:'Entrada',sale:'Salida / venta',consumption:'Autoconsumo',withdrawal:'Retiro',adjustment_in:'Ajuste positivo',adjustment_out:'Ajuste negativo'};
-const signed=(m:Movement)=>['receipt','adjustment_in'].includes(m.movement_type)?m.quantity:-m.quantity;
+const signed=inventoryLedgerSignedQuantity;
 const today=()=>new Date().toISOString().slice(0,10);
 const uid=()=>typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():`mov-${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
 
@@ -18,7 +19,7 @@ export const InventoryLedgerView:React.FC<{products:InventoryProduct[];onMovemen
  const load=async()=>{setLoading(true);setError('');try{const result=await window.planillaDesktop?.ledgerList();if(!result)throw new Error('Servicio SQLite local no disponible');setData(result);}catch(e){setError(e instanceof Error?e.message:'Error leyendo Kardex');}finally{setLoading(false);}};
  useEffect(()=>{void load();},[]);
  const baselineIds=new Set(data.baselines.map(b=>b.product_id));
- const balances=useMemo(()=>data.baselines.map(b=>{const moves=data.movements.filter(m=>m.product_id===b.product_id&&m.movement_date>=b.start_date);return {...b,balance:b.opening_quantity+moves.reduce((s,m)=>s+signed(m),0),movementCount:moves.length};}),[data]);
+ const balances=useMemo(()=>data.baselines.map(b=>{const moves=data.movements.filter(m=>m.product_id===b.product_id&&m.movement_date>=b.start_date);return {...b,balance:calculateInventoryLedgerBalance(b,data.movements,today()),movementCount:moves.length};}),[data]);
  const selected=products.find(p=>p.id===productId);
  const baselineForSelected=data.baselines.find(b=>b.product_id===productId);
  const registerBaseline=async()=>{if(!selected)return;const stock=selected.stock;try{await window.planillaDesktop?.ledgerSetBaseline({productId:selected.id,code:selected.codigo,description:selected.descripcion,date:baselineDate,quantity:stock,unitCost:selected.cpp||selected.costoUnit,note:'Punto de partida conciliado manualmente contra Inventario POS'});setFeedback('Apertura registrada. No se importó ni inventó historial anterior.');await load();}catch(e){setError(e instanceof Error?e.message:'No se pudo guardar apertura.');}};
