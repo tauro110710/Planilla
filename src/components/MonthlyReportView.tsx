@@ -7,11 +7,8 @@ import { PlanillaDocument } from '../types/planilla';
 import { rowHasData, formatNumberVE, formatUnitsVE, calculateMonthlyClosingInventory } from '../utils/calculations';
 
 type Props = { savedDocs: PlanillaDocument[] };
-type LedgerBaseline={product_id:string;product_code:string;product_description:string;start_date:string;opening_quantity:number;unit_cost:number;note:string};
-type LedgerMovement={id:string;product_id:string;movement_date:string;movement_type:'receipt'|'sale'|'consumption'|'withdrawal'|'adjustment_in'|'adjustment_out';quantity:number;unit_cost:number;note:string;source_document:string};
+import { calculateInventoryLedgerMonth, InventoryLedgerBaseline as LedgerBaseline, InventoryLedgerMovement as LedgerMovement, InventoryLedgerMonthSummary as LedgerMonthRow } from '../utils/inventoryLedger';
 type LedgerSnapshot={baselines:LedgerBaseline[];movements:LedgerMovement[]};
-type LedgerMonthRow=LedgerBaseline&{opening:number;receipt:number;sale:number;consumption:number;withdrawal:number;adjustmentIn:number;adjustmentOut:number;closing:number;movementCount:number};
-const ledgerSign=(m:LedgerMovement)=>['receipt','adjustment_in'].includes(m.movement_type)?m.quantity:-m.quantity;
 
 type Aggregate = { codigo:string; descripcion:string; inicial:number; entradas:number; entradasValor:number; salidas:number; salidasValor:number; autoconsumo:number; autoconsumoValor:number; retiros:number; retirosValor:number; final:number; finalValor:number; recordedFinal:number; firstDate:string; lastDate:string };
 const toISO=(d:string)=>{if(/^\d{4}-\d{2}-\d{2}$/.test(d))return d;const m=d.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?m[3]+'-'+m[2]+'-'+m[1]:''};
@@ -39,15 +36,7 @@ export const MonthlyReportView:React.FC<Props>=({savedDocs})=>{
   }));
   return [...map.values()].map(r=>({...r,final:calculateMonthlyClosingInventory(r.inicial,r.entradas,r.salidas,r.autoconsumo,r.retiros)})).sort((a,b)=>a.descripcion.localeCompare(b.descripcion));
  },[docs]);
- const ledgerRows=useMemo(()=>ledger.baselines.map(b=>{
-  const all=ledger.movements.filter(m=>m.product_id===b.product_id&&m.movement_date>=b.start_date);
-  const before=all.filter(m=>m.movement_date<month+'-01');
-  const current=all.filter(m=>m.movement_date.startsWith(month));
-  const opening=b.opening_quantity+before.reduce((sum,m)=>sum+ledgerSign(m),0);
-  const result:LedgerMonthRow={...b,opening,receipt:0,sale:0,consumption:0,withdrawal:0,adjustmentIn:0,adjustmentOut:0,closing:opening,movementCount:current.length};
-  current.forEach(m=>{if(m.movement_type==='receipt')result.receipt+=m.quantity;else if(m.movement_type==='sale')result.sale+=m.quantity;else if(m.movement_type==='consumption')result.consumption+=m.quantity;else if(m.movement_type==='withdrawal')result.withdrawal+=m.quantity;else if(m.movement_type==='adjustment_in')result.adjustmentIn+=m.quantity;else result.adjustmentOut+=m.quantity;});
-  result.closing=opening+current.reduce((sum,m)=>sum+ledgerSign(m),0);return result;
- }).sort((a,b)=>a.product_description.localeCompare(b.product_description)),[ledger,month]);
+ const ledgerRows=useMemo(()=>ledger.baselines.map(b=>calculateInventoryLedgerMonth(b,ledger.movements,month)).filter((r):r is LedgerMonthRow=>r!==null).sort((a,b)=>a.product_description.localeCompare(b.product_description)),[ledger,month]);
  const company=docs[0]?.header.empresa||'';
  const discrepancyRows=rows.filter(r=>Math.abs(r.final-r.recordedFinal)>0.01);
  const spanningDocs=docs.filter(d=>{const start=toISO(d.header.periodoDesde||d.header.periodoHasta);const end=toISO(d.header.periodoHasta||d.header.periodoDesde)||start;return Boolean(start&&end&&(start.slice(0,7)!==month||end.slice(0,7)!==month));});
