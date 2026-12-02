@@ -103,6 +103,13 @@ async function main() {
   await assert.rejects(()=>call('inventory:bulk-opening',{productIds:['bulk-p1','bulk-p2'],date:yesterdayISO,costBasis:'cpp',batchId:'bulk-test-002'}),/ya tiene existencia inicial/);
   await assert.rejects(()=>call('inventory:bulk-opening',{productIds:['bulk-p1','bulk-p3'],date:yesterdayISO,costBasis:'cpp',batchId:'bulk-test-003'}),/ya tiene existencia inicial/);
   assert.equal((await call('ledger:list')).baselines.some(row=>row.product_id==='bulk-p3'),false,'failed mixed selection must roll back every insert');
+  await assert.rejects(()=>call('inventory:delete-product',{productId:'bulk-p1'}),/tiene apertura o movimientos en el Kardex/);
+  const afterProtectedDelete=await call('data:load');
+  assert.equal(JSON.parse(afterProtectedDelete.state.inventory).some(product=>product.id==='bulk-p1'),true,'a product with Kardex history cannot be deleted');
+  const deleteUnused=await call('inventory:delete-product',{productId:'bulk-p3'});
+  assert.equal(deleteUnused.deleted,true,'a product without Kardex history can be deleted');
+  assert.equal(deleteUnused.inventory.some(product=>product.id==='bulk-p3'),false);
+  assert.equal((await call('data:load')).inventory?.some(product=>product.id==='bulk-p3'),false,'safe deletion persists in SQLite');
 
 
 
