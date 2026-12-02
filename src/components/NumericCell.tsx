@@ -8,6 +8,7 @@ interface NumericCellProps {
   hasMismatch?: boolean;
   mismatchTitle?: string;
   ariaLabel: string;
+  readOnly?: boolean;
 }
 
 export const NumericCell: React.FC<NumericCellProps> = ({
@@ -17,6 +18,7 @@ export const NumericCell: React.FC<NumericCellProps> = ({
   hasMismatch = false,
   mismatchTitle,
   ariaLabel,
+  readOnly = false,
 }) => {
   const [focused, setFocused] = useState(false);
   const [draft, setDraft] = useState('');
@@ -95,10 +97,11 @@ export const NumericCell: React.FC<NumericCellProps> = ({
         aria-invalid={validationError ? true : undefined}
         title={validationError ?? (hasMismatch ? mismatchTitle : undefined)}
         value={activeText}
-        onChange={(e) => setDraft(e.target.value)}
-        onFocus={handleFocus}
-        onBlur={commit}
-        onKeyDown={handleKeyDown}
+        readOnly={readOnly}
+        onChange={readOnly ? undefined : (e) => setDraft(e.target.value)}
+        onFocus={readOnly ? undefined : handleFocus}
+        onBlur={readOnly ? undefined : commit}
+        onKeyDown={readOnly ? undefined : handleKeyDown}
         className={`col-start-1 row-start-1 w-full h-full min-w-0 px-1.5 py-1 text-right font-mono tabular-nums text-[11px] leading-tight bg-transparent outline-none transition-colors focus:bg-sky-50 focus:ring-1 focus:ring-inset focus:ring-slate-900 ${
           hasMismatch ? 'bg-amber-50/80 text-amber-900' : 'text-slate-950'
         }`}

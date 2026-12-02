@@ -77,8 +77,7 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
               <input
                 id="seniat-empresa"
                 type="text"
-                value={header.empresa}
-                onChange={(e) => onHeaderChange({ empresa: e.target.value })}
+                value={header.empresa} readOnly aria-readonly="true")}
                 placeholder="Razón social de la empresa"
                 className="w-full border-b border-slate-900 bg-transparent px-1 py-0.5 text-xs font-medium text-slate-950 placeholder:text-slate-400 focus:outline-none focus:bg-sky-50"
               />
@@ -93,8 +92,7 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
               <input
                 id="seniat-rif"
                 type="text"
-                value={header.rif}
-                onChange={(e) => onHeaderChange({ rif: e.target.value })}
+                value={header.rif} readOnly aria-readonly="true")}
                 placeholder="J-00000000-0"
                 className="w-48 border-b border-slate-900 bg-transparent px-1 py-0.5 font-mono text-xs font-medium text-slate-950 placeholder:text-slate-400 focus:outline-none focus:bg-sky-50"
               />
@@ -130,8 +128,7 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
               <input
                 id="seniat-desde"
                 type="date"
-                value={toDateInputValue(header.periodoDesde)}
-                onChange={(e) => onHeaderChange({ periodoDesde: fromDateInputValue(e.target.value) })}
+                value={toDateInputValue(header.periodoDesde)} readOnly aria-readonly="true")}
                 aria-label="Seleccionar fecha desde"
                 className="w-36 border-b border-slate-900 bg-transparent px-1 py-0.5 font-mono text-xs text-slate-950 focus:outline-none focus:bg-sky-50"
               />
@@ -149,8 +146,7 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
               <input
                 id="seniat-hasta"
                 type="date"
-                value={toDateInputValue(header.periodoHasta)}
-                onChange={(e) => onHeaderChange({ periodoHasta: fromDateInputValue(e.target.value) })}
+                value={toDateInputValue(header.periodoHasta)} readOnly aria-readonly="true")}
                 aria-label="Seleccionar fecha hasta"
                 className="w-36 border-b border-slate-900 bg-transparent px-1 py-0.5 font-mono text-xs text-slate-950 focus:outline-none focus:bg-sky-50"
               />
@@ -198,7 +194,7 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
                 className="border-y border-r border-slate-300 bg-slate-50 text-[9px] font-medium text-slate-500 px-2 py-1 min-w-[54px] whitespace-nowrap"
                 title="Acciones de edición (no se exporta)"
               >
-                Edición
+                —
               </th>
             </tr>
             <tr className="bg-slate-100 text-[8.5px] font-bold text-slate-950 text-center leading-tight">
@@ -259,8 +255,7 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
                         <input
                           type="text"
                           aria-label={`Código fila ${idx + 1}`}
-                          value={row.codigo}
-                          onChange={(e) => onTextChange(row.id, 'codigo', e.target.value)}
+                          value={row.codigo} readOnly aria-readonly="true"
                           className="col-start-1 row-start-1 w-full h-full min-w-0 px-1.5 py-1 font-mono text-[11px] text-slate-950 bg-transparent outline-none focus:bg-sky-50"
                         />
                       </div>
@@ -276,8 +271,7 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
                         <input
                           type="text"
                           aria-label={`Descripción fila ${idx + 1}`}
-                          value={row.descripcion}
-                          onChange={(e) => onTextChange(row.id, 'descripcion', e.target.value)}
+                          value={row.descripcion} readOnly aria-readonly="true"
                           className="col-start-1 row-start-1 w-full h-full min-w-0 px-1.5 py-1 text-[11px] text-slate-950 bg-transparent outline-none focus:bg-sky-50"
                         />
                       </div>
@@ -288,7 +282,7 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
                       <NumericCell
                         ariaLabel={`Existencia Inicial Unidades fila ${idx + 1}`}
                         value={row.existenciaInicial.unid}
-                        isUnit
+                        isUnit readOnly
                         onChange={(v) =>
                           onRowFieldChange(row.id, 'existenciaInicial', 'unid', v)
                         }
@@ -297,7 +291,7 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
                     <td className="border border-slate-950 p-0">
                       <NumericCell
                         ariaLabel={`Existencia Inicial Costo Unitario fila ${idx + 1}`}
-                        value={row.existenciaInicial.costoUnit}
+                        value={row.existenciaInicial.costoUnit} readOnly
                         onChange={(v) =>
                           onRowFieldChange(row.id, 'existenciaInicial', 'costoUnit', v)
                         }
@@ -308,7 +302,7 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
                         ariaLabel={`Existencia Inicial Costo Total fila ${idx + 1}`}
                         value={row.existenciaInicial.costoTotal}
                         hasMismatch={eiMismatch}
-                        mismatchTitle="El costo total difiere de Unidades × Costo Unitario"
+                        mismatchTitle="El costo total difiere de Unidades × Costo Unitario" readOnly
                         onChange={(v) =>
                           onRowFieldChange(row.id, 'existenciaInicial', 'costoTotal', v)
                         }
@@ -320,14 +314,14 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
                       <NumericCell
                         ariaLabel={`Entradas Unidades fila ${idx + 1}`}
                         value={row.entradas.unid}
-                        isUnit
+                        isUnit readOnly
                         onChange={(v) => onRowFieldChange(row.id, 'entradas', 'unid', v)}
                       />
                     </td>
                     <td className="border border-slate-950 p-0">
                       <NumericCell
                         ariaLabel={`Entradas Costo Unitario fila ${idx + 1}`}
-                        value={row.entradas.costoUnit}
+                        value={row.entradas.costoUnit} readOnly
                         onChange={(v) => onRowFieldChange(row.id, 'entradas', 'costoUnit', v)}
                       />
                     </td>
@@ -336,7 +330,7 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
                         ariaLabel={`Entradas Costo Total fila ${idx + 1}`}
                         value={row.entradas.costoTotal}
                         hasMismatch={entMismatch}
-                        mismatchTitle="El costo total difiere de Unidades × Costo Unitario"
+                        mismatchTitle="El costo total difiere de Unidades × Costo Unitario" readOnly
                         onChange={(v) => onRowFieldChange(row.id, 'entradas', 'costoTotal', v)}
                       />
                     </td>
@@ -346,14 +340,14 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
                       <NumericCell
                         ariaLabel={`Salidas Unidades fila ${idx + 1}`}
                         value={row.salidas.unid}
-                        isUnit
+                        isUnit readOnly
                         onChange={(v) => onRowFieldChange(row.id, 'salidas', 'unid', v)}
                       />
                     </td>
                     <td className="border border-slate-950 p-0">
                       <NumericCell
                         ariaLabel={`Salidas Costo Unitario fila ${idx + 1}`}
-                        value={row.salidas.costoUnit}
+                        value={row.salidas.costoUnit} readOnly
                         onChange={(v) => onRowFieldChange(row.id, 'salidas', 'costoUnit', v)}
                       />
                     </td>
@@ -362,7 +356,7 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
                         ariaLabel={`Salidas Costo Total fila ${idx + 1}`}
                         value={row.salidas.costoTotal}
                         hasMismatch={salMismatch}
-                        mismatchTitle="El costo total difiere de Unidades × Costo Unitario"
+                        mismatchTitle="El costo total difiere de Unidades × Costo Unitario" readOnly
                         onChange={(v) => onRowFieldChange(row.id, 'salidas', 'costoTotal', v)}
                       />
                     </td>
@@ -372,14 +366,14 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
                       <NumericCell
                         ariaLabel={`Autoconsumo Unidades fila ${idx + 1}`}
                         value={row.autoconsumo.unid}
-                        isUnit
+                        isUnit readOnly
                         onChange={(v) => onRowFieldChange(row.id, 'autoconsumo', 'unid', v)}
                       />
                     </td>
                     <td className="border border-slate-950 p-0">
                       <NumericCell
                         ariaLabel={`Autoconsumo Costo Unitario fila ${idx + 1}`}
-                        value={row.autoconsumo.costoUnit}
+                        value={row.autoconsumo.costoUnit} readOnly
                         onChange={(v) =>
                           onRowFieldChange(row.id, 'autoconsumo', 'costoUnit', v)
                         }
@@ -390,7 +384,7 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
                         ariaLabel={`Autoconsumo Costo Total fila ${idx + 1}`}
                         value={row.autoconsumo.costoTotal}
                         hasMismatch={autMismatch}
-                        mismatchTitle="El costo total difiere de Unidades × Costo Unitario"
+                        mismatchTitle="El costo total difiere de Unidades × Costo Unitario" readOnly
                         onChange={(v) =>
                           onRowFieldChange(row.id, 'autoconsumo', 'costoTotal', v)
                         }
@@ -402,14 +396,14 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
                       <NumericCell
                         ariaLabel={`Retiros Unidades fila ${idx + 1}`}
                         value={row.retiros.unid}
-                        isUnit
+                        isUnit readOnly
                         onChange={(v) => onRetirosChange(row.id, 'unid', v)}
                       />
                     </td>
                     <td className="border border-slate-950 p-0">
                       <NumericCell
                         ariaLabel={`Retiros Total fila ${idx + 1}`}
-                        value={row.retiros.total}
+                        value={row.retiros.total} readOnly
                         onChange={(v) => onRetirosChange(row.id, 'total', v)}
                       />
                     </td>
@@ -421,7 +415,7 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
                         value={row.inventarioFinal.unid}
                         isUnit
                         hasMismatch={negativeStock}
-                        mismatchTitle="Stock negativo: las salidas superan las existencias disponibles. Revise y corrija los movimientos."
+                        mismatchTitle="Stock negativo: las salidas superan las existencias disponibles. Revise y corrija los movimientos." readOnly
                         onChange={(v) =>
                           onRowFieldChange(row.id, 'inventarioFinal', 'unid', v)
                         }
@@ -430,7 +424,7 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
                     <td className="border border-slate-950 p-0">
                       <NumericCell
                         ariaLabel={`Inventario Final Costo Unitario fila ${idx + 1}`}
-                        value={row.inventarioFinal.costoUnit}
+                        value={row.inventarioFinal.costoUnit} readOnly
                         onChange={(v) =>
                           onRowFieldChange(row.id, 'inventarioFinal', 'costoUnit', v)
                         }
@@ -441,36 +435,14 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
                         ariaLabel={`Inventario Final Costo Total fila ${idx + 1}`}
                         value={row.inventarioFinal.costoTotal}
                         hasMismatch={invMismatch}
-                        mismatchTitle="El costo total difiere de Unidades × Costo Unitario"
+                        mismatchTitle="El costo total difiere de Unidades × Costo Unitario" readOnly
                         onChange={(v) =>
                           onRowFieldChange(row.id, 'inventarioFinal', 'costoTotal', v)
                         }
                       />
                     </td>
 
-                    {/* Row editor actions */}
-                    <td className="border-b border-r border-slate-200 bg-slate-50 px-1 text-center whitespace-nowrap">
-                      <div className="flex items-center justify-center gap-0.5">
-                        <button
-                          type="button"
-                          onClick={() => onRecalculateRow(row.id)}
-                          title="Recalcular fila"
-                          aria-label={`Recalcular fila ${idx + 1}`}
-                          className="p-1 text-slate-500 hover:text-slate-900 rounded-xs focus-visible:outline-2 focus-visible:outline-slate-900"
-                        >
-                          <Calculator className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onDeleteRow(row.id)}
-                          title="Eliminar fila"
-                          aria-label={`Eliminar fila ${idx + 1}`}
-                          className="p-1 text-slate-400 hover:text-red-700 rounded-xs focus-visible:outline-2 focus-visible:outline-red-700"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
+                    <td className="border-b border-r border-slate-200 bg-slate-50" aria-label="Fila de solo lectura" />
                   </tr>
                 );
               })
