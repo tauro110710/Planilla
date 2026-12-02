@@ -223,40 +223,6 @@ function registerDataIpc(options = {}) {
     const movements = sqlite.prepare('SELECT id,product_id,movement_date,movement_type,quantity,unit_cost,note,source_document,created_at FROM inventory_ledger_movements ORDER BY movement_date,created_at,id').all();
     return { baselines, movements };
   });
-  ipcMain.handle('ledger:set-baseline', (event, input) => {
-    assertTrusted(event); assertDataAccess();
-    const productId=String(input?.productId||'').trim(), code=String(input?.code||'').trim(), description=String(input?.description||'').trim(), date=String(input?.date||''), note=String(input?.note||'').trim();
-    const quantity=Number(input?.quantity), cost=Number(input?.unitCost||0);
-    if(!productId || !description || !isValidIsoDate(date) || date>localDateString() || !Number.isFinite(quantity) || quantity<0 || !Number.isFinite(cost) || cost<0) throw new Error('Datos de apertura inválidos.');
-    return transaction(() => {
-      if(sqlite.prepare('SELECT product_id FROM inventory_ledger_baselines WHERE product_id=?').get(productId)) throw new Error('La apertura ya está registrada. Corrija el saldo mediante un movimiento de ajuste, no reemplazando el punto inicial.');
-      sqlite.prepare('INSERT INTO inventory_ledger_baselines(product_id,product_code,product_description,start_date,opening_quantity,unit_cost,note) VALUES(?,?,?,?,?,?,?)').run(productId,code,description,date,quantity,cost,note);
-      return { saved:true };
-    });
-  });
-  ipcMain.handle('ledger:add-movement', (event, input) => {
-    assertTrusted(event); assertDataAccess();
-    const id=String(input?.id||'').trim(), productId=String(input?.productId||'').trim(), date=String(input?.date||''), type=String(input?.type||''), note=String(input?.note||'').trim(), source=String(input?.sourceDocument||'').trim();
-    const quantity=Number(input?.quantity), cost=Number(input?.unitCost||0);
-    const allowed=new Set(['receipt','sale','consumption','withdrawal','adjustment_in','adjustment_out']);
-    if(!id || !productId || !isValidIsoDate(date) || date>localDateString() || !allowed.has(type) || !Number.isFinite(quantity) || quantity<=0 || !Number.isFinite(cost) || cost<0) throw new Error('Movimiento inválido. Verifique fecha, tipo, cantidad y costo.');
-    return transaction(() => {
-      if(sqlite.prepare('SELECT id FROM inventory_ledger_movements WHERE id=?').get(id)) throw new Error('Este movimiento ya fue registrado (ID duplicado). No se volvió a aplicar.');
-      const baseline=sqlite.prepare('SELECT start_date FROM inventory_ledger_baselines WHERE product_id=?').get(productId);
-      if(!baseline) throw new Error('Debe registrar y conciliar la existencia inicial del producto antes de agregar movimientos.');
-      if(date<baseline.start_date) throw new Error('La fecha del movimiento no puede ser anterior a la apertura del Kardex.');
-      const baselineRow=sqlite.prepare('SELECT start_date,opening_quantity FROM inventory_ledger_baselines WHERE product_id=?').get(productId);
-      const delta=['receipt','adjustment_in'].includes(type)?quantity:-quantity;
-      const datedMovements=sqlite.prepare("SELECT movement_date, SUM(CASE WHEN movement_type IN ('receipt','adjustment_in') THEN quantity ELSE -quantity END) AS delta FROM inventory_ledger_movements WHERE product_id=? AND movement_date>=? GROUP BY movement_date ORDER BY movement_date").all(productId,baselineRow.start_date);
-      let balanceAtDate=Number(baselineRow.opening_quantity);
-      for(const day of datedMovements){ if(day.movement_date<=date) balanceAtDate+=Number(day.delta); }
-      if(balanceAtDate+delta < -0.00001) throw new Error('Saldo Kardex insuficiente para la fecha. Disponible: '+balanceAtDate+'.');
-      let futureBalance=balanceAtDate+delta;
-      for(const day of datedMovements){ if(day.movement_date>date){ futureBalance+=Number(day.delta); if(futureBalance < -0.00001) throw new Error('Este movimiento retroactivo dejaría el Kardex negativo el '+day.movement_date+'. Saldo proyectado: '+futureBalance+'.'); } }
-      sqlite.prepare('INSERT INTO inventory_ledger_movements(id,product_id,movement_date,movement_type,quantity,unit_cost,note,source_document) VALUES(?,?,?,?,?,?,?,?)').run(id,productId,date,type,quantity,cost,note,source);
-      return { saved:true };
-    });
-  });
   ipcMain.handle('data:integrity', (event) => {
     assertTrusted(event);
     assertSession();
