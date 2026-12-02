@@ -125,6 +125,10 @@ async function main() {
   assert.equal((await call('data:backup')).canceled, true);
   await call('data:save',{key:'draft',value:{backupSentinel:'latest-committed-state'}});
   const backupPath=path.join(tempRoot,'consistent-backup.sqlite3');
+  const { dbPath }=require('../electron/local-db.cjs');
+  fakeElectron.backupFilePath=dbPath;
+  await assert.rejects(()=>call('data:backup'),/no puede sobrescribir la base de datos activa/);
+  assert.equal(fs.existsSync(dbPath),true,'backup cannot overwrite the active SQLite database');
   fakeElectron.backupFilePath=backupPath;
   const backupResult=await call('data:backup');
   assert.equal(backupResult.saved,true);
