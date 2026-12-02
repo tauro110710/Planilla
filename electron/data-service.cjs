@@ -179,13 +179,17 @@ function registerDataIpc(options = {}) {
       if(index<0) throw new Error('El producto ya no existe en el Inventario.');
       if(previous){const savedDraft=sqlite.prepare("SELECT value FROM app_state WHERE key='draft'").get();return {saved:true,duplicate:true,inventory,draft:savedDraft?JSON.parse(savedDraft.value):input?.draft};}
       const product=inventory[index];
-      const baseline=sqlite.prepare('SELECT start_date,opening_quantity FROM inventory_ledger_baselines WHERE product_id=?').get(productId);
+      const baseline=sqlite.prepare('SELECT start_date,opening_quantity,unit_cost FROM inventory_ledger_baselines WHERE product_id=?').get(productId);
       let updated;
+      let openingBalance=0;
+      let openingUnitCost=Number(baseline?.unit_cost||0);
       if(type==='opening'){
         if(baseline) throw new Error('La existencia inicial ya fue registrada. No se puede duplicar la apertura.');
         const entradas=[{id:'opening-'+id,fecha:date,unidades:quantity,costoUnitario:unitCost,nota:note||'Existencia inicial'}];
         updated={...product,stock:quantity,costoUnit:unitCost,cpp:unitCost,entradas,updatedAt:new Date().toISOString()};
         sqlite.prepare('INSERT INTO inventory_ledger_baselines(product_id,product_code,product_description,start_date,opening_quantity,unit_cost,note) VALUES(?,?,?,?,?,?,?)').run(productId,String(product.codigo||''),String(product.descripcion||''),date,quantity,unitCost,note||'Existencia inicial desde Planilla Oficial');
+        openingBalance=quantity;
+        openingUnitCost=unitCost;
       } else {
         if(!baseline) throw new Error('Registre primero la existencia inicial desde Planilla Oficial.');
         if(date<baseline.start_date) throw new Error('La fecha no puede ser anterior a la existencia inicial.');
@@ -194,6 +198,13 @@ function registerDataIpc(options = {}) {
         if(outgoing&&stock+0.00001<quantity) throw new Error('Stock insuficiente. Disponible: '+stock+'. No se permiten existencias negativas.');
         const delta=outgoing?-quantity:quantity;
         const days=sqlite.prepare("SELECT movement_date,SUM(CASE WHEN movement_type IN ('receipt','adjustment_in') THEN quantity ELSE -quantity END) AS delta FROM inventory_ledger_movements WHERE product_id=? AND movement_date>=? GROUP BY movement_date ORDER BY movement_date").all(productId,baseline.start_date);
+        // La apertura del día es el saldo acumulado hasta el día anterior.
+        const prior=sqlite.prepare("SELECT movement_type,quantity,unit_cost FROM inventory_ledger_movements WHERE product_id=? AND movement_date>=? AND movement_date<? ORDER BY movement_date,created_at,id").all(productId,baseline.start_date,date);
+        openingBalance=Number(baseline.opening_quantity);
+        let weightedUnits=openingBalance, weightedCost=openingBalance*Number(baseline.unit_cost||0);
+        for(const movement of prior){const q=Number(movement.quantity);if(['receipt','adjustment_in'].includes(movement.movement_type)){openingBalance+=q;weightedUnits+=q;weightedCost+=q*Number(movement.unit_cost||0);}else openingBalance-=q;}
+        openingBalance=Math.round((openingBalance+Number.EPSILON)*100)/100;
+        if(weightedUnits>0) openingUnitCost=Math.round((weightedCost/weightedUnits+Number.EPSILON)*100)/100;
         let balance=Number(baseline.opening_quantity);
         for(const day of days)if(day.movement_date<=date)balance+=Number(day.delta);
         if(balance+delta < -0.00001)throw new Error('El movimiento dejaría el Kardex negativo para la fecha indicada.');
@@ -211,10 +222,20 @@ function registerDataIpc(options = {}) {
         sqlite.prepare('INSERT INTO inventory_ledger_movements(id,product_id,movement_date,movement_type,quantity,unit_cost,note,source_document) VALUES(?,?,?,?,?,?,?,?)').run(id,productId,date,type,quantity,unitCost,note,'Planilla Oficial');
       }
       inventory[index]=updated;
+      let savedDraft=input?.draft&&typeof input.draft==='object'?JSON.parse(JSON.stringify(input.draft)):null;
+      if(savedDraft&&Array.isArray(savedDraft.rows)){
+        let row=savedDraft.rows.find(r=>r&&(r.productId===productId||(r.codigo===String(product.codigo||'')&&r.descripcion===String(product.descripcion||''))));
+        if(!row){row={id:'ledger-'+productId,productId,codigo:String(product.codigo||''),descripcion:String(product.descripcion||''),existenciaInicial:{unid:null,costoUnit:null,costoTotal:null},entradas:{unid:null,costoUnit:null,costoTotal:null},salidas:{unid:null,costoUnit:null,costoTotal:null},autoconsumo:{unid:null,costoUnit:null,costoTotal:null},retiros:{unid:null,total:null},inventarioFinal:{unid:null,costoUnit:null,costoTotal:null}};savedDraft.rows.push(row);}
+        row.productId=productId;
+        row.existenciaInicial={unid:openingBalance,costoUnit:openingUnitCost,costoTotal:Math.round((openingBalance*openingUnitCost+Number.EPSILON)*100)/100};
+        const finalUnits=Math.round(((openingBalance+Number(row.entradas?.unid||0)-Number(row.salidas?.unid||0)-Number(row.autoconsumo?.unid||0)-Number(row.retiros?.unid||0))+Number.EPSILON)*100)/100;
+        const finalCost=Number(row.inventarioFinal?.costoUnit??openingUnitCost);
+        row.inventarioFinal={unid:finalUnits,costoUnit:finalCost,costoTotal:Math.round((finalUnits*finalCost+Number.EPSILON)*100)/100};
+      }
       statements.saveState.run('inventory',JSON.stringify(inventory));
-      if(input?.draft&&typeof input.draft==='object') statements.saveState.run('draft',JSON.stringify(input.draft));
+      if(savedDraft) statements.saveState.run('draft',JSON.stringify(savedDraft));
       sqlite.prepare('INSERT INTO inventory_operations(id,product_id,operation_type) VALUES(?,?,?)').run(id,productId,type);
-      return {saved:true,duplicate:false,inventory,draft:input?.draft||null};
+      return {saved:true,duplicate:false,inventory,draft:savedDraft};
     });
   });
   ipcMain.handle('ledger:list', (event) => {

@@ -427,8 +427,10 @@ export default function App() {
     const type=typeBySection[item.section];
     if(!type) throw new Error('Tipo de movimiento no permitido.');
     const operationId=item.operationId||(typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():`planilla-${Date.now()}`);
+    const periodStart=doc.header.periodoDesde.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/);
+    const movementDate=periodStart?periodStart[3]+'-'+periodStart[2]+'-'+periodStart[1]:localDateISO();
     const nextDraft:PlanillaDocument={...doc,updatedAt:new Date().toISOString(),rows:applyDispatchToRows(doc.rows,[item],{mergeByProduct:true,autoCalculateFinal:autoCalculate,costBasis,products})};
-    const result=await runLocalDbOperation(['inventory','draft'],()=>window.planillaDesktop!.inventoryApplyPlanillaMovement({operationId,productId:item.product.id,date:localDateISO(),type,quantity:item.quantity,unitCost:item.unitCost,note:type==='opening'?'Existencia inicial':type==='receipt'?'Compra':'Movimiento registrado en Planilla Oficial',draft:nextDraft}));
+    const result=await runLocalDbOperation(['inventory','draft'],()=>window.planillaDesktop!.inventoryApplyPlanillaMovement({operationId,productId:item.product.id,date:movementDate,type,quantity:item.quantity,unitCost:item.unitCost,note:type==='opening'?'Existencia inicial':type==='receipt'?'Compra':'Movimiento registrado en Planilla Oficial',draft:nextDraft}));
     if(!result.saved||!result.draft) throw new Error('No se pudo guardar el movimiento y la planilla en SQLite.');
     setProducts(result.inventory);
     setDoc(result.draft);
