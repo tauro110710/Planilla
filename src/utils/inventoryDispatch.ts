@@ -20,6 +20,9 @@ export interface DispatchLineRequest {
   quantity: number;
   unitCost: number;
   operationId?: string;
+  purchaseUsd?: number;
+  purchaseRate?: number;
+  purchaseRateDate?: string;
 }
 
 export function normalizeInventoryProduct(

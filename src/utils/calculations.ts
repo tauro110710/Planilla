@@ -214,7 +214,7 @@ export function findMatchingProduct(
   products: InventoryProduct[]
 ): InventoryProduct | undefined {
   if (row.productId) {
-    const byId = products.find((p) => p.id === row.productId);
+    const byId = products.find((p) => p.id === row.productId && !p.conversionPendiente && p.costoMoneda !== 'USD');
     if (byId) return byId;
   }
   const codeNorm = row.codigo.trim().toLowerCase();
@@ -222,6 +222,7 @@ export function findMatchingProduct(
   if (!codeNorm && !descNorm) return undefined;
 
   return products.find((p) => {
+    if (p.conversionPendiente || p.costoMoneda === 'USD') return false;
     const productCode = p.codigo.trim().toLowerCase();
     if (codeNorm && productCode) return productCode === codeNorm;
     // Do not use description as a fallback if either side has a code.

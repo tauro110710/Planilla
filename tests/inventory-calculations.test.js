@@ -5,6 +5,7 @@ import {
   createEmptyRow,
   parseFlexibleNumber,
   recalculateInventarioFinal,
+  findMatchingProduct,
 } from '../src/utils/calculations';
 
 describe('inventory balances', () => {
@@ -28,6 +29,15 @@ describe('inventory balances', () => {
     row.autoconsumo.unid = 1;
     row.retiros.unid = 1;
     expect(recalculateInventarioFinal(row).inventarioFinal.unid).toBe(9);
+  });
+
+  test('does not link USD-pending products into the official planilla', () => {
+    const row = createEmptyRow();
+    row.productId = 'usd-pending';
+    row.codigo = 'USD-1';
+    row.descripcion = 'Costo pendiente USD';
+    const pending = { id: 'usd-pending', codigo: 'USD-1', descripcion: 'Costo pendiente USD', categoria: 'General', stock: 5, costoUnit: 0, cpp: 0, entradas: [], precioVenta: 10, costoMoneda: 'USD', costoUsdOriginal: 2, conversionPendiente: true, updatedAt: '' };
+    expect(findMatchingProduct(row, [pending])).toBeUndefined();
   });
 
   test('calculates weighted average cost for multiple entry batches', () => {

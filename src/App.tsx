@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { UsageInstructionsButton } from './components/UsageInstructionsButton';
 import {
   Download,
   FileDown,
@@ -253,6 +254,11 @@ export default function App() {
     field: 'codigo' | 'descripcion',
     value: string
   ) => {
+    const blocked = products.find(product => product.conversionPendiente && (
+      (field === 'codigo' && product.codigo.trim().toLocaleLowerCase('es') === value.trim().toLocaleLowerCase('es')) ||
+      (field === 'descripcion' && product.descripcion.trim().toLocaleLowerCase('es') === value.trim().toLocaleLowerCase('es'))
+    ));
+    if (blocked) { showFeedback('"' + blocked.descripcion + '" tiene costo USD pendiente. Conviértelo a Bs desde Inventario antes de incluirlo en la planilla.'); return; }
     setDoc((prev) => ({
       ...prev,
       updatedAt: new Date().toISOString(),
@@ -271,6 +277,13 @@ export default function App() {
     field: 'unid' | 'costoUnit' | 'costoTotal',
     value: number | null
   ) => {
+    const currentRow = doc.rows.find(row => row.id === rowId);
+    const blocked = currentRow && products.find(product => product.conversionPendiente && (
+      currentRow.productId === product.id ||
+      (currentRow.codigo.trim() && currentRow.codigo.trim().toLocaleLowerCase('es') === product.codigo.trim().toLocaleLowerCase('es')) ||
+      (currentRow.descripcion.trim() && currentRow.descripcion.trim().toLocaleLowerCase('es') === product.descripcion.trim().toLocaleLowerCase('es'))
+    ));
+    if (blocked) { showFeedback('"' + blocked.descripcion + '" tiene costo USD pendiente. No puede registrarse en la planilla hasta convertirlo a Bs.'); return; }
     setDoc((prev) => ({
       ...prev,
       updatedAt: new Date().toISOString(),
@@ -355,6 +368,8 @@ export default function App() {
   };
 
   const handleSaveToHistory = () => {
+    const blockedRow = doc.rows.find(row => rowHasData(row) && products.some(product => product.conversionPendiente && (row.productId === product.id || (row.codigo.trim() && row.codigo.trim().toLocaleLowerCase('es') === product.codigo.trim().toLocaleLowerCase('es')) || (row.descripcion.trim() && row.descripcion.trim().toLocaleLowerCase('es') === product.descripcion.trim().toLocaleLowerCase('es')))));
+    if (blockedRow) { showFeedback('No se puede guardar la planilla: contiene un producto con costo USD pendiente de conversión.'); return; }
     const now = new Date().toISOString();
     const updatedDoc: PlanillaDocument = { ...doc, updatedAt: now };
     setDoc(updatedDoc);
@@ -378,7 +393,7 @@ export default function App() {
         : `prod-${Date.now()}`;
     const today = localDateISO();
     const entradas: ProductEntryBatch[] =
-      newProd.stock > 0
+      newProd.stock > 0 && !newProd.conversionPendiente && newProd.costoMoneda !== 'USD'
         ? [
             {
               id: `init-${id}`,
@@ -417,6 +432,15 @@ export default function App() {
     showFeedback('Ficha del producto actualizada');
   };
 
+  const handleConvertUsdCosts = async (items: Array<{productId:string;rate:number;date:string}>) => {
+    if (!window.planillaDesktop) throw new Error('Backend SQLite local no disponible.');
+    const result = await runLocalDbOperation(['inventory'], () => window.planillaDesktop!.inventoryConvertUsdCosts({items}));
+    if (!result.saved) throw new Error('SQLite no confirmó la conversión de costos.');
+    setProducts(result.inventory);
+    setDoc(prev => ({...prev,updatedAt:new Date().toISOString(),rows:syncPlanillaWithCostBasis(prev.rows,result.inventory,costBasis)}));
+    showFeedback(result.convertedCount+' costo(s) USD convertidos a bolívares. Se conservaron las tasas y fechas individuales.');
+  };
+
   const handleDeleteProduct = async (id: string) => {
     if (!window.planillaDesktop) {
       showFeedback('Backend SQLite local no disponible. No se eliminó el producto.');
@@ -442,9 +466,10 @@ export default function App() {
     if(!type) throw new Error('Tipo de movimiento no permitido.');
     const operationId=item.operationId||(typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():`planilla-${Date.now()}`);
     const periodStart=doc.header.periodoDesde.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-    const movementDate=periodStart?periodStart[3]+'-'+periodStart[2]+'-'+periodStart[1]:localDateISO();
+    const movementDate=item.section==='entradas'&&item.purchaseRateDate?item.purchaseRateDate:(periodStart?periodStart[3]+'-'+periodStart[2]+'-'+periodStart[1]:localDateISO());
     const nextDraft:PlanillaDocument={...doc,updatedAt:new Date().toISOString(),rows:applyDispatchToRows(doc.rows,[item],{mergeByProduct:true,autoCalculateFinal:autoCalculate,costBasis,products})};
-    const result=await runLocalDbOperation(['inventory','draft'],()=>window.planillaDesktop!.inventoryApplyPlanillaMovement({operationId,productId:item.product.id,date:movementDate,type,quantity:item.quantity,unitCost:item.unitCost,note:type==='opening'?'Existencia inicial':type==='receipt'?'Compra':'Movimiento registrado en Planilla Oficial',draft:nextDraft}));
+    const purchaseNote=type==='receipt'&&item.purchaseUsd!==undefined?`Compra en USD: ${item.purchaseUsd}; tasa aplicada Bs/USD: ${item.purchaseRate}; fecha de tasa: ${item.purchaseRateDate}; equivalente registrado: Bs ${item.unitCost}`:type==='receipt'?`Compra en Bs: precio unitario registrado Bs ${item.unitCost}`:type==='opening'?'Existencia inicial':'Movimiento registrado en Planilla Oficial';
+    const result=await runLocalDbOperation(['inventory','draft'],()=>window.planillaDesktop!.inventoryApplyPlanillaMovement({operationId,productId:item.product.id,date:movementDate,type,quantity:item.quantity,unitCost:item.unitCost,note:purchaseNote,...(type==='receipt'&&item.purchaseUsd!==undefined?{purchaseUsd:item.purchaseUsd,purchaseRate:item.purchaseRate,purchaseRateDate:item.purchaseRateDate}:{}),draft:nextDraft}));
     if(!result.saved||!result.draft) throw new Error('No se pudo guardar el movimiento y la planilla en SQLite.');
     setProducts(result.inventory);
     setDoc(result.draft);
@@ -452,11 +477,15 @@ export default function App() {
   };
 
   const handleExportPdf = () => {
+    const blockedRow = doc.rows.find(row => rowHasData(row) && products.some(product => product.conversionPendiente && (row.productId === product.id || (row.codigo.trim() && row.codigo.trim().toLocaleLowerCase('es') === product.codigo.trim().toLocaleLowerCase('es')) || (row.descripcion.trim() && row.descripcion.trim().toLocaleLowerCase('es') === product.descripcion.trim().toLocaleLowerCase('es')))));
+    if (blockedRow) { showFeedback('No se puede exportar: la planilla contiene un producto con costo USD pendiente de conversión.'); return; }
     exportPlanillaToPdf(doc, exportOptions);
     showFeedback('Archivo PDF descargado');
   };
 
   const handleExportExcel = async () => {
+    const blockedRow = doc.rows.find(row => rowHasData(row) && products.some(product => product.conversionPendiente && (row.productId === product.id || (row.codigo.trim() && row.codigo.trim().toLocaleLowerCase('es') === product.codigo.trim().toLocaleLowerCase('es')) || (row.descripcion.trim() && row.descripcion.trim().toLocaleLowerCase('es') === product.descripcion.trim().toLocaleLowerCase('es')))));
+    if (blockedRow) { showFeedback('No se puede exportar: la planilla contiene un producto con costo USD pendiente de conversión.'); return; }
     setIsExportingExcel(true);
     try {
       await exportPlanillaToExcel(doc, exportOptions);
@@ -731,6 +760,7 @@ export default function App() {
       {licenseInfo?.state === 'trial' && <div className="mx-3 sm:mx-6 mt-3 flex flex-wrap items-center justify-between gap-2 border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"><span>Prueba gratuita: {licenseInfo.remainingDays} día(s) restante(s) · vence {licenseInfo.expiresAt ? new Date(licenseInfo.expiresAt).toLocaleDateString('es-VE') : '—'}</span><a href="https://crm-sicoven.vercel.app/" target="_blank" rel="noreferrer" className="font-bold underline whitespace-nowrap">VER PLANES</a></div>}
       {licenseInfo && (licenseInfo.state === 'licensed' || licenseInfo.state === 'licensed_offline') && <div className="mx-3 sm:mx-6 mt-3 border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">Planilla Art.177 licenciada · {licenseInfo.state === 'licensed_offline' ? 'Validación offline' : 'Licencia activa'}</div>}
       <main className="flex-1 w-full max-w-[1440px] min-w-0 mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4">
+        <UsageInstructionsButton activeView={activeView} />
         {activeView === 'editor' && (
           <>
             {/* Workspace Toolbar */}
@@ -924,6 +954,7 @@ export default function App() {
             onAddProduct={handleAddProduct}
             onUpdateProduct={handleUpdateProduct}
             onDeleteProduct={handleDeleteProduct}
+            onConvertUsdCosts={handleConvertUsdCosts}
           />
         )}
 
