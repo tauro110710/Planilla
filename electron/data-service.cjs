@@ -313,6 +313,28 @@ function registerDataIpc(options = {}) {
     });
   });
 
+  ipcMain.handle('inventory:delete-product', (event, input) => {
+    assertTrusted(event); assertDataAccess();
+    const productId = String(input?.productId || '').trim();
+    if (!productId) throw new Error('Producto inválido.');
+    return transaction(() => {
+      const baseline = sqlite.prepare('SELECT product_id FROM inventory_ledger_baselines WHERE product_id=?').get(productId);
+      const movement = sqlite.prepare('SELECT id FROM inventory_ledger_movements WHERE product_id=? LIMIT 1').get(productId);
+      const operation = sqlite.prepare('SELECT id FROM inventory_operations WHERE product_id=? LIMIT 1').get(productId);
+      if (baseline || movement || operation) {
+        throw new Error('No se puede eliminar este producto porque tiene apertura o movimientos en el Kardex. Conserva la ficha para proteger su historial.');
+      }
+      const stored = sqlite.prepare("SELECT value FROM app_state WHERE key='inventory'").get();
+      const inventory = stored ? JSON.parse(stored.value) : [];
+      if (!Array.isArray(inventory)) throw new Error('El inventario local no tiene un formato válido.');
+      const exists = inventory.some(product => product && product.id === productId);
+      if (!exists) return { deleted: false, inventory };
+      const nextInventory = inventory.filter(product => !product || product.id !== productId);
+      statements.saveState.run('inventory', JSON.stringify(nextInventory));
+      return { deleted: true, inventory: nextInventory };
+    });
+  });
+
   ipcMain.handle('ledger:list', (event) => {
     assertTrusted(event); assertDataAccess();
     const baselines = sqlite.prepare('SELECT product_id,product_code,product_description,start_date,opening_quantity,unit_cost,note,created_at,updated_at FROM inventory_ledger_baselines ORDER BY product_description COLLATE NOCASE').all();
@@ -351,11 +373,24 @@ function registerDataIpc(options = {}) {
     assertSession();
     const checks = integrity();
     if (!checks.length || checks.some(row=>row.integrity_check !== 'ok')) throw new Error('SQLite no superó la verificación de integridad. No se generó respaldo.');
-    checkpoint();
     const result = await dialog.showSaveDialog({ title: 'Guardar copia de seguridad de Planilla Art.177', defaultPath: path.join(app.getPath('downloads'), 'Planilla-Art177-backup-' + new Date().toISOString().slice(0,10) + '.sqlite3'), filters: [{ name: 'SQLite Database', extensions: ['sqlite3','db'] }] });
     if (result.canceled || !result.filePath) return { canceled: true };
-    fs.copyFileSync(dbPath, result.filePath);
-    return { saved: true, filePath: result.filePath };
+    const targetPath = path.resolve(result.filePath);
+    const protectedDatabasePaths = [dbPath, dbPath + '-wal', dbPath + '-shm', legacyPath, legacyPath + '-wal', legacyPath + '-shm'].map(file => path.resolve(file));
+    if (protectedDatabasePaths.includes(targetPath)) {
+      throw new Error('El respaldo no puede sobrescribir la base de datos activa, sus archivos auxiliares ni la base heredada.');
+    }
+    // VACUUM INTO creates a transactionally consistent standalone snapshot, including committed WAL data.
+    // Copying dbPath after a checkpoint is unsafe because writes may reach the WAL while the save dialog is open.
+    const snapshotPath = targetPath + '.snapshot-' + randomBytes(8).toString('hex');
+    try {
+      const escapedSnapshotPath = snapshotPath.replace(/'/g, "''");
+      sqlite.exec("VACUUM INTO '" + escapedSnapshotPath + "'");
+      fs.copyFileSync(snapshotPath, targetPath);
+      return { saved: true, filePath: targetPath };
+    } finally {
+      try { fs.unlinkSync(snapshotPath); } catch {}
+    }
   });
 }
 function recordFailure(username, now) {

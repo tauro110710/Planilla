@@ -15,7 +15,7 @@ const webContents = { mainFrame };
 const fakeElectron = {
   app: { getPath(name) { return name === 'downloads' ? tempRoot : tempRoot; }, relaunch() { fakeElectron.relaunched = true; }, exit() { fakeElectron.exited = true; } },
   ipcMain: { handle(channel, handler) { handlers.set(channel, handler); } },
-  dialog: { async showSaveDialog() { return { canceled: true }; } }
+  dialog: { async showSaveDialog() { return fakeElectron.backupFilePath ? { canceled: false, filePath: fakeElectron.backupFilePath } : { canceled: true }; } }
 };
 const originalLoad = Module._load;
 Module._load = function(request, parent, isMain) {
@@ -103,6 +103,14 @@ async function main() {
   await assert.rejects(()=>call('inventory:bulk-opening',{productIds:['bulk-p1','bulk-p2'],date:yesterdayISO,costBasis:'cpp',batchId:'bulk-test-002'}),/ya tiene existencia inicial/);
   await assert.rejects(()=>call('inventory:bulk-opening',{productIds:['bulk-p1','bulk-p3'],date:yesterdayISO,costBasis:'cpp',batchId:'bulk-test-003'}),/ya tiene existencia inicial/);
   assert.equal((await call('ledger:list')).baselines.some(row=>row.product_id==='bulk-p3'),false,'failed mixed selection must roll back every insert');
+  await assert.rejects(()=>call('inventory:delete-product',{productId:'bulk-p1'}),/tiene apertura o movimientos en el Kardex/);
+  const afterProtectedDelete=await call('data:load');
+  assert.equal(JSON.parse(afterProtectedDelete.state.inventory).some(product=>product.id==='bulk-p1'),true,'a product with Kardex history cannot be deleted');
+  const deleteUnused=await call('inventory:delete-product',{productId:'bulk-p3'});
+  assert.equal(deleteUnused.deleted,true,'a product without Kardex history can be deleted');
+  assert.equal(deleteUnused.inventory.some(product=>product.id==='bulk-p3'),false);
+  const afterSafeDelete=await call('data:load');
+  assert.equal(JSON.parse(afterSafeDelete.state.inventory).some(product=>product.id==='bulk-p3'),false,'safe deletion persists in SQLite');
 
 
 
@@ -115,6 +123,22 @@ async function main() {
   const logged = await call('auth:login', { username: 'ipc-admin', password: 'TestPassword-177!' });
   assert.equal(logged.username, 'ipc-admin');
   assert.equal((await call('data:backup')).canceled, true);
+  await call('data:save',{key:'draft',value:{backupSentinel:'latest-committed-state'}});
+  const backupPath=path.join(tempRoot,'consistent-backup.sqlite3');
+  const { dbPath }=require('../electron/local-db.cjs');
+  fakeElectron.backupFilePath=dbPath;
+  await assert.rejects(()=>call('data:backup'),/no puede sobrescribir la base de datos activa/);
+  assert.equal(fs.existsSync(dbPath),true,'backup cannot overwrite the active SQLite database');
+  fakeElectron.backupFilePath=backupPath;
+  const backupResult=await call('data:backup');
+  assert.equal(backupResult.saved,true);
+  const { DatabaseSync }=require('node:sqlite');
+  const backupDb=new DatabaseSync(backupPath);
+  assert.equal(backupDb.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
+  assert.equal(JSON.parse(backupDb.prepare("SELECT value FROM app_state WHERE key='draft'").get().value).backupSentinel,'latest-committed-state','backup contains the latest committed SQLite state, including WAL data');
+  backupDb.close();
+  fs.unlinkSync(backupPath);
+  fakeElectron.backupFilePath=null;
 
   licenseBlocked = true;
   await assert.rejects(() => call('data:load'), /Prueba vencida/);
