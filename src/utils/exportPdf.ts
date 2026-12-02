@@ -3,7 +3,7 @@ import autoTable, { RowInput } from 'jspdf-autotable';
 import { ExportOptions, PlanillaDocument } from '../types/planilla';
 import { computePlanillaTotals, formatNumberVE, formatUnitsVE, rowHasData } from './calculations';
 
-export function exportPlanillaToPdf(doc: PlanillaDocument, options: ExportOptions): void {
+export function exportPlanillaToPdf(doc: PlanillaDocument, options: ExportOptions, download = true): Blob {
   // Landscape Letter (279.4mm x 215.9mm)
   const pdf = new jsPDF({
     orientation: 'landscape',
@@ -255,12 +255,9 @@ export function exportPlanillaToPdf(doc: PlanillaDocument, options: ExportOption
         align: 'center',
       });
       pdf.setFontSize(9.5);
-      pdf.text('177 REGLAMENTO DE LA LEY DE ISLR', pageWidth / 2 + 12, 15.5, {
+      pdf.text('ARTÍCULO 177 REGLAMENTO DE LA LEY DE ISLR', pageWidth / 2 + 12, 15.5, {
         align: 'center',
       });
-
-      pdf.setFontSize(8.5);
-      pdf.text('ARTÍCULO', pageWidth - marginX, 15.5, { align: 'right' });
 
       pdf.setFontSize(8.5);
       const desdeStr = doc.header.periodoDesde || '______________________';
@@ -272,5 +269,7 @@ export function exportPlanillaToPdf(doc: PlanillaDocument, options: ExportOption
   const safeName = (doc.header.empresa || 'Planilla_177_SENIAT')
     .replace(/[^a-zA-Z0-9_-]+/g, '_')
     .replace(/^_+|_+$/g, '');
-  pdf.save(`${safeName}_Art177_ISLR.pdf`);
+  const blob = pdf.output('blob');
+  if (download) pdf.save(`${safeName}_Art177_ISLR.pdf`);
+  return blob;
 }
