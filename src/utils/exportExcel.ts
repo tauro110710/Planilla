@@ -14,8 +14,9 @@ const CELL_BORDER: Partial<ExcelJS.Borders> = {
 
 export async function exportPlanillaToExcel(
   doc: PlanillaDocument,
-  options: ExportOptions
-): Promise<void> {
+  options: ExportOptions,
+  download = true
+): Promise<Blob> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = doc.header.empresa || 'Planilla 177 SENIAT';
   workbook.created = new Date();
@@ -59,7 +60,7 @@ export async function exportPlanillaToExcel(
     );
   };
 
-  // Row 1: EMPRESA + Main Title + ARTÍCULO
+  // Row 1: EMPRESA + Main Title
   sheet.mergeCells('A1:B1');
   sheet.getCell('A1').value = `EMPRESA: ${doc.header.empresa || ''}`;
   sheet.getCell('A1').font = { name: 'Arial', size: 9, bold: true };
@@ -70,20 +71,16 @@ export async function exportPlanillaToExcel(
   sheet.getCell('C1').font = { name: 'Arial', size: 12, bold: true };
   sheet.getCell('C1').alignment = { vertical: 'middle', horizontal: 'center' };
 
-  sheet.mergeCells('Q1:S1');
-  sheet.getCell('Q1').value = 'ARTÍCULO';
-  sheet.getCell('Q1').font = { name: 'Arial', size: 9, bold: true };
-  sheet.getCell('Q1').alignment = { vertical: 'middle', horizontal: 'right' };
   sheet.getRow(1).height = 20;
 
-  // Row 2: RIF + 177 REGLAMENTO DE LA LEY DE ISLR
+  // Row 2: RIF + ARTÍCULO 177 REGLAMENTO DE LA LEY DE ISLR
   sheet.mergeCells('A2:B2');
   sheet.getCell('A2').value = `RIF: ${doc.header.rif || ''}`;
   sheet.getCell('A2').font = { name: 'Arial', size: 9, bold: true };
   sheet.getCell('A2').alignment = { vertical: 'middle', horizontal: 'left' };
 
   sheet.mergeCells('C2:P2');
-  sheet.getCell('C2').value = '177 REGLAMENTO DE LA LEY DE ISLR';
+  sheet.getCell('C2').value = 'ARTÍCULO 177 REGLAMENTO DE LA LEY DE ISLR';
   sheet.getCell('C2').font = { name: 'Arial', size: 10, bold: true };
   sheet.getCell('C2').alignment = { vertical: 'middle', horizontal: 'center' };
   sheet.getRow(2).height = 18;
@@ -320,6 +317,7 @@ export async function exportPlanillaToExcel(
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
+  if (download) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   const safeName = (doc.header.empresa || 'Planilla_177_SENIAT')
@@ -332,4 +330,6 @@ export async function exportPlanillaToExcel(
   document.body.removeChild(link);
   // Give the browser's download manager time to consume the Blob URL.
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  return blob;
 }
