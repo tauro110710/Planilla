@@ -21,7 +21,6 @@ import {
 } from '../types/planilla';
 import {
   formatNumberVE,
-  formatUnitsVE,
   parseFlexibleNumber,
   round2,
 } from '../utils/calculations';
@@ -54,7 +53,7 @@ interface InventoryModuleViewProps {
   onDeleteProduct: (id: string) => void;
   onDispatchToPlanilla: (
     items: DispatchLineRequest[],
-    options: { mergeByProduct: boolean; updateCatalogStock: boolean }
+    options: { mergeByProduct: boolean }
   ) => void;
 }
 
@@ -96,7 +95,6 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [queueError, setQueueError] = useState<string | null>(null);
   const [mergeByProduct, setMergeByProduct] = useState(true);
-  const [updateCatalogStock, setUpdateCatalogStock] = useState(true);
 
   const availableCategories = useMemo(
     () =>
@@ -321,30 +319,6 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
       setQueueError('Revise las cantidades y costos: las unidades deben ser mayores que cero y los costos no pueden ser negativos.');
       return;
     }
-    if (
-      updateCatalogStock &&
-      queueResolved.some((item) => updateCatalogStock && ['salidas', 'autoconsumo', 'retiros'].includes(item.section))
-    ) {
-      const outgoingByProduct = new Map<string, number>();
-      for (const item of queueResolved) {
-        if (['salidas', 'autoconsumo', 'retiros'].includes(item.section)) {
-          outgoingByProduct.set(item.productId, (outgoingByProduct.get(item.productId) ?? 0) + item.quantity);
-        }
-      }
-      const insufficient = queueResolved.filter((item) =>
-        outgoingByProduct.has(item.productId) &&
-        queueResolved.findIndex((candidate) => candidate.productId === item.productId) === queueResolved.indexOf(item) &&
-        (outgoingByProduct.get(item.productId) ?? 0) > item.product.stock
-      );
-      if (insufficient.length > 0) {
-        setQueueError(
-          'Stock insuficiente: ' +
-            insufficient.map((item) => `${item.product.descripcion} (disponible: ${formatUnitsVE(item.product.stock)})`).join('; ') +
-            '. Ajuste las cantidades o desactive la actualización del stock del catálogo.'
-        );
-        return;
-      }
-    }
     setQueueError(null);
 
     const dispatchItems: DispatchLineRequest[] = queueResolved.map((item) => ({
@@ -354,10 +328,7 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
       unitCost: item.unitCost,
     }));
 
-    onDispatchToPlanilla(dispatchItems, {
-      mergeByProduct,
-      updateCatalogStock,
-    });
+    onDispatchToPlanilla(dispatchItems, { mergeByProduct });
 
     setQueue([]);
     setQueueError(null);
@@ -1010,15 +981,6 @@ export const InventoryModuleView: React.FC<InventoryModuleViewProps> = ({
             </span>
           </label>
 
-          <label className="flex items-start gap-2 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={updateCatalogStock}
-              onChange={(e) => setUpdateCatalogStock(e.target.checked)}
-              className="mt-0.5 rounded border-slate-300 text-[#12304a] focus:ring-[#12304a]"
-            />
-            <span>Actualizar stock y entradas del inventario POS automáticamente</span>
-          </label>
         </div>
 
         <div className="pt-2 border-t border-slate-200 space-y-3">
