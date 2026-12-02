@@ -378,7 +378,7 @@ export default function App() {
         : `prod-${Date.now()}`;
     const today = localDateISO();
     const entradas: ProductEntryBatch[] =
-      newProd.stock > 0
+      newProd.stock > 0 && !newProd.conversionPendiente && newProd.costoMoneda !== 'USD'
         ? [
             {
               id: `init-${id}`,
@@ -415,6 +415,15 @@ export default function App() {
       return nextProducts;
     });
     showFeedback('Ficha del producto actualizada');
+  };
+
+  const handleConvertUsdCosts = async (items: Array<{productId:string;rate:number;date:string}>) => {
+    if (!window.planillaDesktop) throw new Error('Backend SQLite local no disponible.');
+    const result = await runLocalDbOperation(['inventory'], () => window.planillaDesktop!.inventoryConvertUsdCosts({items}));
+    if (!result.saved) throw new Error('SQLite no confirmó la conversión de costos.');
+    setProducts(result.inventory);
+    setDoc(prev => ({...prev,updatedAt:new Date().toISOString(),rows:syncPlanillaWithCostBasis(prev.rows,result.inventory,costBasis)}));
+    showFeedback(result.convertedCount+' costo(s) USD convertidos a bolívares. Se conservaron las tasas y fechas individuales.');
   };
 
   const handleDeleteProduct = async (id: string) => {
@@ -924,6 +933,7 @@ export default function App() {
             onAddProduct={handleAddProduct}
             onUpdateProduct={handleUpdateProduct}
             onDeleteProduct={handleDeleteProduct}
+            onConvertUsdCosts={handleConvertUsdCosts}
           />
         )}
 
