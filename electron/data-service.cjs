@@ -238,6 +238,65 @@ function registerDataIpc(options = {}) {
       return {saved:true,duplicate:false,inventory,draft:savedDraft};
     });
   });
+  ipcMain.handle('inventory:bulk-opening', (event, input) => {
+    assertTrusted(event); assertDataAccess();
+    const productIds = Array.isArray(input?.productIds) ? [...new Set(input.productIds.map(value => String(value || '').trim()).filter(Boolean))] : [];
+    const date = String(input?.date || '');
+    const costBasis = String(input?.costBasis || 'cpp');
+    const batchId = String(input?.batchId || '').trim();
+    const note = String(input?.note || 'Existencia inicial cargada en bloque').trim().slice(0, 300);
+    if (!productIds.length || productIds.length > 5000 || !batchId || !isValidIsoDate(date) || date > localDateString() || !['cpp','precio_costo'].includes(costBasis)) {
+      throw new Error('Solicitud de existencia inicial inválida. Verifique selección, fecha y costo.');
+    }
+    return transaction(() => {
+      const stored = sqlite.prepare("SELECT value FROM app_state WHERE key='inventory'").get();
+      const inventory = stored ? JSON.parse(stored.value) : [];
+      if (!Array.isArray(inventory)) throw new Error('El inventario local no tiene un formato válido.');
+      const selected = productIds.map(productId => {
+        const product = inventory.find(item => item && item.id === productId);
+        if (!product) throw new Error('Uno de los productos seleccionados ya no existe en el inventario.');
+        if (sqlite.prepare('SELECT product_id FROM inventory_ledger_baselines WHERE product_id=?').get(productId)) {
+          throw new Error('La operación fue cancelada: "' + String(product.descripcion || product.codigo || productId) + '" ya tiene existencia inicial registrada.');
+        }
+        const quantity = Number(product.stock);
+        const unitCost = Number(costBasis === 'cpp' ? product.cpp : product.costoUnit);
+        if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(unitCost) || unitCost < 0) {
+          throw new Error('"' + String(product.descripcion || product.codigo || productId) + '" debe tener existencia mayor que cero y costo válido.');
+        }
+        return { product, productId, quantity, unitCost };
+      });
+      const rawDraft = sqlite.prepare("SELECT value FROM app_state WHERE key='draft'").get();
+      const draft = rawDraft ? JSON.parse(rawDraft.value) : { id: 'draft-' + batchId, updatedAt: new Date().toISOString(), header: {}, rows: [] };
+      if (!draft || typeof draft !== 'object' || !Array.isArray(draft.rows)) throw new Error('La planilla actual no tiene un formato válido.');
+      const now = new Date().toISOString();
+      for (const item of selected) {
+        const { product, productId, quantity, unitCost } = item;
+        sqlite.prepare('INSERT INTO inventory_ledger_baselines(product_id,product_code,product_description,start_date,opening_quantity,unit_cost,note) VALUES(?,?,?,?,?,?,?)')
+          .run(productId, String(product.codigo || ''), String(product.descripcion || ''), date, quantity, unitCost, note);
+        sqlite.prepare('INSERT INTO inventory_operations(id,product_id,operation_type) VALUES(?,?,?)')
+          .run(batchId + ':' + productId, productId, 'opening');
+        let row = draft.rows.find(candidate => candidate && (candidate.productId === productId || (candidate.codigo === String(product.codigo || '') && candidate.descripcion === String(product.descripcion || ''))));
+        if (!row) {
+          row = { id: 'ledger-' + productId, productId, codigo: String(product.codigo || ''), descripcion: String(product.descripcion || ''),
+            existenciaInicial: { unid: null, costoUnit: null, costoTotal: null }, entradas: { unid: null, costoUnit: null, costoTotal: null },
+            salidas: { unid: null, costoUnit: null, costoTotal: null }, autoconsumo: { unid: null, costoUnit: null, costoTotal: null },
+            retiros: { unid: null, total: null }, inventarioFinal: { unid: null, costoUnit: null, costoTotal: null } };
+          draft.rows.push(row);
+        }
+        row.productId = productId;
+        row.codigo = String(product.codigo || '');
+        row.descripcion = String(product.descripcion || '');
+        row.existenciaInicial = { unid: quantity, costoUnit: unitCost, costoTotal: Math.round((quantity * unitCost + Number.EPSILON) * 100) / 100 };
+        const finalUnits = Math.round((quantity + Number(row.entradas?.unid || 0) - Number(row.salidas?.unid || 0) - Number(row.autoconsumo?.unid || 0) - Number(row.retiros?.unid || 0) + Number.EPSILON) * 100) / 100;
+        const finalCost = Number(row.inventarioFinal?.costoUnit ?? unitCost);
+        row.inventarioFinal = { unid: finalUnits, costoUnit: finalCost, costoTotal: Math.round((finalUnits * finalCost + Number.EPSILON) * 100) / 100 };
+      }
+      draft.updatedAt = now;
+      statements.saveState.run('draft', JSON.stringify(draft));
+      return { saved: true, createdCount: selected.length, inventory, draft, productIds };
+    });
+  });
+
   ipcMain.handle('ledger:list', (event) => {
     assertTrusted(event); assertDataAccess();
     const baselines = sqlite.prepare('SELECT product_id,product_code,product_description,start_date,opening_quantity,unit_cost,note,created_at,updated_at FROM inventory_ledger_baselines ORDER BY product_description COLLATE NOCASE').all();
@@ -250,6 +309,21 @@ function registerDataIpc(options = {}) {
     const rows = integrity();
     const ok = rows.length > 0 && rows.every(row => row.integrity_check === 'ok');
     return { ok, checkedAt: new Date().toISOString(), message: ok ? 'SQLite está íntegra.' : 'SQLite reportó inconsistencias.' };
+  });
+  ipcMain.handle('data:factory-reset', (event) => {
+    assertTrusted(event);
+    assertSession();
+    transaction(() => {
+      sqlite.exec('DELETE FROM sessions; DELETE FROM app_users; DELETE FROM app_state; DELETE FROM planilla_documents; DELETE FROM inventory_products; DELETE FROM inventory_ledger_baselines; DELETE FROM inventory_ledger_movements; DELETE FROM inventory_operations; DELETE FROM telemetry_events;');
+      sqlite.exec("DELETE FROM sqlite_sequence WHERE name IN ('app_users','telemetry_events')");
+    });
+    sessionToken = null;
+    loginFailures.clear();
+    try { fs.unlinkSync(SESSION_FILE); } catch {}
+    checkpoint();
+    // The encrypted licensing state is intentionally outside SQLite and is preserved.
+    setTimeout(() => { app.relaunch(); app.exit(0); }, 350);
+    return { success: true, restarting: true, licensePreserved: true };
   });
   ipcMain.handle('data:backup', async (event) => {
     assertTrusted(event);
