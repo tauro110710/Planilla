@@ -528,7 +528,7 @@ export default function App() {
 
   const handleDispatchToPlanilla = (
     items: DispatchLineRequest[],
-    options: { mergeByProduct: boolean; updateCatalogStock: boolean }
+    options: { mergeByProduct: boolean }
   ) => {
     setDoc((prev) => ({
       ...prev,
