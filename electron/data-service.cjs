@@ -169,7 +169,14 @@ function registerDataIpc(options = {}) {
     const id=String(input?.operationId||'').trim(), productId=String(input?.productId||'').trim();
     const date=String(input?.date||''), type=String(input?.type||''), note=String(input?.note||'').trim();
     const quantity=Number(input?.quantity), unitCost=Number(input?.unitCost);
+    const hasUsdPurchase=input?.purchaseUsd!==undefined||input?.purchaseRate!==undefined||input?.purchaseRateDate!==undefined;
+    const purchaseUsd=hasUsdPurchase?Number(input?.purchaseUsd):null, purchaseRate=hasUsdPurchase?Number(input?.purchaseRate):null, purchaseRateDate=hasUsdPurchase?String(input?.purchaseRateDate||''):'';
     if(!id||!productId||!isValidIsoDate(date)||date>localDateString()||!['opening','receipt','sale','consumption','withdrawal'].includes(type)||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(unitCost)||unitCost<0) throw new Error('Movimiento inválido. Verifique fecha, tipo, cantidad y costo.');
+    if(hasUsdPurchase){
+      if(type!=='receipt'||!Number.isFinite(purchaseUsd)||purchaseUsd<=0||!Number.isFinite(purchaseRate)||purchaseRate<=0||!isValidIsoDate(purchaseRateDate)||purchaseRateDate>localDateString()||purchaseRateDate!==date) throw new Error('La compra en USD requiere precio USD, tasa Bs/USD y fecha válida de aplicación coincidente con la fecha de compra.');
+      const expectedBs=Math.round((purchaseUsd*purchaseRate+Number.EPSILON)*100)/100;
+      if(Math.abs(expectedBs-unitCost)>0.01) throw new Error('El precio en Bs no coincide con el resultado de precio USD × tasa aplicada.');
+    }
     return transaction(()=>{
       const previous=sqlite.prepare('SELECT id FROM inventory_operations WHERE id=?').get(id);
       const stored=sqlite.prepare("SELECT value FROM app_state WHERE key='inventory'").get();
@@ -214,7 +221,7 @@ function registerDataIpc(options = {}) {
         let entradas=Array.isArray(product.entradas)?[...product.entradas]:[];
         let costoUnit=Number(product.costoUnit||0),cpp=Number(product.cpp||costoUnit);
         if(type==='receipt'){
-          entradas.push({id:'purchase-'+id,fecha:date,unidades:quantity,costoUnitario:unitCost,nota:note||'Compra desde Planilla Oficial'});
+          entradas.push({id:'purchase-'+id,fecha:date,unidades:quantity,costoUnitario:unitCost,nota:note||'Compra desde Planilla Oficial',...(hasUsdPurchase?{costoUsdOriginal:purchaseUsd,tasaAplicada:purchaseRate,fechaTasa:purchaseRateDate}:{})});
           // El CPP debe partir de la existencia inicial del Kardex, incluso cuando se registró
           // mediante la carga masiva (que deliberadamente no modifica los datos maestros).
           const costBaseline=sqlite.prepare('SELECT start_date,opening_quantity,unit_cost FROM inventory_ledger_baselines WHERE product_id=?').get(productId);
