@@ -8,13 +8,15 @@ const guides: Record<ModuleKey, {title:string; intro:string; steps:string[]; war
   title:'Planilla Oficial · Instrucciones de uso',
   intro:'Utilice esta pantalla para preparar, revisar, guardar y exportar el control de entradas y salidas de inventario conforme al Art. 177.',
   steps:[
-   'Antes de comenzar, configure la razón social y el RIF en Configuración. Verifique también el período Desde/Hasta de la planilla.',
-   'Agregue una fila por cada artículo. Escriba el código y la descripción o seleccione un producto existente del inventario.',
-   'Complete la existencia inicial y registre entradas, salidas, autoconsumo, retiros e inventario final según los documentos y movimientos reales del período.',
-   'Seleccione Precio de Costo o CPP para definir el costo que se utilizará en los cálculos. CPP corresponde al costo promedio ponderado calculado por el sistema.',
-   'Revise cantidades, costos unitarios, totales y los datos del encabezado antes de guardar o exportar.',
-   'Pulse Guardar para conservar el período en el historial local. Use Exportar Excel o Exportar PDF para generar los documentos.',
-   'Use Limpiar únicamente cuando desee iniciar una planilla en blanco; confirme que ya guardó cualquier información que necesite conservar.'
+   'Antes de comenzar, configure la razón social y el RIF en Configuración. En el encabezado de la planilla indique las fechas DESDE y HASTA del período que está documentando.',
+   'Use Movimiento rápido para registrar una operación individual: busque y seleccione el producto, elija el tipo de movimiento, indique cantidad y, para EXISTENCIA INICIAL o ENTRADAS, el costo en Bs. Pulse Autocompletar planilla para registrar la operación.',
+   'Movimiento rápido bloquea las salidas mayores al stock disponible y exige registrar la EXISTENCIA INICIAL antes de compras y salidas posteriores. No admite productos con costo USD pendiente.',
+   'También puede usar Agregar Fila para introducir artículos manualmente. Complete código y descripción; use las celdas de unidades y costos para existencia inicial, entradas, salidas, autoconsumo, retiros e inventario final.',
+   'En Costo en Planilla seleccione Precio de Costo o CPP. CPP es el costo promedio ponderado calculado con la apertura y las entradas registradas.',
+   'Cálculo automático recalcula los importes al editar cantidades o costos. Desactívelo solo si necesita revisar o introducir valores manualmente; use la acción de recalcular fila cuando esté disponible.',
+   'El filtro de artículos permite localizar filas por código o descripción. Incluir fila TOTALES controla su inclusión en la exportación y Completar 27 filas agrega filas vacías al formato exportado.',
+   'Pulse Guardar para conservar el período en el historial local. Exportar Excel genera el archivo de hoja de cálculo y Exportar PDF genera la representación PDF de la planilla.',
+   'Limpiar vacía el borrador de trabajo para comenzar otra planilla. Antes de usarlo, guarde el período si necesita conservarlo; para recuperar un documento guardado vaya a Historial.'
   ],
   warning:'Los productos cuyo costo USD esté pendiente de conversión a bolívares no pueden incorporarse ni exportarse en la planilla. Resuelva primero la conversión desde Inventario.'
  },
@@ -22,14 +24,16 @@ const guides: Record<ModuleKey, {title:string; intro:string; steps:string[]; war
   title:'Inventario · Instrucciones de uso',
   intro:'Administre el catálogo, las existencias actuales, los costos y el registro de EXISTENCIA INICIAL.',
   steps:[
-   'Cree los productos manualmente con Nuevo producto o prepare un archivo Excel/CSV con el catálogo, códigos, descripciones, categorías, precios y existencias siguiendo exactamente el modelo que muestra Importar.',
-   'Revise la vista previa de importación y confirme que las columnas, cantidades y precios correspondan a cada producto antes de importar.',
-   'Si los costos del archivo están expresados en bolívares, impórtelos normalmente. NO pulse PRECIOS EN USD: esa acción es exclusivamente para archivos cuyos costos estén expresados en dólares.',
-   'Si los costos importados están en USD, pulse PRECIOS EN USD. Introduzca para cada producto su tasa BCV Bs/USD y la fecha correspondiente a la compra que originó ese costo. La conversión se calcula individualmente: costo USD × tasa histórica.',
-   'Verifique que cada producto convertido muestre su costo en bolívares. El costo original en USD y la tasa aplicada se conservan como referencia histórica.',
-   'Seleccione los productos con existencia y sin apertura previa, indique la fecha y registre EXISTENCIA INICIAL. El sistema impide repetir aperturas.',
-   'Para compras futuras, registre el costo en bolívares. Si el proveedor factura en USD, convierta el costo usando la tasa aplicable a la fecha de esa compra antes de registrarlo.',
-   'Use búsqueda y categoría para localizar artículos. Edite los datos con el botón de edición y elimine únicamente productos sin historial de movimientos ni apertura.'
+   'Para crear una ficha, pulse Nuevo producto, complete Código, Descripción, Categoría y Precio de venta y pulse Guardar producto. El stock y el costo inicial no se cargan en esa ficha: se registran mediante EXISTENCIA INICIAL.',
+   'Para importar, pulse Importar. Descargue la plantilla Excel o CSV y respete sus columnas: Codigo, Descripcion, Categoria, Cantidad, Costo y Precio. Codigo, Descripcion, Cantidad, Costo y Precio son obligatorias; Categoria puede quedar vacía.',
+   'Antes de seleccionar el archivo, elija la moneda de los costos: Bolívares (Bs) o Dólares (USD). Esta selección se aplica a todos los costos del archivo. Si el costo ya está en Bs, elija Bs y no ejecute conversión USD.',
+   'Seleccione el archivo .xlsx o .csv, revise la vista previa y los errores por fila y confirme la importación solo cuando los datos sean correctos. Los códigos que ya existen o se repiten se omiten.',
+   'Cuando importe costos en USD, los artículos quedan pendientes: no pueden entrar en la planilla, en Movimiento rápido ni en EXISTENCIA INICIAL. En el aviso de pendientes pulse Convertir costos USD a Bs.',
+   'En la ventana de conversión introduzca para CADA producto su tasa Bs/USD y la fecha de esa tasa correspondiente a la compra. Compruebe el costo resultante y pulse Confirmar conversión a Bs. El cálculo es costo USD × tasa individual; se conserva el costo USD original y su referencia histórica.',
+   'No utilice la conversión para costos que ya estaban expresados en bolívares. No vuelva a convertir un artículo ya convertido. La tasa no se presume ni se aplica automáticamente.',
+   'En Carga masiva de EXISTENCIA INICIAL seleccione los artículos con stock, sin apertura previa y con costo en Bs. Elija Precio de costo o CPP, indique Fecha de apertura y pulse Cargar en sistema como EXISTENCIA INICIAL. La apertura no se puede duplicar.',
+   'Para compras futuras, use Movimiento rápido en Planilla Oficial o registre la entrada allí con el costo en Bs. Si la factura del proveedor está en USD, convierta primero el costo con la tasa aplicable a la fecha de compra.',
+   'Use el buscador y el filtro de categoría para localizar artículos. Elija el botón de edición para modificar la ficha; el botón de eliminar solo está habilitado cuando no existe apertura ni historial Kardex.'
   ],
   warning:'El costo en bolívares es el que utiliza el sistema para los cálculos y la planilla del Art. 177. Nunca convierta dos veces un costo que ya esté en Bs.'
  },
@@ -61,11 +65,13 @@ const guides: Record<ModuleKey, {title:string; intro:string; steps:string[]; war
   title:'Reporte Mensual · Instrucciones de uso',
   intro:'Genere una vista consolidada del movimiento de inventario y del Kardex correspondiente a un mes.',
   steps:[
-   'Seleccione el mes que desea consultar.',
-   'Revise los artículos consolidados de las planillas guardadas que intersectan el mes seleccionado.',
-   'Consulte el resumen de cantidades y valores de inventario inicial, entradas, salidas, autoconsumo, retiros e inventario final.',
-   'Revise la sección Kardex cronológico para comparar apertura, movimientos y cierre calculado por producto.',
-   'Utilice Exportar Excel o Exportar PDF para guardar el reporte del mes seleccionado.'
+   'Seleccione el mes en el campo Mes. El reporte incluye planillas guardadas cuyo período se cruza con el mes elegido.',
+   'Revise Documentos encontrados y Artículos consolidados para comprobar el alcance del informe.',
+   'En el consolidado principal consulte existencia inicial, entradas, salidas, autoconsumo, retiros, inventario final y sus valores.',
+   'Lea las alertas de Reconciliación pendiente: indican productos cuyo inventario final registrado difiere del saldo calculado. El reporte muestra el saldo calculado y requiere revisar los documentos de origen.',
+   'Si aparece la alerta Períodos que atraviesan meses, tenga presente que esos documentos se incluyen por solapamiento y que sus movimientos no se prorratean por día.',
+   'En Kardex cronológico consulte apertura mensual, entradas, ventas/salidas, autoconsumo, retiros, ajustes y cierre calculado. El cierre de un mes pasa como apertura del siguiente.',
+   'Pulse Exportar Excel para generar un libro con las hojas Consolidado mensual y Kardex mensual. Pulse Exportar PDF para generar el reporte y, cuando existan movimientos Kardex, una página adicional con el resumen cronológico.'
   ],
   warning:'El reporte utiliza planillas guardadas y movimientos registrados en SQLite. Guarde los períodos correspondientes antes de generar el reporte.'
  },
@@ -73,12 +79,13 @@ const guides: Record<ModuleKey, {title:string; intro:string; steps:string[]; war
   title:'Configuración · Instrucciones de uso',
   intro:'Configure los datos de la empresa y ejecute tareas de mantenimiento y protección de la base local.',
   steps:[
-   'Introduzca el nombre o razón social y el RIF fiscal de la empresa.',
-   'Si los datos ya están escritos en la planilla actual, use Tomar de la planilla actual para copiarlos al formulario.',
-   'Pulse Guardar y Aplicar a Planillas. Los datos quedarán disponibles para la planilla actual y las nuevas.',
-   'Use la comprobación de integridad SQLite para verificar la consistencia de la base de datos antes de realizar respaldos.',
-   'Genere respaldos periódicos y guárdelos en una ubicación segura distinta del equipo.',
-   'Consulte el estado de licencia en el panel correspondiente.'
+   'Introduzca el Nombre o Razón Social y el RIF Fiscal. Escriba el RIF en el formato fiscal correspondiente.',
+   'Si la planilla actual ya tiene empresa o RIF, pulse Tomar de la planilla actual para copiar esos datos al formulario.',
+   'Pulse Guardar y Aplicar a Planillas. Los datos se guardan localmente y se aplican a la planilla actual y a las nuevas.',
+   'En Integridad de la base de datos ejecute la comprobación y revise el resultado antes de depender de una copia de seguridad.',
+   'En Respaldo de datos locales genere una copia SQLite y guárdela en una ubicación segura, preferiblemente externa al equipo. Conserve más de una copia y compruebe periódicamente que puede localizarla.',
+   'Consulte el panel de licencia para verificar el estado local de la licencia o período de prueba.',
+   'Cerrar sesión termina la sesión de usuario sin borrar la base de datos. Reset de Fábrica es distinto: elimina datos operativos y de acceso locales y reinicia la aplicación; úselo solo después de verificar los respaldos.'
   ],
   warning:'Reset de Fábrica elimina los datos operativos y de acceso locales. Utilícelo únicamente si realmente desea reiniciar la aplicación y después de verificar sus respaldos.'
  }
