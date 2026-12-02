@@ -468,7 +468,8 @@ export default function App() {
     const periodStart=doc.header.periodoDesde.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
     const movementDate=periodStart?periodStart[3]+'-'+periodStart[2]+'-'+periodStart[1]:localDateISO();
     const nextDraft:PlanillaDocument={...doc,updatedAt:new Date().toISOString(),rows:applyDispatchToRows(doc.rows,[item],{mergeByProduct:true,autoCalculateFinal:autoCalculate,costBasis,products})};
-    const result=await runLocalDbOperation(['inventory','draft'],()=>window.planillaDesktop!.inventoryApplyPlanillaMovement({operationId,productId:item.product.id,date:movementDate,type,quantity:item.quantity,unitCost:item.unitCost,note:type==='opening'?'Existencia inicial':type==='receipt'?'Compra':'Movimiento registrado en Planilla Oficial',draft:nextDraft}));
+    const purchaseNote=type==='receipt'&&item.purchaseUsd!==undefined?`Compra en USD: ${item.purchaseUsd}; tasa aplicada Bs/USD: ${item.purchaseRate}; fecha de tasa: ${item.purchaseRateDate}; equivalente registrado: Bs ${item.unitCost}`:type==='receipt'?`Compra en Bs: precio unitario registrado Bs ${item.unitCost}`:type==='opening'?'Existencia inicial':'Movimiento registrado en Planilla Oficial';
+    const result=await runLocalDbOperation(['inventory','draft'],()=>window.planillaDesktop!.inventoryApplyPlanillaMovement({operationId,productId:item.product.id,date:movementDate,type,quantity:item.quantity,unitCost:item.unitCost,note:purchaseNote,...(type==='receipt'&&item.purchaseUsd!==undefined?{purchaseUsd:item.purchaseUsd,purchaseRate:item.purchaseRate,purchaseRateDate:item.purchaseRateDate}:{}),draft:nextDraft}));
     if(!result.saved||!result.draft) throw new Error('No se pudo guardar el movimiento y la planilla en SQLite.');
     setProducts(result.inventory);
     setDoc(result.draft);
