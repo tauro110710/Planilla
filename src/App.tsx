@@ -94,18 +94,17 @@ export default function App() {
       return fallback;
     }
   };
+  const runLocalDbOperation = async <T,>(keys: string[], operation: () => Promise<T>): Promise<T> => {
+    const previous = Promise.all(keys.map(key => (localStateWriteQueues.get(key) ?? Promise.resolve()).catch(() => undefined)));
+    const current = previous.then(operation);
+    const barrier = current.then(() => undefined, () => undefined);
+    keys.forEach(key => localStateWriteQueues.set(key, barrier));
+    try { return await current; }
+    finally { keys.forEach(key => { if (localStateWriteQueues.get(key) === barrier) localStateWriteQueues.delete(key); }); }
+  };
   const writeLocalDbState = async (key: string, value: unknown) => {
     if (!window.planillaDesktop) throw new Error('Backend local integrado no disponible.');
-    const previous = localStateWriteQueues.get(key) ?? Promise.resolve();
-    const current = previous.catch(() => undefined).then(async () => {
-      await window.planillaDesktop!.dataSave(key, value);
-    });
-    localStateWriteQueues.set(key, current);
-    try {
-      await current;
-    } finally {
-      if (localStateWriteQueues.get(key) === current) localStateWriteQueues.delete(key);
-    }
+    await runLocalDbOperation([key], async () => { await window.planillaDesktop!.dataSave(key, value); });
   };
 
   useEffect(() => {
@@ -205,17 +204,6 @@ export default function App() {
       .finally(() => { if (!cancelled) setLicenseChecked(true); });
     return () => { cancelled = true; };
   }, [sessionUser]);
-
-  const recordLedgerMovement = async (product: InventoryProduct, type: 'receipt' | 'sale' | 'consumption' | 'withdrawal' | 'adjustment_in' | 'adjustment_out', quantity: number, unitCost: number, movementDate: string, note?: string, movementId?: string, sourceDocument?: string) => {
-    if (!window.planillaDesktop || !Number.isFinite(quantity) || quantity <= 0) return;
-    try {
-      const ledger = await window.planillaDesktop.ledgerList();
-      if (!ledger.baselines.some((baseline) => baseline.product_id === product.id)) { setFeedback('Movimiento POS aplicado, pero el Kardex de este producto aún no está activo. Registre su apertura conciliada para comenzar el seguimiento.'); return; }
-      await window.planillaDesktop.ledgerAddMovement({id:movementId || `pos-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,productId:product.id,date:movementDate,type,quantity:round2(quantity),unitCost:round2(unitCost),note:note||'Movimiento POS',sourceDocument:sourceDocument || 'POS / Inventario'});
-    } catch (error) {
-      setFeedback(error instanceof Error ? 'Stock POS guardado, pero no se pudo registrar en Kardex: '+error.message : 'Stock POS guardado, pero falló el Kardex.');
-    }
-  };
 
   const showFeedback = (msg: string) => {
     setFeedback(msg);
@@ -415,252 +403,38 @@ export default function App() {
 
   const handleUpdateProduct = (id: string, patch: Partial<InventoryProduct>) => {
     setProducts((prev) => {
-      const nextProducts = prev.map((p) => {
-        if (p.id !== id) return p;
-        const nextCostoUnit =
-          patch.costoUnit !== undefined ? patch.costoUnit : p.costoUnit;
-        const nextStock = patch.stock !== undefined ? patch.stock : p.stock;
-        const nextEntradas =
-          p.entradas.length <= 1 && (patch.costoUnit !== undefined || patch.stock !== undefined)
-            ? nextStock > 0
-              ? [
-                  {
-                    id: p.entradas[0]?.id ?? `init-${p.id}`,
-                    fecha: p.entradas[0]?.fecha ?? localDateISO(),
-                    unidades: nextStock,
-                    costoUnitario: nextCostoUnit,
-                    nota: p.entradas[0]?.nota ?? 'Costo base',
-                  },
-                ]
-              : []
-            : p.entradas;
-        if (patch.stock !== undefined && round2(patch.stock - p.stock) !== 0) {
-          const delta=round2(patch.stock-p.stock);
-          void recordLedgerMovement(p,delta>0?'adjustment_in':'adjustment_out',Math.abs(delta),patch.costoUnit??p.costoUnit,localDateISO(),'Ajuste manual desde ficha de inventario');
-        }
-        return {
-          ...p,
-          ...patch,
-          entradas: nextEntradas,
-          cpp: computeProductCPP(nextEntradas, nextCostoUnit),
-          updatedAt: new Date().toISOString(),
-        };
-      });
-
-      setDoc((prevDoc) => ({
-        ...prevDoc,
+      const nextProducts = prev.map((product) => product.id === id ? {
+        ...product,
+        codigo: patch.codigo ?? product.codigo,
+        descripcion: patch.descripcion ?? product.descripcion,
+        categoria: patch.categoria ?? product.categoria,
+        precioVenta: patch.precioVenta ?? product.precioVenta,
         updatedAt: new Date().toISOString(),
-        rows: syncPlanillaWithCostBasis(prevDoc.rows, nextProducts, costBasis),
-      }));
-
+      } : product);
+      setDoc((prevDoc) => ({...prevDoc,updatedAt:new Date().toISOString(),rows:syncPlanillaWithCostBasis(prevDoc.rows,nextProducts,costBasis)}));
       return nextProducts;
     });
-    showFeedback('Producto y planilla actualizados');
-  };
-
-  const handleRegisterEntry = (
-    productId: string,
-    unidades: number,
-    costoUnitario: number,
-    nota?: string
-  ) => {
-    const today = localDateISO();
-    setProducts((prev) => {
-      const nextProducts = prev.map((p) => {
-        if (p.id !== productId) return p;
-        const batchId = `ent-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-        const newBatch: ProductEntryBatch = {
-          id: batchId,
-          fecha: today,
-          unidades: round2(unidades),
-          costoUnitario: round2(costoUnitario),
-          nota,
-        };
-        void recordLedgerMovement(p,'receipt',round2(unidades),round2(costoUnitario),today,nota||'Entrada POS',`entry-${batchId}`,`Entrada POS · ${batchId}`);
-        const nextEntradas = [...p.entradas, newBatch];
-        const nextCpp = computeProductCPP(nextEntradas, costoUnitario);
-        return {
-          ...p,
-          stock: round2(p.stock + unidades),
-          costoUnit: round2(costoUnitario), // Último precio de costo
-          cpp: nextCpp,
-          entradas: nextEntradas,
-          updatedAt: new Date().toISOString(),
-        };
-      });
-
-      setDoc((prevDoc) => ({
-        ...prevDoc,
-        updatedAt: new Date().toISOString(),
-        rows: syncPlanillaWithCostBasis(prevDoc.rows, nextProducts, costBasis),
-      }));
-
-      return nextProducts;
-    });
-    showFeedback('Entrada registrada: CPP y planilla recalculados automáticamente');
-  };
-
-  const handleLedgerMovementApplied = (productId: string, type: 'receipt' | 'sale' | 'consumption' | 'withdrawal' | 'adjustment_in' | 'adjustment_out', quantity: number, unitCost: number, movementDate: string, note?: string) => {
-    setProducts((prev) => {
-      const nextProducts = prev.map((product) => {
-        if (product.id !== productId) return product;
-        const increases = type === 'receipt' || type === 'adjustment_in';
-        const stock = round2(product.stock + (increases ? quantity : -quantity));
-        const incoming = increases ? [{
-          id: `kardex-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
-          fecha: movementDate,
-          unidades: round2(quantity),
-          costoUnitario: round2(unitCost || product.costoUnit),
-          nota: note || (type === 'receipt' ? 'Entrada registrada en Kardex' : 'Ajuste positivo Kardex'),
-        }] : [];
-        const entradas = [...product.entradas, ...incoming];
-        const nextCost = increases && unitCost > 0 ? round2(unitCost) : product.costoUnit;
-        return {...product, stock, entradas, costoUnit: nextCost, cpp: computeProductCPP(entradas,nextCost), updatedAt:new Date().toISOString()};
-      });
-      setDoc((prevDoc) => ({...prevDoc, updatedAt:new Date().toISOString(), rows:syncPlanillaWithCostBasis(prevDoc.rows,nextProducts,costBasis)}));
-      return nextProducts;
-    });
+    showFeedback('Ficha del producto actualizada');
   };
 
   const handleDeleteProduct = (id: string) => {
     setProducts((prev) => prev.filter((p) => p.id !== id));
   };
 
-  const applyStockUpdates = (items: DispatchLineRequest[]) => {
-    const today = localDateISO();
-    setProducts((prev) => {
-      const nextProducts = prev.map((p) => {
-        if (p.categoria.trim().toLowerCase() === 'servicios') return p;
-        const matching = items.filter((i) => i.product.id === p.id);
-        if (matching.length === 0) return p;
-
-        let nextStock = p.stock;
-        let nextCostoUnit = p.costoUnit;
-        let nextEntradas = [...p.entradas];
-
-        for (const m of matching) {
-          const ledgerType=m.section==='entradas'?'receipt':m.section==='salidas'?'sale':m.section==='autoconsumo'?'consumption':m.section==='retiros'?'withdrawal':null;
-          if(ledgerType && m.section !== 'entradas') void recordLedgerMovement(p,ledgerType,m.quantity,m.unitCost,today,'Movimiento transferido desde Planilla Oficial · '+m.section);
-          if (m.section === 'entradas') {
-            const batchId = `disp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-            nextEntradas.push({
-              id: batchId,
-              fecha: today,
-              unidades: m.quantity,
-              costoUnitario: m.unitCost,
-              nota: 'Despacho a Entradas',
-            });
-            void recordLedgerMovement(p,'receipt',m.quantity,m.unitCost,today,'Movimiento transferido desde Planilla Oficial · entradas',`planilla-entry-${batchId}`,`Planilla Oficial · ${batchId}`);
-            nextCostoUnit = round2(m.unitCost);
-            nextStock = round2(nextStock + m.quantity);
-          } else if (
-            m.section === 'salidas' ||
-            m.section === 'autoconsumo' ||
-            m.section === 'retiros'
-          ) {
-            nextStock = round2(nextStock - m.quantity);
-          } else if (m.section === 'existenciaInicial') {
-            const stockDelta=round2(m.quantity-nextStock);
-            if(stockDelta!==0) void recordLedgerMovement(p,stockDelta>0?'adjustment_in':'adjustment_out',Math.abs(stockDelta),m.unitCost,today,'Reconciliación desde existencia inicial de Planilla');
-            // Replace the prior opening-stock batch instead of leaving its old quantity in CPP.
-            nextEntradas = nextEntradas.filter(
-              (batch) => !['Stock inicial', 'Existencia inicial', 'Costo base'].includes(batch.nota ?? '')
-            );
-            if (m.quantity > 0) {
-              nextEntradas.unshift({
-                id: `ei-${Date.now()}`,
-                fecha: today,
-                unidades: m.quantity,
-                costoUnitario: m.unitCost,
-                nota: 'Existencia inicial',
-              });
-            }
-            nextStock = round2(m.quantity);
-          } else if (m.section === 'inventarioFinal') {
-            const stockDelta=round2(m.quantity-nextStock);
-            if(stockDelta!==0) void recordLedgerMovement(p,stockDelta>0?'adjustment_in':'adjustment_out',Math.abs(stockDelta),m.unitCost,today,'Reconciliación desde inventario final de Planilla');
-            nextStock = round2(m.quantity);
-          }
-        }
-
-        const nextCpp = computeProductCPP(nextEntradas, nextCostoUnit);
-
-        return {
-          ...p,
-          stock: nextStock,
-          costoUnit: nextCostoUnit,
-          cpp: nextCpp,
-          entradas: nextEntradas,
-          updatedAt: new Date().toISOString(),
-        };
-      });
-      return nextProducts;
-    });
-  };
-
-  const handleDispatchToPlanilla = (
-    items: DispatchLineRequest[],
-    options: { mergeByProduct: boolean; updateCatalogStock: boolean }
-  ) => {
-    if (options.updateCatalogStock) {
-      const requestedByProduct = new Map<string, number>();
-      for (const item of items) {
-        if (['salidas', 'autoconsumo', 'retiros'].includes(item.section)) {
-          requestedByProduct.set(item.product.id, (requestedByProduct.get(item.product.id) ?? 0) + item.quantity);
-        }
-      }
-      const insufficient = items.find((item) => {
-        const total = requestedByProduct.get(item.product.id);
-        return total !== undefined && total > item.product.stock;
-      });
-      if (insufficient) {
-        showFeedback(`Stock insuficiente para "${insufficient.product.descripcion}". Disponible: ${formatNumberVE(insufficient.product.stock)}`);
-        return;
-      }
-    }
-    setDoc((prev) => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      rows: applyDispatchToRows(prev.rows, items, {
-        mergeByProduct: options.mergeByProduct,
-        autoCalculateFinal: autoCalculate,
-        costBasis,
-        products,
-      }),
-    }));
-
-    if (options.updateCatalogStock) {
-      applyStockUpdates(items);
-    }
-
-    setActiveView('editor');
-    showFeedback(
-      `Se registraron ${items.length} artículo(s) desde Inventario POS en la planilla oficial`
-    );
-  };
-
-  const handleQuickDispatch = (item: DispatchLineRequest) => {
-    if (
-      ['salidas', 'autoconsumo', 'retiros'].includes(item.section) &&
-      item.quantity > item.product.stock
-    ) {
-      showFeedback(
-        `Stock insuficiente para "${item.product.descripcion}". Disponible: ${formatNumberVE(item.product.stock)}`
-      );
-      return;
-    }
-    setDoc((prev) => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      rows: applyDispatchToRows(prev.rows, [item], {
-        mergeByProduct: true,
-        autoCalculateFinal: autoCalculate,
-        costBasis,
-        products,
-      }),
-    }));
-    applyStockUpdates([item]);
-    showFeedback(`"${item.product.descripcion}" registrado en la planilla`);
+  const handleQuickDispatch = async (item: DispatchLineRequest) => {
+    if (!window.planillaDesktop) throw new Error('Backend SQLite local no disponible.');
+    const typeBySection: Record<string, 'opening'|'receipt'|'sale'|'consumption'|'withdrawal'> = {existenciaInicial:'opening',entradas:'receipt',salidas:'sale',autoconsumo:'consumption',retiros:'withdrawal'};
+    const type=typeBySection[item.section];
+    if(!type) throw new Error('Tipo de movimiento no permitido.');
+    const operationId=item.operationId||(typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():`planilla-${Date.now()}`);
+    const periodStart=doc.header.periodoDesde.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    const movementDate=periodStart?periodStart[3]+'-'+periodStart[2]+'-'+periodStart[1]:localDateISO();
+    const nextDraft:PlanillaDocument={...doc,updatedAt:new Date().toISOString(),rows:applyDispatchToRows(doc.rows,[item],{mergeByProduct:true,autoCalculateFinal:autoCalculate,costBasis,products})};
+    const result=await runLocalDbOperation(['inventory','draft'],()=>window.planillaDesktop!.inventoryApplyPlanillaMovement({operationId,productId:item.product.id,date:movementDate,type,quantity:item.quantity,unitCost:item.unitCost,note:type==='opening'?'Existencia inicial':type==='receipt'?'Compra':'Movimiento registrado en Planilla Oficial',draft:nextDraft}));
+    if(!result.saved||!result.draft) throw new Error('No se pudo guardar el movimiento y la planilla en SQLite.');
+    setProducts(result.inventory);
+    setDoc(result.draft);
+    showFeedback(result.duplicate?'Se recuperó la operación ya registrada, sin duplicarla.':`"${item.product.descripcion}" registrado en Planilla Oficial, Inventario y Kardex`);
   };
 
   const handleExportPdf = () => {
@@ -1133,16 +907,13 @@ export default function App() {
             products={products}
             costBasis={costBasis}
             onCostBasisChange={handleCostBasisChange}
-            hasPlanillaRows={activeRows.length > 0}
             onAddProduct={handleAddProduct}
             onUpdateProduct={handleUpdateProduct}
-            onRegisterEntry={handleRegisterEntry}
             onDeleteProduct={handleDeleteProduct}
-            onDispatchToPlanilla={handleDispatchToPlanilla}
           />
         )}
 
-        {activeView === 'ledger' && <InventoryLedgerView products={products} onMovementApplied={handleLedgerMovementApplied} />}
+        {activeView === 'ledger' && <InventoryLedgerView products={products} />}
 
         {activeView === 'history' && (
           <SavedPeriodsView

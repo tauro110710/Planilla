@@ -1,200 +1,39 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowDownToLine, Package } from 'lucide-react';
-import {
-  CostBasis,
-  InventoryProduct,
-  PLANILLA_SECTION_OPTIONS,
-  PlanillaSectionKey,
-} from '../types/planilla';
-import { formatNumberVE, parseFlexibleNumber, round2 } from '../utils/calculations';
-import {
-  DispatchLineRequest,
-  getProductCostByBasis,
-} from '../utils/inventoryDispatch';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDownToLine, Search, Package } from 'lucide-react';
+import { CostBasis, InventoryProduct, PLANILLA_SECTION_OPTIONS, PlanillaSectionKey } from '../types/planilla';
+import { formatNumberVE, formatUnitsVE, parseFlexibleNumber, round2 } from '../utils/calculations';
+import { DispatchLineRequest, getProductCostByBasis } from '../utils/inventoryDispatch';
 
-interface QuickPosDispatchBarProps {
-  products: InventoryProduct[];
-  costBasis: CostBasis;
-  onQuickDispatch: (item: DispatchLineRequest) => void;
-  onOpenInventoryModule: () => void;
-}
-
-export const QuickPosDispatchBar: React.FC<QuickPosDispatchBarProps> = ({
-  products,
-  costBasis,
-  onQuickDispatch,
-  onOpenInventoryModule,
-}) => {
-  const [selectedProductId, setSelectedProductId] = useState<string>('');
-  const [section, setSection] = useState<PlanillaSectionKey>('salidas');
-  const [quantity, setQuantity] = useState<string>('1');
-  const [customUnitCost, setCustomUnitCost] = useState<string>('');
-  const [formError, setFormError] = useState<string | null>(null);
-
-  const selectedProduct = useMemo(
-    () => products.find((p) => p.id === selectedProductId) ?? null,
-    [products, selectedProductId]
-  );
-
-  const handleProductSelect = (id: string) => {
-    setSelectedProductId(id);
-    const prod = products.find((p) => p.id === id);
-    if (prod) {
-      setCustomUnitCost(String(getProductCostByBasis(prod, costBasis)));
-    } else {
-      setCustomUnitCost('');
-    }
-  };
-
-  const handleSectionSelect = (nextSec: PlanillaSectionKey) => {
-    setSection(nextSec);
-    if (selectedProduct) {
-      setCustomUnitCost(String(getProductCostByBasis(selectedProduct, costBasis)));
-    }
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedProduct) return;
-    const qty = parseFlexibleNumber(quantity);
-    const unit = customUnitCost.trim() === '' ? getProductCostByBasis(selectedProduct, costBasis) : parseFlexibleNumber(customUnitCost);
-    if (qty === null || qty <= 0) {
-      setFormError('Ingrese una cantidad válida mayor que cero.');
-      return;
-    }
-    if (unit === null || unit < 0) {
-      setFormError('Ingrese un costo válido. Puede usar coma o punto decimal.');
-      return;
-    }
-    setFormError(null);
-    onQuickDispatch({
-      product: selectedProduct,
-      section,
-      quantity: round2(qty),
-      unitCost: round2(unit),
-    });
-    setQuantity('1');
-  };
-
-  if (products.length === 0) {
-    return (
-      <div className="bg-white border border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2 text-slate-600 min-w-0">
-          <Package className="w-4 h-4 text-slate-500 shrink-0" />
-          <span>
-            Cargue sus productos en el módulo{' '}
-            <strong className="font-semibold text-slate-900">Inventario POS</strong> para
-            autocompletar la planilla por encabezado en un clic.
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={onOpenInventoryModule}
-          className="px-3 py-1.5 text-xs font-semibold text-slate-900 bg-slate-100 border border-slate-300 rounded-md hover:bg-slate-200 transition-colors whitespace-nowrap shrink-0"
-        >
-          Ir a Inventario POS
-        </button>
-      </div>
-    );
-  }
-
-  const previewTotal =
-    selectedProduct &&
-    Number.isFinite(Number(quantity)) &&
-    Number.isFinite(Number(customUnitCost))
-      ? round2(Number(quantity) * Number(customUnitCost))
-      : 0;
-
-  return (
-    <form
-      onSubmit={handleSubmit}
-      className="bg-white border border-slate-200 p-3 sm:px-4 sm:py-3 grid grid-cols-2 sm:grid-cols-12 gap-3 items-end"
-    >
-      <div className="col-span-2 sm:col-span-12">
-        {formError && <p role="alert" className="text-xs text-red-700">{formError}</p>}
-      </div>
-      <div className="col-span-2 sm:col-span-4 min-w-0">
-        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-          Carga rápida desde Inventario POS
-        </label>
-        <select
-          value={selectedProductId}
-          onChange={(e) => handleProductSelect(e.target.value)}
-          className="w-full min-w-0 px-2.5 py-2 sm:py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:bg-white focus:border-[#12304a]"
-        >
-          <option value="">Seleccionar artículo del inventario...</option>
-          {products.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.codigo ? `[${p.codigo}] ` : ''}
-              {p.descripcion} — Costo: {formatNumberVE(p.costoUnit)} · CPP:{' '}
-              {formatNumberVE(p.cpp)}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="col-span-2 sm:col-span-3 min-w-0">
-        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-          Encabezado en la Planilla
-        </label>
-        <select
-          value={section}
-          onChange={(e) => handleSectionSelect(e.target.value as PlanillaSectionKey)}
-          className="w-full min-w-0 px-2.5 py-2 sm:py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:bg-white focus:border-[#12304a]"
-        >
-          {PLANILLA_SECTION_OPTIONS.map((opt) => (
-            <option key={opt.key} value={opt.key}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="col-span-1 sm:col-span-1 min-w-0">
-        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-          UNID.
-        </label>
-        <input
-          type="number"
-          min="0.01"
-          step="any"
-          value={quantity}
-          onChange={(e) => setQuantity(e.target.value)}
-          className="w-full min-w-0 px-2.5 py-2 sm:py-1.5 text-xs font-mono tabular-nums text-right bg-slate-50 border border-slate-300 rounded-md focus:outline-none focus:bg-white focus:border-[#12304a]"
-        />
-      </div>
-
-      <div className="col-span-1 sm:col-span-2 min-w-0">
-        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-          {costBasis === 'cpp' ? 'CPP' : 'PRECIO COSTO'}
-        </label>
-        <input
-          type="number"
-          min="0"
-          step="any"
-          value={customUnitCost}
-          onChange={(e) => setCustomUnitCost(e.target.value)}
-          placeholder="0.00"
-          className="w-full min-w-0 px-2.5 py-2 sm:py-1.5 text-xs font-mono tabular-nums text-right bg-slate-50 border border-slate-300 rounded-md focus:outline-none focus:bg-white focus:border-[#12304a]"
-        />
-      </div>
-
-      <div className="col-span-2 sm:col-span-2 flex items-center justify-between sm:justify-end gap-2">
-        <div className="text-left sm:text-right sm:hidden">
-          <span className="block text-[10px] text-slate-500">TOTAL</span>
-          <span className="text-xs font-mono tabular-nums font-semibold text-slate-950">
-            {formatNumberVE(previewTotal)}
-          </span>
-        </div>
-        <button
-          type="submit"
-          disabled={!selectedProduct}
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 sm:py-1.5 text-xs font-semibold text-white bg-[#12304a] rounded-md hover:bg-[#0d2438] disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
-        >
-          <ArrowDownToLine className="w-3.5 h-3.5" />
-          <span>Autocompletar</span>
-        </button>
-      </div>
-    </form>
-  );
+interface Props { products:InventoryProduct[]; costBasis:CostBasis; onQuickDispatch:(item:DispatchLineRequest)=>Promise<void>; onOpenInventoryModule:()=>void; }
+const allowedSections=PLANILLA_SECTION_OPTIONS.filter(x=>x.key!=='inventarioFinal');
+const outgoing=(section:PlanillaSectionKey)=>['salidas','autoconsumo','retiros'].includes(section);
+export const QuickPosDispatchBar:React.FC<Props>=({products,costBasis,onQuickDispatch,onOpenInventoryModule})=>{
+ const [baselineIds,setBaselineIds]=useState<string[]>([]);
+ const savingRef=useRef(false);
+ const [query,setQuery]=useState(''),[selectedId,setSelectedId]=useState(''),[section,setSection]=useState<PlanillaSectionKey>('salidas'),[quantity,setQuantity]=useState('1'),[purchaseCost,setPurchaseCost]=useState(''),[error,setError]=useState(''),[saving,setSaving]=useState(false),[operationId,setOperationId]=useState('');
+ const selected=products.find(p=>p.id===selectedId)||null;
+ const hasOpening=selected?baselineIds.includes(selected.id):false;
+ useEffect(()=>{void window.planillaDesktop?.ledgerList().then(result=>setBaselineIds(result.baselines.map(b=>b.product_id))).catch(()=>{});},[]);
+ const filtered=useMemo(()=>{const q=query.trim().toLocaleLowerCase('es');if(!q)return products.slice(0,20);return products.filter(p=>[p.codigo,p.descripcion,p.categoria].some(v=>v.toLocaleLowerCase('es').includes(q))).slice(0,20);},[products,query]);
+ const currentCost=selected?getProductCostByBasis(selected,costBasis):0;
+ const qty=parseFlexibleNumber(quantity)||0;
+ const cost=section==='existenciaInicial'?(hasOpening?currentCost:parseFlexibleNumber(purchaseCost)):section==='entradas'?parseFlexibleNumber(purchaseCost):currentCost;
+ const canSubmit=!!selected&&qty>0&&cost!==null&&cost>=0&&(section==='existenciaInicial'||hasOpening)&&(!outgoing(section)||qty<=selected.stock)&&!(section==='existenciaInicial'&&hasOpening);
+ const submit=async(e:React.FormEvent)=>{e.preventDefault();if(savingRef.current)return;setError('');if(!selected)return;if(!Number.isFinite(qty)||qty<=0){setError('Indica una cantidad mayor que cero.');return;}if(section!=='existenciaInicial'&&!hasOpening){setError('Registra primero la existencia inicial del producto.');return;}if(section==='existenciaInicial'&&hasOpening){setError('La existencia inicial ya fue registrada. Costo actual: '+formatNumberVE(currentCost)+'. Para modificarlo, registra una compra.');return;}if(outgoing(section)&&qty>selected.stock){setError('Stock insuficiente. Disponible: '+formatUnitsVE(selected.stock)+'. No se permiten existencias negativas.');return;}if((section==='existenciaInicial'||section==='entradas')&&(cost===null||!Number.isFinite(cost)||cost<0)){setError(section==='existenciaInicial'?'Indica el costo de apertura.':'Indica el nuevo precio de costo de esta compra.');return;}const op=operationId||(typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():`planilla-${Date.now()}-${Math.random().toString(36).slice(2,8)}`);setOperationId(op);savingRef.current=true;setSaving(true);try{await onQuickDispatch({product:selected,section,quantity:round2(qty),unitCost:round2(cost??currentCost),operationId:op});setOperationId('');setQuantity('1');setPurchaseCost('');setError('');if(section==='existenciaInicial')setBaselineIds(prev=>prev.includes(selected.id)?prev:[...prev,selected.id]);}catch(e){setError(e instanceof Error?e.message:'No se pudo registrar el movimiento.');}finally{savingRef.current=false;setSaving(false);}};
+ if(!products.length)return <div className="bg-white border border-slate-200 p-3 flex items-center justify-between gap-3 text-xs"><span className="text-slate-600">Primero agrega o importa los productos en Inventario.</span><button type="button" onClick={onOpenInventoryModule} className="px-3 py-2 bg-slate-100 border rounded">Abrir Inventario</button></div>;
+ return <form onSubmit={submit} className="bg-white border border-slate-200 p-3 sm:p-4 space-y-3">
+  <div className="flex items-center gap-2"><Package className="w-4 h-4 text-slate-500"/><div><h2 className="text-xs font-bold text-slate-900">Movimiento rápido · Planilla Oficial</h2><p className="text-[11px] text-slate-500">Selecciona el producto y registra aquí la operación. El Kardex solo refleja el historial.</p></div></div>
+  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+   <div className="sm:col-span-4 relative"><label className="block text-[11px] font-semibold mb-1">Buscar producto</label><div className="relative"><Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"/><input value={query} onChange={e=>{setQuery(e.target.value);setSelectedId('');setOperationId('');}} placeholder="Código, nombre o categoría…" className="w-full pl-8 pr-2 py-2 border rounded text-xs"/></div>{query.trim()&&!selected&&<div className="absolute z-20 left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white border rounded shadow-lg">{filtered.map(p=><button type="button" key={p.id} onClick={()=>{setSelectedId(p.id);setQuery((p.codigo?p.codigo+' · ':'')+p.descripcion);setPurchaseCost('');setOperationId('');}} className="block w-full text-left px-3 py-2 hover:bg-slate-50 border-b last:border-0"><span className="block text-xs font-semibold">{p.descripcion}</span><span className="text-[10px] text-slate-500">{p.codigo||'Sin código'} · Stock {formatUnitsVE(p.stock)}</span></button>)}{!filtered.length&&<p className="p-3 text-xs text-slate-500">Sin coincidencias.</p>}</div>}</div>
+   <div className="sm:col-span-3"><label className="block text-[11px] font-semibold mb-1">Tipo de movimiento</label><select value={section} onChange={e=>{setSection(e.target.value as PlanillaSectionKey);setPurchaseCost('');setError('');setOperationId('');}} className="w-full px-2 py-2 border rounded text-xs">{allowedSections.map(s=><option key={s.key} value={s.key}>{s.label}</option>)}</select></div>
+   <div className="sm:col-span-2"><label className="block text-[11px] font-semibold mb-1">Cantidad</label><input value={quantity} onChange={e=>{setQuantity(e.target.value);setOperationId('');}} inputMode="decimal" placeholder="0" className="w-full px-2 py-2 border rounded text-xs text-right"/></div>
+   <div className="sm:col-span-3">{section==='existenciaInicial'&&hasOpening?<><label className="block text-[11px] font-semibold mb-1">Costo actual</label><div className="px-2 py-2 border rounded bg-slate-50 text-xs text-right font-mono">{formatNumberVE(currentCost)}</div></>:section==='existenciaInicial'||section==='entradas'?<><label className="block text-[11px] font-semibold mb-1">{section==='existenciaInicial'?'Precio de costo inicial':'Nuevo precio de costo'}</label><input value={purchaseCost} onChange={e=>{setPurchaseCost(e.target.value);setOperationId('');}} inputMode="decimal" placeholder="0,00" className="w-full px-2 py-2 border rounded text-xs text-right"/></>:<><label className="block text-[11px] font-semibold mb-1">Costo actual ({costBasis==='cpp'?'CPP':'Precio de costo'})</label><div className="px-2 py-2 border rounded bg-slate-50 text-xs text-right font-mono">{selected?formatNumberVE(currentCost):'—'}</div></>}</div>
+  </div>
+  {selected&&<div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600"><span>Producto: <b>{selected.descripcion}</b></span><span>Stock disponible: <b className={selected.stock<=0?'text-red-700':'text-slate-900'}>{formatUnitsVE(selected.stock)}</b></span>{section==='entradas'&&<span>Costo actual: <b>{formatNumberVE(currentCost)}</b></span>}</div>}
+  {selected&&section!=='existenciaInicial'&&!hasOpening&&<p className="text-xs text-amber-700">Registra primero la existencia inicial para habilitar compras y salidas.</p>}
+  {section==='existenciaInicial'&&selected&&hasOpening&&<p className="text-xs text-slate-600">Apertura ya registrada. Costo actual: <b>{formatNumberVE(currentCost)}</b>. Las compras posteriores usan el campo Nuevo precio de costo.</p>}
+  {outgoing(section)&&selected&&qty>selected.stock&&<p className="text-xs text-red-700">Stock insuficiente: solo hay {formatUnitsVE(selected.stock)} unidades.</p>}
+  {error&&<p role="alert" className="text-xs text-red-700">{error}</p>}
+  <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-[11px] text-slate-500">Las salidas nunca pueden dejar el inventario en negativo.</p><button type="submit" disabled={!canSubmit||saving} className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#12304a] rounded disabled:opacity-40"><ArrowDownToLine className="w-3.5 h-3.5"/>{saving?'Registrando…':'Autocompletar planilla'}</button></div>
+ </form>;
 };

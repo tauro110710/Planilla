@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS inventory_ledger_movements (
   source_document TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS inventory_operations (id TEXT PRIMARY KEY,product_id TEXT NOT NULL,operation_type TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE INDEX IF NOT EXISTS inventory_ledger_movements_product_date
   ON inventory_ledger_movements(product_id, movement_date, created_at);
 `);
