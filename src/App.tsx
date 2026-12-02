@@ -253,6 +253,11 @@ export default function App() {
     field: 'codigo' | 'descripcion',
     value: string
   ) => {
+    const blocked = products.find(product => product.conversionPendiente && (
+      (field === 'codigo' && product.codigo.trim().toLocaleLowerCase('es') === value.trim().toLocaleLowerCase('es')) ||
+      (field === 'descripcion' && product.descripcion.trim().toLocaleLowerCase('es') === value.trim().toLocaleLowerCase('es'))
+    ));
+    if (blocked) { showFeedback('"' + blocked.descripcion + '" tiene costo USD pendiente. Conviértelo a Bs desde Inventario antes de incluirlo en la planilla.'); return; }
     setDoc((prev) => ({
       ...prev,
       updatedAt: new Date().toISOString(),
@@ -271,6 +276,13 @@ export default function App() {
     field: 'unid' | 'costoUnit' | 'costoTotal',
     value: number | null
   ) => {
+    const currentRow = doc.rows.find(row => row.id === rowId);
+    const blocked = currentRow && products.find(product => product.conversionPendiente && (
+      currentRow.productId === product.id ||
+      (currentRow.codigo.trim() && currentRow.codigo.trim().toLocaleLowerCase('es') === product.codigo.trim().toLocaleLowerCase('es')) ||
+      (currentRow.descripcion.trim() && currentRow.descripcion.trim().toLocaleLowerCase('es') === product.descripcion.trim().toLocaleLowerCase('es'))
+    ));
+    if (blocked) { showFeedback('"' + blocked.descripcion + '" tiene costo USD pendiente. No puede registrarse en la planilla hasta convertirlo a Bs.'); return; }
     setDoc((prev) => ({
       ...prev,
       updatedAt: new Date().toISOString(),
