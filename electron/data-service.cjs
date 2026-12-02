@@ -195,14 +195,11 @@ function registerDataIpc(options = {}) {
       const baselineRow=sqlite.prepare('SELECT start_date,opening_quantity FROM inventory_ledger_baselines WHERE product_id=?').get(productId);
       const delta=['receipt','adjustment_in'].includes(type)?quantity:-quantity;
       const datedMovements=sqlite.prepare("SELECT movement_date, SUM(CASE WHEN movement_type IN ('receipt','adjustment_in') THEN quantity ELSE -quantity END) AS delta FROM inventory_ledger_movements WHERE product_id=? AND movement_date>=? GROUP BY movement_date ORDER BY movement_date").all(productId,baselineRow.start_date);
-      let runningBalance=Number(baselineRow.opening_quantity);
-      let applied=false;
-      for(const day of datedMovements){
-        if(day.movement_date>=date && !applied){ runningBalance+=delta; applied=true; }
-        runningBalance+=Number(day.delta);
-        if(day.movement_date>=date && runningBalance < -0.00001) throw new Error('Este movimiento retroactivo dejaría el Kardex negativo el '+day.movement_date+'. Saldo proyectado: '+runningBalance+'.');
-      }
-      if(!applied){ runningBalance+=delta; if(runningBalance < -0.00001) throw new Error('Saldo Kardex insuficiente para la fecha. Disponible: '+runningBalance+'.'); }
+      let balanceAtDate=Number(baselineRow.opening_quantity);
+      for(const day of datedMovements){ if(day.movement_date<=date) balanceAtDate+=Number(day.delta); }
+      if(balanceAtDate+delta < -0.00001) throw new Error('Saldo Kardex insuficiente para la fecha. Disponible: '+balanceAtDate+'.');
+      let futureBalance=balanceAtDate+delta;
+      for(const day of datedMovements){ if(day.movement_date>date){ futureBalance+=Number(day.delta); if(futureBalance < -0.00001) throw new Error('Este movimiento retroactivo dejaría el Kardex negativo el '+day.movement_date+'. Saldo proyectado: '+futureBalance+'.'); } }
       sqlite.prepare('INSERT INTO inventory_ledger_movements(id,product_id,movement_date,movement_type,quantity,unit_cost,note,source_document) VALUES(?,?,?,?,?,?,?,?)').run(id,productId,date,type,quantity,cost,note,source);
       return { saved:true };
     });
