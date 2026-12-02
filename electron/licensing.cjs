@@ -9,7 +9,7 @@ const PLANS_URL = CRM_BASE_URL + '/comprar?productId=prod-planilla-art177';
 const ACTIVATION_URL = CRM_BASE_URL + '/api/activations';
 const TELEMETRY_URL = CRM_BASE_URL + '/api/analytics/events';
 const TRIAL_MS = 5 * 24 * 60 * 60 * 1000;
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.0.4';
 const LICENSE_PUBLIC_KEY_PEM = '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAMK05zLaqyrSkJ/eti0YVq/NLGFmjTJc+T66yKYskEi8=\n-----END PUBLIC KEY-----\n';
 
 function createLicensing(options = {}) {
