@@ -1030,12 +1030,9 @@ export default function App() {
             products={products}
             costBasis={costBasis}
             onCostBasisChange={handleCostBasisChange}
-            hasPlanillaRows={activeRows.length > 0}
             onAddProduct={handleAddProduct}
             onUpdateProduct={handleUpdateProduct}
-            onRegisterEntry={handleRegisterEntry}
             onDeleteProduct={handleDeleteProduct}
-            onDispatchToPlanilla={handleDispatchToPlanilla}
           />
         )}
 
