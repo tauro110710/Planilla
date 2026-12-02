@@ -9,7 +9,7 @@ const guides: Record<ModuleKey, {title:string; intro:string; steps:string[]; war
   intro:'Utilice esta pantalla para preparar, revisar, guardar y exportar el control de entradas y salidas de inventario conforme al Art. 177.',
   steps:[
    'Antes de comenzar, configure la razón social y el RIF en Configuración. En el encabezado de la planilla indique las fechas DESDE y HASTA del período que está documentando.',
-   'Use Movimiento rápido para registrar una operación individual: busque y seleccione el producto, elija el tipo de movimiento, indique cantidad y, para EXISTENCIA INICIAL o ENTRADAS, el costo en Bs. Pulse Autocompletar planilla para registrar la operación.',
+   'Use Movimiento rápido para registrar una operación individual: busque y seleccione el producto, elija el tipo de movimiento e indique cantidad. En COMPRA puede dejar los precios opcionales vacíos para conservar el costo actual, introducir directamente el nuevo precio en Bs, o indicar el nuevo precio en USD; al introducir USD aparecen la tasa aplicada y su fecha y el sistema calcula el equivalente en Bs. Pulse Autocompletar planilla para registrar la operación.',
    'Movimiento rápido bloquea las salidas mayores al stock disponible y exige registrar la EXISTENCIA INICIAL antes de compras y salidas posteriores. No admite productos con costo USD pendiente.',
    'También puede usar Agregar Fila para introducir artículos manualmente. Complete código y descripción; use las celdas de unidades y costos para existencia inicial, entradas, salidas, autoconsumo, retiros e inventario final.',
    'En Costo en Planilla seleccione Precio de Costo o CPP. CPP es el costo promedio ponderado calculado con la apertura y las entradas registradas.',
@@ -32,7 +32,7 @@ const guides: Record<ModuleKey, {title:string; intro:string; steps:string[]; war
    'En la ventana de conversión introduzca para CADA producto su tasa Bs/USD y la fecha de esa tasa correspondiente a la compra. Compruebe el costo resultante y pulse Confirmar conversión a Bs. El cálculo es costo USD × tasa individual; se conserva el costo USD original y su referencia histórica.',
    'No utilice la conversión para costos que ya estaban expresados en bolívares. No vuelva a convertir un artículo ya convertido. La tasa no se presume ni se aplica automáticamente.',
    'En Carga masiva de EXISTENCIA INICIAL seleccione los artículos con stock, sin apertura previa y con costo en Bs. Elija Precio de costo o CPP, indique Fecha de apertura y pulse Cargar en sistema como EXISTENCIA INICIAL. La apertura no se puede duplicar.',
-   'Para compras futuras, use Movimiento rápido en Planilla Oficial o registre la entrada allí con el costo en Bs. Si la factura del proveedor está en USD, convierta primero el costo con la tasa aplicable a la fecha de compra.',
+   'Para compras futuras, use Movimiento rápido en Planilla Oficial. Puede introducir directamente el precio en Bs o el precio en USD con la tasa y fecha aplicada; el sistema conserva el valor original en USD y los datos de conversión y registra el equivalente en Bs.',
    'Use el buscador y el filtro de categoría para localizar artículos. Elija el botón de edición para modificar la ficha; el botón de eliminar solo está habilitado cuando no existe apertura ni historial Kardex.'
   ],
   warning:'El costo en bolívares es el que utiliza el sistema para los cálculos y la planilla del Art. 177. Nunca convierta dos veces un costo que ya esté en Bs.'
