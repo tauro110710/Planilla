@@ -31,7 +31,7 @@ export const InventoryModuleView:React.FC<Props>=({products,costBasis,onCostBasi
  const categories=useMemo(()=>Array.from(new Set(products.map(p=>p.categoria.trim()).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'es')),[products]);
  const filtered=useMemo(()=>{const q=search.trim().toLocaleLowerCase('es');return products.filter(p=>(category==='Todas'||p.categoria===category)&&(!q||[p.codigo,p.descripcion,p.categoria].some(v=>v.toLocaleLowerCase('es').includes(q))));},[products,search,category]);
  const eligibleFiltered=filtered.filter(p=>Number(p.stock)>0&&!baselineIds.has(p.id));
- const selectedEligible=selectedIds.filter(id=>eligibleFiltered.some(p=>p.id===id));
+ const selectedEligible=selectedIds.filter(id=>products.some(p=>p.id===id&&Number(p.stock)>0&&!baselineIds.has(p.id)));
  const allVisibleSelected=eligibleFiltered.length>0&&eligibleFiltered.every(p=>selectedIds.includes(p.id));
  const toggleProduct=(id:string,checked:boolean)=>setSelectedIds(prev=>checked?[...new Set([...prev,id])]:prev.filter(value=>value!==id));
  const toggleVisible=(checked:boolean)=>setSelectedIds(prev=>checked?[...new Set([...prev,...eligibleFiltered.map(p=>p.id)])]:prev.filter(id=>!eligibleFiltered.some(p=>p.id===id)));
