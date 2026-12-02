@@ -50,6 +50,12 @@ export interface ProductEntryBatch {
   unidades: number;
   costoUnitario: number;
   nota?: string;
+  /** Original unit purchase price in USD, when the purchase invoice was denominated in USD. */
+  costoUsdOriginal?: number;
+  /** Bs/USD rate explicitly applied to this purchase. */
+  tasaAplicada?: number;
+  /** Date associated with the applied purchase rate (YYYY-MM-DD). */
+  fechaTasa?: string;
 }
 
 export interface InventoryProduct {
