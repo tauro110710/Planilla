@@ -183,7 +183,7 @@ function registerDataIpc(options = {}) {
       let updated;
       if(type==='opening'){
         if(baseline) throw new Error('La existencia inicial ya fue registrada. No se puede duplicar la apertura.');
-        const entradas=[...(Array.isArray(product.entradas)?product.entradas:[]),{id:'opening-'+id,fecha:date,unidades:quantity,costoUnitario:unitCost,nota:note||'Existencia inicial'}];
+        const entradas=[{id:'opening-'+id,fecha:date,unidades:quantity,costoUnitario:unitCost,nota:note||'Existencia inicial'}];
         updated={...product,stock:quantity,costoUnit:unitCost,cpp:unitCost,entradas,updatedAt:new Date().toISOString()};
         sqlite.prepare('INSERT INTO inventory_ledger_baselines(product_id,product_code,product_description,start_date,opening_quantity,unit_cost,note) VALUES(?,?,?,?,?,?,?)').run(productId,String(product.codigo||''),String(product.descripcion||''),date,quantity,unitCost,note||'Existencia inicial desde Planilla Oficial');
       } else {
