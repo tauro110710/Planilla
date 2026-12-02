@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Building2, Check, Copy, LogOut, Download, Database, ShieldCheck } from 'lucide-react';
+import { Building2, Check, Copy, LogOut, Download, Database, ShieldCheck, AlertTriangle, RotateCcw } from 'lucide-react';
 import { CompanySettings } from '../types/planilla';
 
 interface SettingsViewProps {
@@ -26,6 +26,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [backupError, setBackupError] = useState<string | null>(null);
   const [integrityBusy, setIntegrityBusy] = useState(false);
   const [integrityResult, setIntegrityResult] = useState<{ok: boolean; message: string; checkedAt?: string} | null>(null);
+  const [showFactoryReset, setShowFactoryReset] = useState(false);
+  const [factoryResetConfirmed, setFactoryResetConfirmed] = useState(false);
+  const [factoryResetBusy, setFactoryResetBusy] = useState(false);
+  const [factoryResetError, setFactoryResetError] = useState<string | null>(null);
+
+  const executeFactoryReset = async () => {
+    if (!factoryResetConfirmed || factoryResetBusy) return;
+    setFactoryResetBusy(true);
+    setFactoryResetError(null);
+    try {
+      const result = await window.planillaDesktop?.dataFactoryReset();
+      if (!result?.success || !result.restarting) throw new Error('SQLite no confirmó el reinicio de fábrica.');
+    } catch (error) {
+      setFactoryResetBusy(false);
+      setFactoryResetError(error instanceof Error ? error.message : 'No se pudo ejecutar el Reset de Fábrica.');
+    }
+  };
 
   useEffect(() => {
     setEmpresa(settings.empresa);
@@ -223,6 +240,42 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <span>{backupBusy ? 'Generando respaldo…' : 'Descargar copia SQLite'}</span>
           </button>
         </div>
+
+        {/* Factory reset */}
+        <div className="bg-white border border-red-200 p-4 sm:p-5 space-y-3">
+          <div className="flex items-center gap-2 border-b border-red-100 pb-2.5">
+            <AlertTriangle className="w-4 h-4 text-red-700" />
+            <h2 className="text-xs font-bold text-red-900">Reset de Fábrica</h2>
+          </div>
+          <p className="text-xs text-slate-600">Reinicia Planilla Art.177 como una instalación nueva y elimina de SQLite local los usuarios, planillas, historial, inventario, movimientos y configuraciones. La licencia y los archivos del programa se conservan.</p>
+          <button type="button" onClick={() => { setFactoryResetConfirmed(false); setFactoryResetError(null); setShowFactoryReset(true); }} className="inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-white bg-red-700 rounded-md hover:bg-red-800">
+            <RotateCcw className="w-3.5 h-3.5" /> Reset de Fábrica
+          </button>
+        </div>
+
+        {showFactoryReset && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-labelledby="factory-reset-title">
+            <div className="w-full max-w-lg bg-white border border-red-200 shadow-2xl p-5 sm:p-6 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-red-50 text-red-700 rounded-full"><AlertTriangle className="w-6 h-6" /></div>
+                <div><h2 id="factory-reset-title" className="text-lg font-bold text-slate-950">Confirmar Reset de Fábrica</h2><p className="text-xs text-red-700 font-semibold">Esta acción es irreversible.</p></div>
+              </div>
+              <p className="text-sm text-slate-700">Se borrará toda la información guardada en SQLite local: usuarios y sesiones, planillas actuales e históricas, productos, existencias, Kardex, movimientos y preferencias. La aplicación se cerrará y abrirá nuevamente para crear el usuario administrador desde cero.</p>
+              <p className="text-xs text-slate-600">La licencia activada y los componentes instalados se conservarán. Si necesitas conservar información, descarga primero una copia SQLite desde el apartado de respaldo.</p>
+              <label className="flex items-start gap-2 p-3 border border-red-200 bg-red-50 text-xs text-red-950 cursor-pointer">
+                <input type="checkbox" checked={factoryResetConfirmed} onChange={e => setFactoryResetConfirmed(e.target.checked)} disabled={factoryResetBusy} className="mt-0.5 rounded border-red-400" />
+                <span>Entiendo que se eliminarán definitivamente los datos locales y deseo restablecer el programa de fábrica.</span>
+              </label>
+              {factoryResetError && <p role="alert" className="text-xs text-red-700">{factoryResetError}</p>}
+              <div className="flex flex-wrap justify-end gap-2">
+                <button type="button" onClick={() => setShowFactoryReset(false)} disabled={factoryResetBusy} className="px-4 py-2 border border-slate-300 rounded-md text-xs font-semibold text-slate-700">Cancelar</button>
+                <button type="button" onClick={() => void executeFactoryReset()} disabled={!factoryResetConfirmed || factoryResetBusy} className="inline-flex items-center gap-2 px-4 py-2 bg-red-700 text-white rounded-md text-xs font-semibold disabled:opacity-40">
+                  <RotateCcw className="w-3.5 h-3.5" /> {factoryResetBusy ? 'Restableciendo…' : 'Confirmar y borrar todo'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Active Session Box */}
         <div className="bg-white border border-slate-200 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">

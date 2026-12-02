@@ -9,7 +9,7 @@ const dataDir = process.env.PLANILLA_DATA_DIR || path.join(appDataDir(), 'Planil
 function appDataDir() { return process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'); }
 fs.mkdirSync(dataDir, { recursive: true });
 const dbPath = path.join(dataDir, 'planilla177.sqlite3');
-const legacyPath = path.join(legacyDir, 'planilla177.sqlite3');
+const legacyPath = process.env.PLANILLA_LEGACY_DB_PATH || path.join(legacyDir, 'planilla177.sqlite3');
 if (!fs.existsSync(dbPath) && fs.existsSync(legacyPath)) {
   // SQLite WAL files are copied before opening the database to preserve legacy data.
   for (const suffix of ['', '-wal']) {
@@ -77,4 +77,4 @@ function transaction(fn) {
 function integrity() { return sqlite.prepare('PRAGMA integrity_check').all(); }
 function checkpoint() { sqlite.exec('PRAGMA wal_checkpoint(TRUNCATE)'); }
 function close() { checkpoint(); sqlite.close(); }
-module.exports = { sqlite, dbPath, dataDir, statements, transaction, integrity, checkpoint, close };
+module.exports = { sqlite, dbPath, dataDir, legacyPath, statements, transaction, integrity, checkpoint, close };
