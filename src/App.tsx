@@ -1040,7 +1040,7 @@ export default function App() {
           />
         )}
 
-        {activeView === 'ledger' && <InventoryLedgerView products={products} onMovementApplied={handleLedgerMovementApplied} />}
+        {activeView === 'ledger' && <InventoryLedgerView products={products} />}
 
         {activeView === 'history' && (
           <SavedPeriodsView
