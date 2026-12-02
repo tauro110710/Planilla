@@ -179,6 +179,7 @@ function registerDataIpc(options = {}) {
       if(index<0) throw new Error('El producto ya no existe en el Inventario.');
       if(previous){const savedDraft=sqlite.prepare("SELECT value FROM app_state WHERE key='draft'").get();return {saved:true,duplicate:true,inventory,draft:savedDraft?JSON.parse(savedDraft.value):input?.draft};}
       const product=inventory[index];
+      if(product.conversionPendiente || product.costoMoneda === 'USD') throw new Error('Este producto tiene costo en USD pendiente de conversión. Convierta su costo a bolívares antes de registrar compras, salidas o existencia inicial.');
       const baseline=sqlite.prepare('SELECT start_date,opening_quantity,unit_cost FROM inventory_ledger_baselines WHERE product_id=?').get(productId);
       let updated;
       let openingBalance=0;
@@ -254,6 +255,56 @@ function registerDataIpc(options = {}) {
       return {saved:true,duplicate:false,inventory,draft:savedDraft};
     });
   });
+  ipcMain.handle('inventory:convert-usd-costs', (event, input) => {
+    assertTrusted(event); assertDataAccess();
+    const rawItems = Array.isArray(input?.items) ? input.items : [];
+    if (!rawItems.length || rawItems.length > 5000) throw new Error('Seleccione al menos un producto con costo USD pendiente.');
+    const items = rawItems.map(item => ({
+      productId: String(item?.productId || '').trim(),
+      rate: Number(item?.rate),
+      date: String(item?.date || '')
+    }));
+    if (items.some(item => !item.productId || !Number.isFinite(item.rate) || item.rate <= 0 || !isValidIsoDate(item.date) || item.date > localDateString())) {
+      throw new Error('Cada producto requiere una tasa Bs/USD mayor que cero y una fecha válida no futura.');
+    }
+    if (new Set(items.map(item => item.productId)).size !== items.length) throw new Error('Hay productos repetidos en la solicitud de conversión.');
+    return transaction(() => {
+      const stored = sqlite.prepare("SELECT value FROM app_state WHERE key='inventory'").get();
+      const inventory = stored ? JSON.parse(stored.value) : [];
+      if (!Array.isArray(inventory)) throw new Error('El inventario local no tiene un formato válido.');
+      const selected = items.map(item => {
+        const index = inventory.findIndex(product => product && product.id === item.productId);
+        if (index < 0) throw new Error('Uno de los productos seleccionados ya no existe en el inventario.');
+        const product = inventory[index];
+        if (!(product.conversionPendiente === true && (product.costoMoneda === 'USD' || Number.isFinite(Number(product.costoUsdOriginal))))) {
+          throw new Error('"' + String(product.descripcion || product.codigo || item.productId) + '" no tiene una conversión USD pendiente. No se modificó ningún producto.');
+        }
+        if (sqlite.prepare('SELECT product_id FROM inventory_ledger_baselines WHERE product_id=?').get(item.productId) ||
+            sqlite.prepare('SELECT id FROM inventory_operations WHERE product_id=? LIMIT 1').get(item.productId)) {
+          throw new Error('"' + String(product.descripcion || product.codigo || item.productId) + '" ya tiene movimientos. No se puede cambiar retroactivamente su costo de importación.');
+        }
+        const usd = Number(product.costoUsdOriginal);
+        if (!Number.isFinite(usd) || usd < 0) throw new Error('El costo original USD de "' + String(product.descripcion || item.productId) + '" no es válido.');
+        return { ...item, index, usd };
+      });
+      const now = new Date().toISOString();
+      for (const item of selected) {
+        const costBs = Math.round((item.usd * item.rate + Number.EPSILON) * 100) / 100;
+        inventory[item.index] = {
+          ...inventory[item.index],
+          costoUnit: costBs,
+          cpp: costBs,
+          costoMoneda: 'BS',
+          conversionPendiente: false,
+          tasaConversion: item.rate,
+          fechaConversion: item.date,
+          updatedAt: now
+        };
+      }
+      statements.saveState.run('inventory', JSON.stringify(inventory));
+      return { saved: true, convertedCount: selected.length, inventory, productIds: selected.map(item => item.productId) };
+    });
+  });
   ipcMain.handle('inventory:bulk-opening', (event, input) => {
     assertTrusted(event); assertDataAccess();
     const productIds = Array.isArray(input?.productIds) ? [...new Set(input.productIds.map(value => String(value || '').trim()).filter(Boolean))] : [];
@@ -274,6 +325,7 @@ function registerDataIpc(options = {}) {
         if (sqlite.prepare('SELECT product_id FROM inventory_ledger_baselines WHERE product_id=?').get(productId) || sqlite.prepare("SELECT id FROM inventory_operations WHERE product_id=? AND operation_type='opening' LIMIT 1").get(productId)) {
           throw new Error('La operación fue cancelada: "' + String(product.descripcion || product.codigo || productId) + '" ya tiene existencia inicial registrada.');
         }
+        if (product.conversionPendiente || product.costoMoneda === 'USD') throw new Error('No se puede registrar EXISTENCIA INICIAL: convierta primero el costo USD de "' + String(product.descripcion || product.codigo || productId) + '" a bolívares.');
         const quantity = Number(product.stock);
         const unitCost = Number(costBasis === 'cpp' ? product.cpp : product.costoUnit);
         if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(unitCost) || unitCost < 0) {
