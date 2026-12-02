@@ -82,9 +82,24 @@ async function main() {
   const bulkProducts=[
     {id:'bulk-p1',codigo:'B-1',descripcion:'Producto bloque 1',categoria:'General',stock:12,costoUnit:3,cpp:2.5,entradas:[],precioVenta:5,updatedAt:new Date().toISOString()},
     {id:'bulk-p2',codigo:'B-2',descripcion:'Producto bloque 2',categoria:'General',stock:7,costoUnit:8,cpp:7.5,entradas:[],precioVenta:10,updatedAt:new Date().toISOString()},
-    {id:'bulk-p3',codigo:'B-3',descripcion:'Producto bloque 3',categoria:'General',stock:4,costoUnit:6,cpp:6,entradas:[],precioVenta:9,updatedAt:new Date().toISOString()}
+    {id:'bulk-p3',codigo:'B-3',descripcion:'Producto bloque 3',categoria:'General',stock:4,costoUnit:6,cpp:6,entradas:[],precioVenta:9,updatedAt:new Date().toISOString()},
+    {id:'usd-p1',codigo:'U-1',descripcion:'Producto importado USD 1',categoria:'General',stock:5,costoUnit:0,cpp:0,entradas:[],precioVenta:20,costoMoneda:'USD',costoUsdOriginal:25.5,conversionPendiente:true,updatedAt:new Date().toISOString()},
+    {id:'usd-p2',codigo:'U-2',descripcion:'Producto importado USD 2',categoria:'General',stock:3,costoUnit:0,cpp:0,entradas:[],precioVenta:15,costoMoneda:'USD',costoUsdOriginal:10,conversionPendiente:true,updatedAt:new Date().toISOString()}
   ];
   await call('data:save',{key:'inventory',value:bulkProducts});
+  // USD imports remain blocked until each product has an individual Bs/USD rate and date.
+  await assert.rejects(()=>call('inventory:bulk-opening',{productIds:['usd-p1'],date:yesterdayISO,costBasis:'cpp',batchId:'usd-opening-blocked'}),/convierta primero el costo USD/);
+  await assert.rejects(()=>call('inventory:apply-planilla-movement',{operationId:'usd-purchase-blocked',productId:'usd-p1',date:todayISO,type:'receipt',quantity:1,unitCost:100,note:'Compra USD sin convertir',draft:{id:'usd-draft',rows:[]}}),/costo en USD pendiente de conversión/);
+  await assert.rejects(()=>call('inventory:convert-usd-costs',{items:[{productId:'usd-p1',rate:0,date:todayISO}]}),/tasa Bs\/USD mayor que cero/);
+  const usdConversion=await call('inventory:convert-usd-costs',{items:[{productId:'usd-p1',rate:450.25,date:yesterdayISO},{productId:'usd-p2',rate:500,date:todayISO}]});
+  assert.equal(usdConversion.saved,true);assert.equal(usdConversion.convertedCount,2);
+  const usdOne=usdConversion.inventory.find(p=>p.id==='usd-p1');
+  const usdTwo=usdConversion.inventory.find(p=>p.id==='usd-p2');
+  assert.equal(usdOne.costoUnit,11481.38);assert.equal(usdOne.cpp,11481.38);
+  assert.equal(usdOne.costoUsdOriginal,25.5);assert.equal(usdOne.tasaConversion,450.25);assert.equal(usdOne.fechaConversion,yesterdayISO);
+  assert.equal(usdOne.conversionPendiente,false);assert.equal(usdOne.costoMoneda,'BS');
+  assert.equal(usdTwo.costoUnit,5000);assert.equal(usdTwo.tasaConversion,500);
+  await assert.rejects(()=>call('inventory:convert-usd-costs',{items:[{productId:'usd-p1',rate:460,date:todayISO}]}),/no tiene una conversión USD pendiente/);
   const bulkDraft={id:'bulk-draft',updatedAt:new Date().toISOString(),header:{},rows:[]};
   await call('data:save',{key:'draft',value:bulkDraft});
   const bulkResult=await call('inventory:bulk-opening',{productIds:['bulk-p1','bulk-p2'],date:yesterdayISO,costBasis:'cpp',batchId:'bulk-test-001',note:'Carga inicial de prueba'});
@@ -93,6 +108,8 @@ async function main() {
   assert.equal(bulkResult.draft.rows.find(row=>row.productId==='bulk-p1').existenciaInicial.unid,12);
   assert.equal(bulkResult.draft.rows.find(row=>row.productId==='bulk-p1').existenciaInicial.costoUnit,2.5);
   assert.equal(bulkResult.draft.rows.find(row=>row.productId==='bulk-p2').existenciaInicial.unid,7);
+  const usdOpening=await call('inventory:bulk-opening',{productIds:['usd-p1'],date:yesterdayISO,costBasis:'precio_costo',batchId:'usd-opening-after-conversion'});
+  assert.equal(usdOpening.draft.rows.find(row=>row.productId==='usd-p1').existenciaInicial.costoUnit,11481.38,'converted USD cost becomes the Bs opening cost');
   // Una compra posterior debe ponderar también la existencia inicial creada en bloque.
   const bulkPurchase=await call('inventory:apply-planilla-movement',{operationId:'bulk-p1-purchase',productId:'bulk-p1',date:todayISO,type:'receipt',quantity:4,unitCost:7,note:'Compra posterior a apertura',draft:bulkDraft});
   assert.equal(bulkPurchase.inventory.find(p=>p.id==='bulk-p1').stock,16);
