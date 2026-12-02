@@ -373,11 +373,23 @@ function registerDataIpc(options = {}) {
     assertSession();
     const checks = integrity();
     if (!checks.length || checks.some(row=>row.integrity_check !== 'ok')) throw new Error('SQLite no superó la verificación de integridad. No se generó respaldo.');
-    checkpoint();
     const result = await dialog.showSaveDialog({ title: 'Guardar copia de seguridad de Planilla Art.177', defaultPath: path.join(app.getPath('downloads'), 'Planilla-Art177-backup-' + new Date().toISOString().slice(0,10) + '.sqlite3'), filters: [{ name: 'SQLite Database', extensions: ['sqlite3','db'] }] });
     if (result.canceled || !result.filePath) return { canceled: true };
-    fs.copyFileSync(dbPath, result.filePath);
-    return { saved: true, filePath: result.filePath };
+    const targetPath = path.resolve(result.filePath);
+    if (targetPath === path.resolve(dbPath) || targetPath === path.resolve(legacyPath)) {
+      throw new Error('El respaldo no puede sobrescribir la base de datos activa ni la base heredada.');
+    }
+    // VACUUM INTO creates a transactionally consistent standalone snapshot, including committed WAL data.
+    // Copying dbPath after a checkpoint is unsafe because writes may reach the WAL while the save dialog is open.
+    const snapshotPath = targetPath + '.snapshot-' + randomBytes(8).toString('hex');
+    try {
+      const escapedSnapshotPath = snapshotPath.replace(/'/g, "''");
+      sqlite.exec("VACUUM INTO '" + escapedSnapshotPath + "'");
+      fs.copyFileSync(snapshotPath, targetPath);
+      return { saved: true, filePath: targetPath };
+    } finally {
+      try { fs.unlinkSync(snapshotPath); } catch {}
+    }
   });
 }
 function recordFailure(username, now) {
