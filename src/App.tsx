@@ -367,6 +367,8 @@ export default function App() {
   };
 
   const handleSaveToHistory = () => {
+    const blockedRow = doc.rows.find(row => rowHasData(row) && products.some(product => product.conversionPendiente && (row.productId === product.id || (row.codigo.trim() && row.codigo.trim().toLocaleLowerCase('es') === product.codigo.trim().toLocaleLowerCase('es')) || (row.descripcion.trim() && row.descripcion.trim().toLocaleLowerCase('es') === product.descripcion.trim().toLocaleLowerCase('es')))));
+    if (blockedRow) { showFeedback('No se puede guardar la planilla: contiene un producto con costo USD pendiente de conversión.'); return; }
     const now = new Date().toISOString();
     const updatedDoc: PlanillaDocument = { ...doc, updatedAt: now };
     setDoc(updatedDoc);
@@ -473,11 +475,15 @@ export default function App() {
   };
 
   const handleExportPdf = () => {
+    const blockedRow = doc.rows.find(row => rowHasData(row) && products.some(product => product.conversionPendiente && (row.productId === product.id || (row.codigo.trim() && row.codigo.trim().toLocaleLowerCase('es') === product.codigo.trim().toLocaleLowerCase('es')) || (row.descripcion.trim() && row.descripcion.trim().toLocaleLowerCase('es') === product.descripcion.trim().toLocaleLowerCase('es')))));
+    if (blockedRow) { showFeedback('No se puede exportar: la planilla contiene un producto con costo USD pendiente de conversión.'); return; }
     exportPlanillaToPdf(doc, exportOptions);
     showFeedback('Archivo PDF descargado');
   };
 
   const handleExportExcel = async () => {
+    const blockedRow = doc.rows.find(row => rowHasData(row) && products.some(product => product.conversionPendiente && (row.productId === product.id || (row.codigo.trim() && row.codigo.trim().toLocaleLowerCase('es') === product.codigo.trim().toLocaleLowerCase('es')) || (row.descripcion.trim() && row.descripcion.trim().toLocaleLowerCase('es') === product.descripcion.trim().toLocaleLowerCase('es')))));
+    if (blockedRow) { showFeedback('No se puede exportar: la planilla contiene un producto con costo USD pendiente de conversión.'); return; }
     setIsExportingExcel(true);
     try {
       await exportPlanillaToExcel(doc, exportOptions);
