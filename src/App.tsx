@@ -495,6 +495,38 @@ export default function App() {
     }
   };
 
+  const handleExportSavedPdf = (saved: PlanillaDocument) => {
+    exportPlanillaToPdf(saved, exportOptions);
+    showFeedback('PDF de la planilla histórica descargado');
+  };
+
+  const handleExportSavedExcel = async (saved: PlanillaDocument) => {
+    setIsExportingExcel(true);
+    try { await exportPlanillaToExcel(saved, exportOptions); showFeedback('Excel de la planilla histórica descargado'); }
+    finally { setIsExportingExcel(false); }
+  };
+
+  const handlePrintSaved = (saved: PlanillaDocument) => {
+    const blob = exportPlanillaToPdf(saved, exportOptions, false);
+    const url = URL.createObjectURL(blob);
+    const printWindow = window.open(url, '_blank');
+    if (!printWindow) { URL.revokeObjectURL(url); showFeedback('El navegador bloqueó la vista de impresión. Permita las ventanas emergentes e inténtelo de nuevo.'); return; }
+    showFeedback('Se abrió la planilla PDF; use Imprimir en el visor.');
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+  };
+
+  const handleShareSaved = async (saved: PlanillaDocument, format: 'pdf' | 'excel') => {
+    const safeName = (saved.header.empresa || 'Planilla_177_SENIAT').replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+    const blob = format === 'pdf' ? exportPlanillaToPdf(saved, exportOptions, false) : await exportPlanillaToExcel(saved, exportOptions, false);
+    const mime = format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    const file = new File([blob], safeName + '_Art177_ISLR.' + (format === 'pdf' ? 'pdf' : 'xlsx'), { type: mime });
+    if (navigator.share && navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Planilla Artículo 177 · ' + (saved.header.empresa || 'Empresa') });
+      showFeedback('Planilla compartida en ' + format.toUpperCase()); return;
+    }
+    if (format === 'pdf') exportPlanillaToPdf(saved, exportOptions); else await exportPlanillaToExcel(saved, exportOptions);
+    showFeedback('Este equipo no ofrece compartir archivos directamente. Se descargó el archivo para adjuntarlo desde su aplicación de correo o mensajería.');
+  };
   const handleClearForm = () => {
     setDoc(
       createEmptyDocument({
@@ -643,6 +675,8 @@ export default function App() {
               Kardex Cronológico
             </button>
             <button type="button" onClick={() => navigateTo('monthly')} className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${activeView === 'monthly' ? 'text-[#12304a] border-[#12304a]' : 'border-transparent hover:text-[#12304a]'}`}>Reporte Mensual</button>
+            <button type="button" onClick={() => navigateTo('history')} className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${activeView === 'history' ? 'text-[#12304a] border-[#12304a]' : 'border-transparent hover:text-[#12304a]'}`}>Historial</button>
+            <button type="button" onClick={() => navigateTo('history')} className={`px-3 py-2.5 rounded-md text-left border ${activeView === 'history' ? 'bg-[#12304a] text-white border-[#12304a]' : 'bg-slate-50 text-slate-700 border-slate-200'}`}>Historial</button>
             <button
               type="button"
               onClick={() => navigateTo('settings')}
@@ -979,6 +1013,10 @@ export default function App() {
             onDeleteDoc={(id) => {
               setSavedDocs((prev) => prev.filter((d) => d.id !== id));
             }}
+            onExportPdf={handleExportSavedPdf}
+            onExportExcel={handleExportSavedExcel}
+            onPrint={handlePrintSaved}
+            onShare={handleShareSaved}
             onCreateNew={() => {
               setDoc(
                 createEmptyDocument({
