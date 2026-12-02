@@ -12,7 +12,7 @@ let licenseBlocked = false;
 const mainFrame = {};
 const webContents = { mainFrame };
 const fakeElectron = {
-  app: { getPath(name) { return name === 'downloads' ? tempRoot : tempRoot; } },
+  app: { getPath(name) { return name === 'downloads' ? tempRoot : tempRoot; }, relaunch() { fakeElectron.relaunched = true; }, exit() { fakeElectron.exited = true; } },
   ipcMain: { handle(channel, handler) { handlers.set(channel, handler); } },
   dialog: { async showSaveDialog() { return { canceled: true }; } }
 };
@@ -77,6 +77,29 @@ async function main() {
   await call('data:save',{key:'inventory',value:[]});
   await call('data:save',{key:'draft',value:{smoke:true}});
 
+  // Bulk opening: all selected products are snapshotted atomically into the Kardex and current draft.
+  const bulkProducts=[
+    {id:'bulk-p1',codigo:'B-1',descripcion:'Producto bloque 1',categoria:'General',stock:12,costoUnit:3,cpp:2.5,entradas:[],precioVenta:5,updatedAt:new Date().toISOString()},
+    {id:'bulk-p2',codigo:'B-2',descripcion:'Producto bloque 2',categoria:'General',stock:7,costoUnit:8,cpp:7.5,entradas:[],precioVenta:10,updatedAt:new Date().toISOString()},
+    {id:'bulk-p3',codigo:'B-3',descripcion:'Producto bloque 3',categoria:'General',stock:4,costoUnit:6,cpp:6,entradas:[],precioVenta:9,updatedAt:new Date().toISOString()}
+  ];
+  await call('data:save',{key:'inventory',value:bulkProducts});
+  const bulkDraft={id:'bulk-draft',updatedAt:new Date().toISOString(),header:{},rows:[]};
+  await call('data:save',{key:'draft',value:bulkDraft});
+  const bulkResult=await call('inventory:bulk-opening',{productIds:['bulk-p1','bulk-p2'],date:yesterdayISO,costBasis:'cpp',batchId:'bulk-test-001',note:'Carga inicial de prueba'});
+  assert.equal(bulkResult.saved,true);assert.equal(bulkResult.createdCount,2);
+  assert.equal(bulkResult.inventory.find(p=>p.id==='bulk-p1').stock,12,'bulk opening must preserve the live stock value');
+  assert.equal(bulkResult.draft.rows.find(row=>row.productId==='bulk-p1').existenciaInicial.unid,12);
+  assert.equal(bulkResult.draft.rows.find(row=>row.productId==='bulk-p1').existenciaInicial.costoUnit,2.5);
+  assert.equal(bulkResult.draft.rows.find(row=>row.productId==='bulk-p2').existenciaInicial.unid,7);
+  const bulkLedger=await call('ledger:list');
+  assert.equal(bulkLedger.baselines.filter(row=>['bulk-p1','bulk-p2'].includes(row.product_id)).length,2);
+  await assert.rejects(()=>call('inventory:bulk-opening',{productIds:['bulk-p1','bulk-p2'],date:yesterdayISO,costBasis:'cpp',batchId:'bulk-test-002'}),/ya tiene existencia inicial/);
+  await assert.rejects(()=>call('inventory:bulk-opening',{productIds:['bulk-p1','bulk-p3'],date:yesterdayISO,costBasis:'cpp',batchId:'bulk-test-003'}),/ya tiene existencia inicial/);
+  assert.equal((await call('ledger:list')).baselines.some(row=>row.product_id==='bulk-p3'),false,'failed mixed selection must roll back every insert');
+
+
+
 
   await call('auth:logout');
   assert.equal((await call('auth:session')).authenticated, false);
@@ -91,8 +114,18 @@ async function main() {
   await assert.rejects(() => call('data:load'), /Prueba vencida/);
   await assert.rejects(() => call('data:save', { key: 'draft', value: {} }), /Prueba vencida/);
 
+  // Factory reset clears every local operational/authentication table but keeps the separate license service untouched.
+  const resetResult=await call('data:factory-reset');
+  assert.deepEqual(resetResult,{success:true,restarting:true,licensePreserved:true});
+  assert.equal((await call('auth:setup-status')).setupRequired,true);
+  for(const table of ['app_users','sessions','app_state','planilla_documents','inventory_products','inventory_ledger_baselines','inventory_ledger_movements','inventory_operations','telemetry_events']){
+    assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM '+table).get().count,0,'factory reset must empty '+table);
+  }
+  assert.equal(fakeElectron.relaunched,undefined,'restart is scheduled after returning the IPC response');
+
+
   service.shutdownDataService();
-  console.log('Embedded IPC auth/setup/login/logout, SQLite data persistence, license gating, and backup cancellation checks passed.');
+  console.log('Embedded IPC auth, SQLite persistence, atomic bulk opening, factory reset, license gating, and backup checks passed.');
 }
 main().catch(error => {
   try { require('../electron/data-service.cjs').shutdownDataService(); } catch {}
