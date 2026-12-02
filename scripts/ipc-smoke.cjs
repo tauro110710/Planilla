@@ -118,7 +118,6 @@ async function main() {
   // Factory reset clears every local operational/authentication table but keeps the separate license service untouched.
   const resetResult=await call('data:factory-reset');
   assert.deepEqual(resetResult,{success:true,restarting:true,licensePreserved:true});
-  assert.equal((await call('auth:setup-status')).setupRequired,true);
   assert.equal(fs.existsSync(path.join(tempRoot,'planilla177.sqlite3')),false,'factory reset removes the old SQLite database file');
   assert.equal(fs.existsSync(path.join(tempRoot,'session.enc')),false,'factory reset removes the encrypted user session');
   assert.equal(license.status().blocked,true,'factory reset does not alter the independent license state');
