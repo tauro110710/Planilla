@@ -113,6 +113,16 @@ async function main() {
   // Una compra posterior debe ponderar también la existencia inicial creada en bloque.
   const bulkPurchase=await call('inventory:apply-planilla-movement',{operationId:'bulk-p1-purchase',productId:'bulk-p1',date:todayISO,type:'receipt',quantity:4,unitCost:7,note:'Compra posterior a apertura',draft:bulkDraft});
   assert.equal(bulkPurchase.inventory.find(p=>p.id==='bulk-p1').stock,16);
+  await assert.rejects(()=>call('inventory:apply-planilla-movement',{operationId:'usd-purchase-missing-rate',productId:'usd-p1',date:todayISO,type:'receipt',quantity:1,unitCost:1500,purchaseUsd:2.5,draft:bulkDraft}),/requiere precio USD, tasa Bs\/USD y fecha válida/);
+  const usdPurchase=await call('inventory:apply-planilla-movement',{operationId:'usd-purchase-with-rate',productId:'usd-p1',date:todayISO,type:'receipt',quantity:2,unitCost:1500,purchaseUsd:2.5,purchaseRate:600,purchaseRateDate:todayISO,note:'Compra en USD: $2.5; tasa 600; fecha '+todayISO,draft:bulkDraft});
+  const usdPurchasedProduct=usdPurchase.inventory.find(p=>p.id==='usd-p1');
+  assert.equal(usdPurchasedProduct.costoUnit,1500);
+  assert.equal(usdPurchasedProduct.entradas.at(-1).costoUsdOriginal,2.5);
+  assert.equal(usdPurchasedProduct.entradas.at(-1).tasaAplicada,600);
+  assert.equal(usdPurchasedProduct.entradas.at(-1).fechaTasa,todayISO);
+  const usdPurchaseLedger=(await call('ledger:list')).movements.find(m=>m.id==='usd-purchase-with-rate');
+  assert.match(usdPurchaseLedger.note,/Compra en USD/);
+
   assert.equal(bulkPurchase.inventory.find(p=>p.id==='bulk-p1').costoUnit,7);
   assert.equal(bulkPurchase.inventory.find(p=>p.id==='bulk-p1').cpp,3.63,'CPP includes 12 units at 2.50 plus 4 units at 7.00');
   const bulkLedger=await call('ledger:list');
