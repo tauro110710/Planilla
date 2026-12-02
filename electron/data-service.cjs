@@ -255,7 +255,7 @@ function registerDataIpc(options = {}) {
       const selected = productIds.map(productId => {
         const product = inventory.find(item => item && item.id === productId);
         if (!product) throw new Error('Uno de los productos seleccionados ya no existe en el inventario.');
-        if (sqlite.prepare('SELECT product_id FROM inventory_ledger_baselines WHERE product_id=?').get(productId)) {
+        if (sqlite.prepare('SELECT product_id FROM inventory_ledger_baselines WHERE product_id=?').get(productId) || sqlite.prepare("SELECT id FROM inventory_operations WHERE product_id=? AND operation_type='opening' LIMIT 1").get(productId)) {
           throw new Error('La operación fue cancelada: "' + String(product.descripcion || product.codigo || productId) + '" ya tiene existencia inicial registrada.');
         }
         const quantity = Number(product.stock);
@@ -320,7 +320,7 @@ function registerDataIpc(options = {}) {
     sessionToken = null;
     loginFailures.clear();
     try { fs.unlinkSync(SESSION_FILE); } catch {}
-    checkpoint();
+    try { checkpoint(); } catch (error) { console.error('[factory-reset-checkpoint]', error); }
     // The encrypted licensing state is intentionally outside SQLite and is preserved.
     setTimeout(() => { app.relaunch(); app.exit(0); }, 350);
     return { success: true, restarting: true, licensePreserved: true };
