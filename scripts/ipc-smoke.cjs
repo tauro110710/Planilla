@@ -109,7 +109,8 @@ async function main() {
   const deleteUnused=await call('inventory:delete-product',{productId:'bulk-p3'});
   assert.equal(deleteUnused.deleted,true,'a product without Kardex history can be deleted');
   assert.equal(deleteUnused.inventory.some(product=>product.id==='bulk-p3'),false);
-  assert.equal((await call('data:load')).inventory?.some(product=>product.id==='bulk-p3'),false,'safe deletion persists in SQLite');
+  const afterSafeDelete=await call('data:load');
+  assert.equal(JSON.parse(afterSafeDelete.state.inventory).some(product=>product.id==='bulk-p3'),false,'safe deletion persists in SQLite');
 
 
 
