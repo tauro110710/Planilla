@@ -526,98 +526,10 @@ export default function App() {
     setProducts((prev) => prev.filter((p) => p.id !== id));
   };
 
-  const applyStockUpdates = (items: DispatchLineRequest[]) => {
-    const today = localDateISO();
-    setProducts((prev) => {
-      const nextProducts = prev.map((p) => {
-        if (p.categoria.trim().toLowerCase() === 'servicios') return p;
-        const matching = items.filter((i) => i.product.id === p.id);
-        if (matching.length === 0) return p;
-
-        let nextStock = p.stock;
-        let nextCostoUnit = p.costoUnit;
-        let nextEntradas = [...p.entradas];
-
-        for (const m of matching) {
-          const ledgerType=m.section==='entradas'?'receipt':m.section==='salidas'?'sale':m.section==='autoconsumo'?'consumption':m.section==='retiros'?'withdrawal':null;
-          if(ledgerType && m.section !== 'entradas') void recordLedgerMovement(p,ledgerType,m.quantity,m.unitCost,today,'Movimiento transferido desde Planilla Oficial · '+m.section);
-          if (m.section === 'entradas') {
-            const batchId = `disp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-            nextEntradas.push({
-              id: batchId,
-              fecha: today,
-              unidades: m.quantity,
-              costoUnitario: m.unitCost,
-              nota: 'Despacho a Entradas',
-            });
-            void recordLedgerMovement(p,'receipt',m.quantity,m.unitCost,today,'Movimiento transferido desde Planilla Oficial · entradas',`planilla-entry-${batchId}`,`Planilla Oficial · ${batchId}`);
-            nextCostoUnit = round2(m.unitCost);
-            nextStock = round2(nextStock + m.quantity);
-          } else if (
-            m.section === 'salidas' ||
-            m.section === 'autoconsumo' ||
-            m.section === 'retiros'
-          ) {
-            nextStock = round2(nextStock - m.quantity);
-          } else if (m.section === 'existenciaInicial') {
-            const stockDelta=round2(m.quantity-nextStock);
-            if(stockDelta!==0) void recordLedgerMovement(p,stockDelta>0?'adjustment_in':'adjustment_out',Math.abs(stockDelta),m.unitCost,today,'Reconciliación desde existencia inicial de Planilla');
-            // Replace the prior opening-stock batch instead of leaving its old quantity in CPP.
-            nextEntradas = nextEntradas.filter(
-              (batch) => !['Stock inicial', 'Existencia inicial', 'Costo base'].includes(batch.nota ?? '')
-            );
-            if (m.quantity > 0) {
-              nextEntradas.unshift({
-                id: `ei-${Date.now()}`,
-                fecha: today,
-                unidades: m.quantity,
-                costoUnitario: m.unitCost,
-                nota: 'Existencia inicial',
-              });
-            }
-            nextStock = round2(m.quantity);
-          } else if (m.section === 'inventarioFinal') {
-            const stockDelta=round2(m.quantity-nextStock);
-            if(stockDelta!==0) void recordLedgerMovement(p,stockDelta>0?'adjustment_in':'adjustment_out',Math.abs(stockDelta),m.unitCost,today,'Reconciliación desde inventario final de Planilla');
-            nextStock = round2(m.quantity);
-          }
-        }
-
-        const nextCpp = computeProductCPP(nextEntradas, nextCostoUnit);
-
-        return {
-          ...p,
-          stock: nextStock,
-          costoUnit: nextCostoUnit,
-          cpp: nextCpp,
-          entradas: nextEntradas,
-          updatedAt: new Date().toISOString(),
-        };
-      });
-      return nextProducts;
-    });
-  };
-
   const handleDispatchToPlanilla = (
     items: DispatchLineRequest[],
     options: { mergeByProduct: boolean; updateCatalogStock: boolean }
   ) => {
-    if (options.updateCatalogStock) {
-      const requestedByProduct = new Map<string, number>();
-      for (const item of items) {
-        if (['salidas', 'autoconsumo', 'retiros'].includes(item.section)) {
-          requestedByProduct.set(item.product.id, (requestedByProduct.get(item.product.id) ?? 0) + item.quantity);
-        }
-      }
-      const insufficient = items.find((item) => {
-        const total = requestedByProduct.get(item.product.id);
-        return total !== undefined && total > item.product.stock;
-      });
-      if (insufficient) {
-        showFeedback(`Stock insuficiente para "${insufficient.product.descripcion}". Disponible: ${formatNumberVE(insufficient.product.stock)}`);
-        return;
-      }
-    }
     setDoc((prev) => ({
       ...prev,
       updatedAt: new Date().toISOString(),
@@ -628,10 +540,6 @@ export default function App() {
         products,
       }),
     }));
-
-    if (options.updateCatalogStock) {
-      applyStockUpdates(items);
-    }
 
     setActiveView('editor');
     showFeedback(
@@ -659,7 +567,6 @@ export default function App() {
         products,
       }),
     }));
-    applyStockUpdates([item]);
     showFeedback(`"${item.product.descripcion}" registrado en la planilla`);
   };
 
