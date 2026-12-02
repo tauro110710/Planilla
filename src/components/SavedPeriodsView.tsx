@@ -26,7 +26,7 @@ export const SavedPeriodsView: React.FC<SavedPeriodsViewProps> = ({
   const toISO = (value: string) => {
     if (!value) return '';
     if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
-    const match = value.match(/^(\d{2})\\/(\d{2})\\/(\d{4})$/);
+    const match = value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
     return match ? `${match[3]}-${match[2]}-${match[1]}` : '';
   };
   const filteredDocs = useMemo(() => savedDocs.filter((d) => {
