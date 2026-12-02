@@ -82,10 +82,10 @@ const guides: Record<ModuleKey, {title:string; intro:string; steps:string[]; war
    'Introduzca el Nombre o Razón Social y el RIF Fiscal. Escriba el RIF en el formato fiscal correspondiente.',
    'Si la planilla actual ya tiene empresa o RIF, pulse Tomar de la planilla actual para copiar esos datos al formulario.',
    'Pulse Guardar y Aplicar a Planillas. Los datos se guardan localmente y se aplican a la planilla actual y a las nuevas.',
-   'En Integridad de la base de datos ejecute la comprobación y revise el resultado antes de depender de una copia de seguridad.',
-   'En Respaldo de datos locales genere una copia SQLite y guárdela en una ubicación segura, preferiblemente externa al equipo. Conserve más de una copia y compruebe periódicamente que puede localizarla.',
+   'En Integridad de la base de datos pulse Verificar integridad SQLite y revise el resultado y la fecha de comprobación. Si informa errores, no ignore la advertencia.',
+   'En Respaldo de datos locales pulse Descargar copia SQLite. En el diálogo de guardado elija una ubicación segura, preferiblemente externa al equipo. El archivo contiene planillas, inventario y configuración; mantenga copias periódicas.',
    'Consulte el panel de licencia para verificar el estado local de la licencia o período de prueba.',
-   'Cerrar sesión termina la sesión de usuario sin borrar la base de datos. Reset de Fábrica es distinto: elimina datos operativos y de acceso locales y reinicia la aplicación; úselo solo después de verificar los respaldos.'
+   'Cerrar sesión termina la sesión de usuario sin borrar la base de datos. Reset de Fábrica abre una confirmación con casilla obligatoria y botón Confirmar y borrar todo. Elimina usuarios, sesiones, planillas, historial, inventario, Kardex y preferencias; conserva licencia y archivos del programa. Úselo solo después de descargar y verificar un respaldo.'
   ],
   warning:'Reset de Fábrica elimina los datos operativos y de acceso locales. Utilícelo únicamente si realmente desea reiniciar la aplicación y después de verificar sus respaldos.'
  }
