@@ -417,8 +417,22 @@ export default function App() {
     showFeedback('Ficha del producto actualizada');
   };
 
-  const handleDeleteProduct = (id: string) => {
-    setProducts((prev) => prev.filter((p) => p.id !== id));
+  const handleDeleteProduct = async (id: string) => {
+    if (!window.planillaDesktop) {
+      showFeedback('Backend SQLite local no disponible. No se eliminó el producto.');
+      return;
+    }
+    try {
+      const result = await runLocalDbOperation(['inventory'], () => window.planillaDesktop!.inventoryDeleteProduct(id));
+      if (!result.deleted) {
+        showFeedback('El producto ya no está registrado en el inventario.');
+        return;
+      }
+      setProducts(result.inventory);
+      showFeedback('Producto eliminado del inventario local.');
+    } catch (error) {
+      showFeedback(error instanceof Error ? error.message : 'No se pudo eliminar el producto.');
+    }
   };
 
   const handleQuickDispatch = async (item: DispatchLineRequest) => {
