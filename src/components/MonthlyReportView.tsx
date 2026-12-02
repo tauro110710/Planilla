@@ -40,6 +40,7 @@ export const MonthlyReportView:React.FC<Props>=({savedDocs})=>{
    if(row.codigo.trim())aliases.set('code:'+row.codigo.trim().toLocaleLowerCase('es'),key);
   }
   ledgerRows.forEach(ledgerRow=>{
+   if(ledgerRow.movementCount===0)return;
    const productKey='product:'+ledgerRow.product_id;
    const codeKey=ledgerRow.product_code.trim()?'code:'+ledgerRow.product_code.trim().toLocaleLowerCase('es'):'';
    if(map.has(productKey)||(codeKey&&aliases.has(codeKey)))return;
