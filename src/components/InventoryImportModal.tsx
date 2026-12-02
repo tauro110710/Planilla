@@ -99,6 +99,7 @@ export const InventoryImportModal: React.FC<Props> = ({ products, onImport, onCl
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [costCurrency, setCostCurrency] = useState<'BS' | 'USD'>('BS');
   const existingCodes = useMemo(() => new Set(products.map(p => normalize(p.codigo)).filter(Boolean)), [products]);
 
   const downloadTemplate = async (kind: 'xlsx' | 'csv') => {
@@ -174,7 +175,7 @@ export const InventoryImportModal: React.FC<Props> = ({ products, onImport, onCl
         if (key && existingCodes.has(key)) problems.push('Código ya existe en inventario (se omitirá)');
         if (problems.length) { errs.push('Fila ' + line + ': ' + problems.join('; ')); continue; }
         seen.add(key);
-        parsed.push({ codigo, descripcion, categoria: idx.categoria >= 0 ? categoryOf(r[idx.categoria]) : 'General', stock: cantidad!, costoUnit: costo!, precioVenta: precio! });
+        parsed.push({ codigo, descripcion, categoria: idx.categoria >= 0 ? categoryOf(r[idx.categoria]) : 'General', stock: cantidad!, costoUnit: costCurrency === 'USD' ? 0 : costo!, precioVenta: precio!, costoMoneda: costCurrency, costoUsdOriginal: costCurrency === 'USD' ? costo! : undefined, conversionPendiente: costCurrency === 'USD' });
       }
       setRows(parsed); setErrors(errs);
       setNotice(parsed.length ? 'Vista previa lista. Confirme para registrar los artículos.' : 'No hay filas válidas para importar.');
@@ -190,6 +191,7 @@ export const InventoryImportModal: React.FC<Props> = ({ products, onImport, onCl
         <button onClick={onClose} aria-label="Cerrar" className="p-1 text-slate-500 hover:text-slate-900"><X className="w-5 h-5"/></button>
       </header>
       <div className="p-4 sm:p-5 space-y-4">
+        <section className="border border-slate-200 rounded-lg p-3 space-y-2"><h3 className="text-sm font-bold text-slate-900">¿En qué moneda están los costos del archivo?</h3><p className="text-xs text-slate-600">Esta elección aplica a todos los costos importados. Si ya están expresados en bolívares, seleccione Bs y no ejecute después la conversión USD.</p><div className="flex flex-wrap gap-3 text-sm"><label className="inline-flex items-center gap-2"><input type="radio" name="inventory-cost-currency" checked={costCurrency==='BS'} onChange={()=>setCostCurrency('BS')}/>Bolívares (Bs)</label><label className="inline-flex items-center gap-2"><input type="radio" name="inventory-cost-currency" checked={costCurrency==='USD'} onChange={()=>setCostCurrency('USD')}/>Dólares (USD)</label></div>{costCurrency==='USD'&&<p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded p-2">Los costos quedarán pendientes de conversión. No podrán incluirse en la planilla ni registrarse como EXISTENCIA INICIAL hasta asignar una tasa individual en Bs/USD.</p>}</section>
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-950">
           <strong>Columnas del archivo</strong>
           <p className="text-xs mt-1">Obligatorias: <b>Codigo, Descripcion, Cantidad, Costo y Precio.</b> Categoria es opcional. Se permiten columnas adicionales.</p>
@@ -204,7 +206,7 @@ export const InventoryImportModal: React.FC<Props> = ({ products, onImport, onCl
         {errors.length>0 && <div className="border border-amber-300 bg-amber-50 rounded p-3 text-xs text-amber-950"><strong>Filas omitidas / observaciones ({errors.length})</strong><ul className="mt-1 space-y-1 max-h-36 overflow-y-auto">{errors.map((e,i)=><li key={i}>{e}</li>)}</ul></div>}
         {rows.length>0 && <div className="space-y-2"><p className="text-sm font-semibold text-slate-800">Artículos válidos: {rows.length} (sin duplicados)</p><div className="overflow-auto max-h-64 border rounded"><table className="min-w-full text-xs"><thead className="sticky top-0 bg-slate-100"><tr>{HEADERS.map(h=><th key={h} className="text-left p-2 border-b whitespace-nowrap">{h}</th>)}</tr></thead><tbody>{rows.slice(0,100).map((r,i)=><tr key={i}>{[r.codigo,r.descripcion,r.categoria,r.stock,r.costoUnit,r.precioVenta].map((v,j)=><td key={j} className="p-2 border-b whitespace-nowrap">{v}</td>)}</tr>)}</tbody></table></div>{rows.length>100&&<p className="text-xs text-slate-500">Se muestran los primeros 100 de {rows.length}.</p>}</div>}
       </div>
-      <footer className="flex flex-wrap justify-end gap-2 p-4 border-t bg-slate-50"><button type="button" onClick={onClose} className="px-3 py-2 text-xs font-medium border rounded bg-white">Cancelar</button><button type="button" disabled={!rows.length||busy} onClick={()=>onImport(rows)} className="px-4 py-2 text-xs font-semibold rounded bg-[#12304a] text-white disabled:opacity-40"><Upload size={14} className="inline mr-1"/>Importar {rows.length} artículos</button></footer>
+      <footer className="flex flex-wrap justify-end gap-2 p-4 border-t bg-slate-50"><button type="button" onClick={onClose} className="px-3 py-2 text-xs font-medium border rounded bg-white">Cancelar</button><button type="button" disabled={!rows.length||busy} onClick={()=>onImport(rows)} title={costCurrency==='USD'?'Importa los artículos bloqueados hasta convertir cada costo a Bs.':'Importa los artículos con costos ya expresados en bolívares.'} className="px-4 py-2 text-xs font-semibold rounded bg-[#12304a] text-white disabled:opacity-40"><Upload size={14} className="inline mr-1"/>Importar {rows.length} artículos</button></footer>
     </div>
   </div>;
 };
