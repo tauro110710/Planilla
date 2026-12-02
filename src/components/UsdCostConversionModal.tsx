@@ -16,7 +16,7 @@ export const UsdCostConversionModal: React.FC<Props> = ({ products, onConfirm, o
   const [error,setError]=useState('');
   const apply=async()=>{
     const items=products.map(p=>({productId:p.id,rate:Number(String(rates[p.id]||'').replace(',','.')),date:dates[p.id]||''}));
-    if(items.some(x=>!Number.isFinite(x.rate)||x.rate<=0||!/^\\d{4}-\\d{2}-\\d{2}$/.test(x.date)||x.date>today())){setError('Cada producto requiere una tasa Bs/USD mayor que cero y una fecha válida no futura.');return;}
+    if(items.some(x=>!Number.isFinite(x.rate)||x.rate<=0||!/^\d{4}-\d{2}-\d{2}$/.test(x.date)||x.date>today())){setError('Cada producto requiere una tasa Bs/USD mayor que cero y una fecha válida no futura.');return;}
     if(!window.confirm('¿Convertir los costos USD de '+items.length+' producto(s) a bolívares? La operación guarda la tasa y fecha individual y conserva el costo USD original.'))return;
     setBusy(true);setError('');
     try{await onConfirm(items);onClose();}catch(e){setError(e instanceof Error?e.message:'No se pudo completar la conversión.');}finally{setBusy(false);}
