@@ -376,8 +376,9 @@ function registerDataIpc(options = {}) {
     const result = await dialog.showSaveDialog({ title: 'Guardar copia de seguridad de Planilla Art.177', defaultPath: path.join(app.getPath('downloads'), 'Planilla-Art177-backup-' + new Date().toISOString().slice(0,10) + '.sqlite3'), filters: [{ name: 'SQLite Database', extensions: ['sqlite3','db'] }] });
     if (result.canceled || !result.filePath) return { canceled: true };
     const targetPath = path.resolve(result.filePath);
-    if (targetPath === path.resolve(dbPath) || targetPath === path.resolve(legacyPath)) {
-      throw new Error('El respaldo no puede sobrescribir la base de datos activa ni la base heredada.');
+    const protectedDatabasePaths = [dbPath, dbPath + '-wal', dbPath + '-shm', legacyPath, legacyPath + '-wal', legacyPath + '-shm'].map(file => path.resolve(file));
+    if (protectedDatabasePaths.includes(targetPath)) {
+      throw new Error('El respaldo no puede sobrescribir la base de datos activa, sus archivos auxiliares ni la base heredada.');
     }
     // VACUUM INTO creates a transactionally consistent standalone snapshot, including committed WAL data.
     // Copying dbPath after a checkpoint is unsafe because writes may reach the WAL while the save dialog is open.
