@@ -128,7 +128,8 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
               <input
                 id="seniat-desde"
                 type="date"
-                value={toDateInputValue(header.periodoDesde)} readOnly aria-readonly="true"
+                value={toDateInputValue(header.periodoDesde)}
+                onChange={(e) => onHeaderChange({ periodoDesde: fromDateInputValue(e.target.value) })}
                 aria-label="Seleccionar fecha desde"
                 className="w-36 border-b border-slate-900 bg-transparent px-1 py-0.5 font-mono text-xs text-slate-950 focus:outline-none focus:bg-sky-50"
               />
@@ -146,7 +147,8 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
               <input
                 id="seniat-hasta"
                 type="date"
-                value={toDateInputValue(header.periodoHasta)} readOnly aria-readonly="true"
+                value={toDateInputValue(header.periodoHasta)}
+                onChange={(e) => onHeaderChange({ periodoHasta: fromDateInputValue(e.target.value) })}
                 aria-label="Seleccionar fecha hasta"
                 className="w-36 border-b border-slate-900 bg-transparent px-1 py-0.5 font-mono text-xs text-slate-950 focus:outline-none focus:bg-sky-50"
               />
