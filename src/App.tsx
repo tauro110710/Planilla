@@ -206,17 +206,6 @@ export default function App() {
     return () => { cancelled = true; };
   }, [sessionUser]);
 
-  const recordLedgerMovement = async (product: InventoryProduct, type: 'receipt' | 'sale' | 'consumption' | 'withdrawal' | 'adjustment_in' | 'adjustment_out', quantity: number, unitCost: number, movementDate: string, note?: string, movementId?: string, sourceDocument?: string) => {
-    if (!window.planillaDesktop || !Number.isFinite(quantity) || quantity <= 0) return;
-    try {
-      const ledger = await window.planillaDesktop.ledgerList();
-      if (!ledger.baselines.some((baseline) => baseline.product_id === product.id)) { setFeedback('Movimiento POS aplicado, pero el Kardex de este producto aún no está activo. Registre su apertura conciliada para comenzar el seguimiento.'); return; }
-      await window.planillaDesktop.ledgerAddMovement({id:movementId || `pos-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,productId:product.id,date:movementDate,type,quantity:round2(quantity),unitCost:round2(unitCost),note:note||'Movimiento POS',sourceDocument:sourceDocument || 'POS / Inventario'});
-    } catch (error) {
-      setFeedback(error instanceof Error ? 'Stock POS guardado, pero no se pudo registrar en Kardex: '+error.message : 'Stock POS guardado, pero falló el Kardex.');
-    }
-  };
-
   const showFeedback = (msg: string) => {
     setFeedback(msg);
     window.setTimeout(() => {
@@ -415,136 +404,22 @@ export default function App() {
 
   const handleUpdateProduct = (id: string, patch: Partial<InventoryProduct>) => {
     setProducts((prev) => {
-      const nextProducts = prev.map((p) => {
-        if (p.id !== id) return p;
-        const nextCostoUnit =
-          patch.costoUnit !== undefined ? patch.costoUnit : p.costoUnit;
-        const nextStock = patch.stock !== undefined ? patch.stock : p.stock;
-        const nextEntradas =
-          p.entradas.length <= 1 && (patch.costoUnit !== undefined || patch.stock !== undefined)
-            ? nextStock > 0
-              ? [
-                  {
-                    id: p.entradas[0]?.id ?? `init-${p.id}`,
-                    fecha: p.entradas[0]?.fecha ?? localDateISO(),
-                    unidades: nextStock,
-                    costoUnitario: nextCostoUnit,
-                    nota: p.entradas[0]?.nota ?? 'Costo base',
-                  },
-                ]
-              : []
-            : p.entradas;
-        if (patch.stock !== undefined && round2(patch.stock - p.stock) !== 0) {
-          const delta=round2(patch.stock-p.stock);
-          void recordLedgerMovement(p,delta>0?'adjustment_in':'adjustment_out',Math.abs(delta),patch.costoUnit??p.costoUnit,localDateISO(),'Ajuste manual desde ficha de inventario');
-        }
-        return {
-          ...p,
-          ...patch,
-          entradas: nextEntradas,
-          cpp: computeProductCPP(nextEntradas, nextCostoUnit),
-          updatedAt: new Date().toISOString(),
-        };
-      });
-
-      setDoc((prevDoc) => ({
-        ...prevDoc,
+      const nextProducts = prev.map((product) => product.id === id ? {
+        ...product,
+        codigo: patch.codigo ?? product.codigo,
+        descripcion: patch.descripcion ?? product.descripcion,
+        categoria: patch.categoria ?? product.categoria,
+        precioVenta: patch.precioVenta ?? product.precioVenta,
         updatedAt: new Date().toISOString(),
-        rows: syncPlanillaWithCostBasis(prevDoc.rows, nextProducts, costBasis),
-      }));
-
+      } : product);
+      setDoc((prevDoc) => ({...prevDoc,updatedAt:new Date().toISOString(),rows:syncPlanillaWithCostBasis(prevDoc.rows,nextProducts,costBasis)}));
       return nextProducts;
     });
-    showFeedback('Producto y planilla actualizados');
-  };
-
-  const handleRegisterEntry = (
-    productId: string,
-    unidades: number,
-    costoUnitario: number,
-    nota?: string
-  ) => {
-    const today = localDateISO();
-    setProducts((prev) => {
-      const nextProducts = prev.map((p) => {
-        if (p.id !== productId) return p;
-        const batchId = `ent-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-        const newBatch: ProductEntryBatch = {
-          id: batchId,
-          fecha: today,
-          unidades: round2(unidades),
-          costoUnitario: round2(costoUnitario),
-          nota,
-        };
-        void recordLedgerMovement(p,'receipt',round2(unidades),round2(costoUnitario),today,nota||'Entrada POS',`entry-${batchId}`,`Entrada POS · ${batchId}`);
-        const nextEntradas = [...p.entradas, newBatch];
-        const nextCpp = computeProductCPP(nextEntradas, costoUnitario);
-        return {
-          ...p,
-          stock: round2(p.stock + unidades),
-          costoUnit: round2(costoUnitario), // Último precio de costo
-          cpp: nextCpp,
-          entradas: nextEntradas,
-          updatedAt: new Date().toISOString(),
-        };
-      });
-
-      setDoc((prevDoc) => ({
-        ...prevDoc,
-        updatedAt: new Date().toISOString(),
-        rows: syncPlanillaWithCostBasis(prevDoc.rows, nextProducts, costBasis),
-      }));
-
-      return nextProducts;
-    });
-    showFeedback('Entrada registrada: CPP y planilla recalculados automáticamente');
-  };
-
-  const handleLedgerMovementApplied = (productId: string, type: 'receipt' | 'sale' | 'consumption' | 'withdrawal' | 'adjustment_in' | 'adjustment_out', quantity: number, unitCost: number, movementDate: string, note?: string) => {
-    setProducts((prev) => {
-      const nextProducts = prev.map((product) => {
-        if (product.id !== productId) return product;
-        const increases = type === 'receipt' || type === 'adjustment_in';
-        const stock = round2(product.stock + (increases ? quantity : -quantity));
-        const incoming = increases ? [{
-          id: `kardex-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
-          fecha: movementDate,
-          unidades: round2(quantity),
-          costoUnitario: round2(unitCost || product.costoUnit),
-          nota: note || (type === 'receipt' ? 'Entrada registrada en Kardex' : 'Ajuste positivo Kardex'),
-        }] : [];
-        const entradas = [...product.entradas, ...incoming];
-        const nextCost = increases && unitCost > 0 ? round2(unitCost) : product.costoUnit;
-        return {...product, stock, entradas, costoUnit: nextCost, cpp: computeProductCPP(entradas,nextCost), updatedAt:new Date().toISOString()};
-      });
-      setDoc((prevDoc) => ({...prevDoc, updatedAt:new Date().toISOString(), rows:syncPlanillaWithCostBasis(prevDoc.rows,nextProducts,costBasis)}));
-      return nextProducts;
-    });
+    showFeedback('Ficha del producto actualizada');
   };
 
   const handleDeleteProduct = (id: string) => {
     setProducts((prev) => prev.filter((p) => p.id !== id));
-  };
-
-  const handleDispatchToPlanilla = (
-    items: DispatchLineRequest[],
-    options: { mergeByProduct: boolean }
-  ) => {
-    setDoc((prev) => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      rows: applyDispatchToRows(prev.rows, items, {
-        mergeByProduct: options.mergeByProduct,
-        autoCalculateFinal: autoCalculate,
-        costBasis,
-        products,
-      }),
-    }));
-
-    setActiveView('editor');
-    showFeedback(
-      `Se registraron ${items.length} artículo(s) desde Inventario POS en la planilla oficial`
-    );
   };
 
   const handleQuickDispatch = async (item: DispatchLineRequest) => {
@@ -553,11 +428,12 @@ export default function App() {
     const type=typeBySection[item.section];
     if(!type) throw new Error('Tipo de movimiento no permitido.');
     const operationId=item.operationId||(typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():`planilla-${Date.now()}`);
-    const result=await window.planillaDesktop.inventoryApplyPlanillaMovement({operationId,productId:item.product.id,date:localDateISO(),type,quantity:item.quantity,unitCost:item.unitCost,note:type==='opening'?'Existencia inicial':type==='receipt'?'Compra':'Movimiento registrado en Planilla Oficial'});
-    if(!result.saved||result.duplicate) throw new Error(result.duplicate?'Esta operación ya fue aplicada y no se duplicó.':'No se pudo guardar el movimiento.');
+    const nextDraft:PlanillaDocument={...doc,updatedAt:new Date().toISOString(),rows:applyDispatchToRows(doc.rows,[item],{mergeByProduct:true,autoCalculateFinal:autoCalculate,costBasis,products})};
+    const result=await window.planillaDesktop.inventoryApplyPlanillaMovement({operationId,productId:item.product.id,date:localDateISO(),type,quantity:item.quantity,unitCost:item.unitCost,note:type==='opening'?'Existencia inicial':type==='receipt'?'Compra':'Movimiento registrado en Planilla Oficial',draft:nextDraft});
+    if(!result.saved||!result.draft) throw new Error('No se pudo guardar el movimiento y la planilla en SQLite.');
     setProducts(result.inventory);
-    setDoc(prev=>({...prev,updatedAt:new Date().toISOString(),rows:applyDispatchToRows(prev.rows,[item],{mergeByProduct:true,autoCalculateFinal:autoCalculate,costBasis,products:result.inventory})}));
-    showFeedback(`"${item.product.descripcion}" registrado en Planilla Oficial y actualizado en Inventario/Kardex`);
+    setDoc(result.draft);
+    showFeedback(result.duplicate?'Se recuperó la operación ya registrada, sin duplicarla.':`"${item.product.descripcion}" registrado en Planilla Oficial, Inventario y Kardex`);
   };
 
   const handleExportPdf = () => {

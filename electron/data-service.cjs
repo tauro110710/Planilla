@@ -177,7 +177,7 @@ function registerDataIpc(options = {}) {
       if(!Array.isArray(inventory)) throw new Error('El inventario local no tiene un formato válido.');
       const index=inventory.findIndex(p=>p&&p.id===productId);
       if(index<0) throw new Error('El producto ya no existe en el Inventario.');
-      if(previous) return {saved:true,duplicate:true,inventory};
+      if(previous){const savedDraft=sqlite.prepare("SELECT value FROM app_state WHERE key='draft'").get();return {saved:true,duplicate:true,inventory,draft:savedDraft?JSON.parse(savedDraft.value):input?.draft};}
       const product=inventory[index];
       const baseline=sqlite.prepare('SELECT start_date,opening_quantity FROM inventory_ledger_baselines WHERE product_id=?').get(productId);
       let updated;
@@ -212,8 +212,9 @@ function registerDataIpc(options = {}) {
       }
       inventory[index]=updated;
       statements.saveState.run('inventory',JSON.stringify(inventory));
+      if(input?.draft&&typeof input.draft==='object') statements.saveState.run('draft',JSON.stringify(input.draft));
       sqlite.prepare('INSERT INTO inventory_operations(id,product_id,operation_type) VALUES(?,?,?)').run(id,productId,type);
-      return {saved:true,duplicate:false,inventory};
+      return {saved:true,duplicate:false,inventory,draft:input?.draft||null};
     });
   });
   ipcMain.handle('ledger:list', (event) => {
