@@ -548,15 +548,6 @@ export default function App() {
   };
 
   const handleQuickDispatch = (item: DispatchLineRequest) => {
-    if (
-      ['salidas', 'autoconsumo', 'retiros'].includes(item.section) &&
-      item.quantity > item.product.stock
-    ) {
-      showFeedback(
-        `Stock insuficiente para "${item.product.descripcion}". Disponible: ${formatNumberVE(item.product.stock)}`
-      );
-      return;
-    }
     setDoc((prev) => ({
       ...prev,
       updatedAt: new Date().toISOString(),
