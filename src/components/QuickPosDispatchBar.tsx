@@ -33,6 +33,6 @@ export const QuickPosDispatchBar:React.FC<Props>=({products,costBasis,onQuickDis
   {section==='existenciaInicial'&&selected&&hasOpening&&<p className="text-xs text-slate-600">Apertura ya registrada. Costo actual: <b>{formatNumberVE(currentCost)}</b>. Las compras posteriores usan el campo Nuevo precio de costo.</p>}
   {outgoing(section)&&selected&&qty>selected.stock&&<p className="text-xs text-red-700">Stock insuficiente: solo hay {formatUnitsVE(selected.stock)} unidades.</p>}
   {error&&<p role="alert" className="text-xs text-red-700">{error}</p>}
-  <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-[11px] text-slate-500">Las salidas nunca pueden dejar el inventario en negativo.</p><button type="submit" disabled={!canSubmit||saving} className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#12304a] rounded disabled:opacity-40"><ArrowDownToLine className="w-3.5 h-3.5"/>{saving?'Registrando…':'Registrar movimiento'}</button></div>
+  <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-[11px] text-slate-500">Las salidas nunca pueden dejar el inventario en negativo.</p><button type="submit" disabled={!canSubmit||saving} className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#12304a] rounded disabled:opacity-40"><ArrowDownToLine className="w-3.5 h-3.5"/>{saving?'Registrando…':'Autocompletar planilla'}</button></div>
  </form>;
 };
