@@ -214,9 +214,25 @@ function registerDataIpc(options = {}) {
         let costoUnit=Number(product.costoUnit||0),cpp=Number(product.cpp||costoUnit);
         if(type==='receipt'){
           entradas.push({id:'purchase-'+id,fecha:date,unidades:quantity,costoUnitario:unitCost,nota:note||'Compra desde Planilla Oficial'});
-          const valid=entradas.filter(b=>b&&Number(b.unidades)>0&&Number.isFinite(Number(b.unidades))&&Number(b.costoUnitario)>=0&&Number.isFinite(Number(b.costoUnitario)));
-          const units=valid.reduce((sum,b)=>sum+Number(b.unidades),0),total=valid.reduce((sum,b)=>sum+Number(b.unidades)*Number(b.costoUnitario),0);
-          cpp=units>0?Math.round((total/units+Number.EPSILON)*100)/100:unitCost;costoUnit=unitCost;
+          // El CPP debe partir de la existencia inicial del Kardex, incluso cuando se registró
+          // mediante la carga masiva (que deliberadamente no modifica los datos maestros).
+          const costBaseline=sqlite.prepare('SELECT start_date,opening_quantity,unit_cost FROM inventory_ledger_baselines WHERE product_id=?').get(productId);
+          let weightedUnits=Number(costBaseline?.opening_quantity||0);
+          let weightedTotal=weightedUnits*Number(costBaseline?.unit_cost||0);
+          if(costBaseline){
+            const receipts=sqlite.prepare("SELECT quantity,unit_cost FROM inventory_ledger_movements WHERE product_id=? AND movement_date>=? AND movement_type IN ('receipt','adjustment_in')").all(productId,costBaseline.start_date);
+            for(const movement of receipts){
+              const received=Number(movement.quantity),receivedCost=Number(movement.unit_cost||0);
+              if(Number.isFinite(received)&&received>0&&Number.isFinite(receivedCost)&&receivedCost>=0){
+                weightedUnits+=received;
+                weightedTotal+=received*receivedCost;
+              }
+            }
+          }
+          weightedUnits+=quantity;
+          weightedTotal+=quantity*unitCost;
+          cpp=weightedUnits>0?Math.round((weightedTotal/weightedUnits+Number.EPSILON)*100)/100:unitCost;
+          costoUnit=unitCost;
         }
         updated={...product,stock:Math.round((stock+delta+Number.EPSILON)*100)/100,costoUnit,cpp,entradas,updatedAt:new Date().toISOString()};
         sqlite.prepare('INSERT INTO inventory_ledger_movements(id,product_id,movement_date,movement_type,quantity,unit_cost,note,source_document) VALUES(?,?,?,?,?,?,?,?)').run(id,productId,date,type,quantity,unitCost,note,'Planilla Oficial');
