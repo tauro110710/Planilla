@@ -94,18 +94,17 @@ export default function App() {
       return fallback;
     }
   };
+  const runLocalDbOperation = async <T,>(keys: string[], operation: () => Promise<T>): Promise<T> => {
+    const previous = Promise.all(keys.map(key => (localStateWriteQueues.get(key) ?? Promise.resolve()).catch(() => undefined)));
+    const current = previous.then(operation);
+    const barrier = current.then(() => undefined, () => undefined);
+    keys.forEach(key => localStateWriteQueues.set(key, barrier));
+    try { return await current; }
+    finally { keys.forEach(key => { if (localStateWriteQueues.get(key) === barrier) localStateWriteQueues.delete(key); }); }
+  };
   const writeLocalDbState = async (key: string, value: unknown) => {
     if (!window.planillaDesktop) throw new Error('Backend local integrado no disponible.');
-    const previous = localStateWriteQueues.get(key) ?? Promise.resolve();
-    const current = previous.catch(() => undefined).then(async () => {
-      await window.planillaDesktop!.dataSave(key, value);
-    });
-    localStateWriteQueues.set(key, current);
-    try {
-      await current;
-    } finally {
-      if (localStateWriteQueues.get(key) === current) localStateWriteQueues.delete(key);
-    }
+    await runLocalDbOperation([key], async () => { await window.planillaDesktop!.dataSave(key, value); });
   };
 
   useEffect(() => {
@@ -429,7 +428,7 @@ export default function App() {
     if(!type) throw new Error('Tipo de movimiento no permitido.');
     const operationId=item.operationId||(typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():`planilla-${Date.now()}`);
     const nextDraft:PlanillaDocument={...doc,updatedAt:new Date().toISOString(),rows:applyDispatchToRows(doc.rows,[item],{mergeByProduct:true,autoCalculateFinal:autoCalculate,costBasis,products})};
-    const result=await window.planillaDesktop.inventoryApplyPlanillaMovement({operationId,productId:item.product.id,date:localDateISO(),type,quantity:item.quantity,unitCost:item.unitCost,note:type==='opening'?'Existencia inicial':type==='receipt'?'Compra':'Movimiento registrado en Planilla Oficial',draft:nextDraft});
+    const result=await runLocalDbOperation(['inventory','draft'],()=>window.planillaDesktop!.inventoryApplyPlanillaMovement({operationId,productId:item.product.id,date:localDateISO(),type,quantity:item.quantity,unitCost:item.unitCost,note:type==='opening'?'Existencia inicial':type==='receipt'?'Compra':'Movimiento registrado en Planilla Oficial',draft:nextDraft}));
     if(!result.saved||!result.draft) throw new Error('No se pudo guardar el movimiento y la planilla en SQLite.');
     setProducts(result.inventory);
     setDoc(result.draft);
