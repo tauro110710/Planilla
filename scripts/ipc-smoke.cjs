@@ -7,6 +7,7 @@ const Module = require('node:module');
 
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'planilla-ipc-smoke-'));
 process.env.PLANILLA_DATA_DIR = tempRoot;
+process.env.PLANILLA_LEGACY_DB_PATH = path.join(tempRoot, 'legacy-planilla177.sqlite3');
 const handlers = new Map();
 let licenseBlocked = false;
 const mainFrame = {};
@@ -118,9 +119,9 @@ async function main() {
   const resetResult=await call('data:factory-reset');
   assert.deepEqual(resetResult,{success:true,restarting:true,licensePreserved:true});
   assert.equal((await call('auth:setup-status')).setupRequired,true);
-  for(const table of ['app_users','sessions','app_state','planilla_documents','inventory_products','inventory_ledger_baselines','inventory_ledger_movements','inventory_operations','telemetry_events']){
-    assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM '+table).get().count,0,'factory reset must empty '+table);
-  }
+  assert.equal(fs.existsSync(path.join(tempRoot,'planilla177.sqlite3')),false,'factory reset removes the old SQLite database file');
+  assert.equal(fs.existsSync(path.join(tempRoot,'session.enc')),false,'factory reset removes the encrypted user session');
+  assert.equal(license.status().blocked,true,'factory reset does not alter the independent license state');
   assert.equal(fakeElectron.relaunched,undefined,'restart is scheduled after returning the IPC response');
 
 
