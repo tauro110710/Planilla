@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calculator, Trash2, CalendarDays } from 'lucide-react';
+import { CalendarDays } from 'lucide-react';
 import { PlanillaHeader, PlanillaRow } from '../types/planilla';
 import {
   computePlanillaTotals,
@@ -77,7 +77,7 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
               <input
                 id="seniat-empresa"
                 type="text"
-                value={header.empresa} readOnly aria-readonly="true")}
+                value={header.empresa} readOnly aria-readonly="true"
                 placeholder="Razón social de la empresa"
                 className="w-full border-b border-slate-900 bg-transparent px-1 py-0.5 text-xs font-medium text-slate-950 placeholder:text-slate-400 focus:outline-none focus:bg-sky-50"
               />
@@ -92,7 +92,7 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
               <input
                 id="seniat-rif"
                 type="text"
-                value={header.rif} readOnly aria-readonly="true")}
+                value={header.rif} readOnly aria-readonly="true"
                 placeholder="J-00000000-0"
                 className="w-48 border-b border-slate-900 bg-transparent px-1 py-0.5 font-mono text-xs font-medium text-slate-950 placeholder:text-slate-400 focus:outline-none focus:bg-sky-50"
               />
@@ -128,7 +128,7 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
               <input
                 id="seniat-desde"
                 type="date"
-                value={toDateInputValue(header.periodoDesde)} readOnly aria-readonly="true")}
+                value={toDateInputValue(header.periodoDesde)} readOnly aria-readonly="true"
                 aria-label="Seleccionar fecha desde"
                 className="w-36 border-b border-slate-900 bg-transparent px-1 py-0.5 font-mono text-xs text-slate-950 focus:outline-none focus:bg-sky-50"
               />
@@ -146,7 +146,7 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
               <input
                 id="seniat-hasta"
                 type="date"
-                value={toDateInputValue(header.periodoHasta)} readOnly aria-readonly="true")}
+                value={toDateInputValue(header.periodoHasta)} readOnly aria-readonly="true"
                 aria-label="Seleccionar fecha hasta"
                 className="w-36 border-b border-slate-900 bg-transparent px-1 py-0.5 font-mono text-xs text-slate-950 focus:outline-none focus:bg-sky-50"
               />
