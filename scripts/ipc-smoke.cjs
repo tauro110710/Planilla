@@ -15,7 +15,7 @@ const webContents = { mainFrame };
 const fakeElectron = {
   app: { getPath(name) { return name === 'downloads' ? tempRoot : tempRoot; }, relaunch() { fakeElectron.relaunched = true; }, exit() { fakeElectron.exited = true; } },
   ipcMain: { handle(channel, handler) { handlers.set(channel, handler); } },
-  dialog: { async showSaveDialog() { return { canceled: true }; } }
+  dialog: { async showSaveDialog() { return fakeElectron.backupFilePath ? { canceled: false, filePath: fakeElectron.backupFilePath } : { canceled: true }; } }
 };
 const originalLoad = Module._load;
 Module._load = function(request, parent, isMain) {
@@ -123,6 +123,18 @@ async function main() {
   const logged = await call('auth:login', { username: 'ipc-admin', password: 'TestPassword-177!' });
   assert.equal(logged.username, 'ipc-admin');
   assert.equal((await call('data:backup')).canceled, true);
+  await call('data:save',{key:'draft',value:{backupSentinel:'latest-committed-state'}});
+  const backupPath=path.join(tempRoot,'consistent-backup.sqlite3');
+  fakeElectron.backupFilePath=backupPath;
+  const backupResult=await call('data:backup');
+  assert.equal(backupResult.saved,true);
+  const { DatabaseSync }=require('node:sqlite');
+  const backupDb=new DatabaseSync(backupPath);
+  assert.equal(backupDb.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
+  assert.equal(JSON.parse(backupDb.prepare("SELECT value FROM app_state WHERE key='draft'").get().value).backupSentinel,'latest-committed-state','backup contains the latest committed SQLite state, including WAL data');
+  backupDb.close();
+  fs.unlinkSync(backupPath);
+  fakeElectron.backupFilePath=null;
 
   licenseBlocked = true;
   await assert.rejects(() => call('data:load'), /Prueba vencida/);
