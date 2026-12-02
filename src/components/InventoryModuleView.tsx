@@ -21,6 +21,7 @@ import {
 } from '../types/planilla';
 import {
   formatNumberVE,
+  formatUnitsVE,
   parseFlexibleNumber,
   round2,
 } from '../utils/calculations';
