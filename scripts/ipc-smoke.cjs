@@ -93,6 +93,11 @@ async function main() {
   assert.equal(bulkResult.draft.rows.find(row=>row.productId==='bulk-p1').existenciaInicial.unid,12);
   assert.equal(bulkResult.draft.rows.find(row=>row.productId==='bulk-p1').existenciaInicial.costoUnit,2.5);
   assert.equal(bulkResult.draft.rows.find(row=>row.productId==='bulk-p2').existenciaInicial.unid,7);
+  // Una compra posterior debe ponderar también la existencia inicial creada en bloque.
+  const bulkPurchase=await call('inventory:apply-planilla-movement',{operationId:'bulk-p1-purchase',productId:'bulk-p1',date:todayISO,type:'receipt',quantity:4,unitCost:7,note:'Compra posterior a apertura',draft:bulkDraft});
+  assert.equal(bulkPurchase.inventory.find(p=>p.id==='bulk-p1').stock,16);
+  assert.equal(bulkPurchase.inventory.find(p=>p.id==='bulk-p1').costoUnit,7);
+  assert.equal(bulkPurchase.inventory.find(p=>p.id==='bulk-p1').cpp,3.63,'CPP includes 12 units at 2.50 plus 4 units at 7.00');
   const bulkLedger=await call('ledger:list');
   assert.equal(bulkLedger.baselines.filter(row=>['bulk-p1','bulk-p2'].includes(row.product_id)).length,2);
   await assert.rejects(()=>call('inventory:bulk-opening',{productIds:['bulk-p1','bulk-p2'],date:yesterdayISO,costBasis:'cpp',batchId:'bulk-test-002'}),/ya tiene existencia inicial/);
