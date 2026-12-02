@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Edit3, Plus, Search, Trash2, UploadCloud, X, ClipboardCheck, HelpCircle, ArrowRightLeft } from 'lucide-react';
 import { InventoryImportModal, ImportedInventoryRow } from './InventoryImportModal';
+import { UsdCostConversionModal } from './UsdCostConversionModal';
+import { InventoryGuideAssistant } from './InventoryGuideAssistant';
 import { CostBasis, InventoryProduct, ProductCategory } from '../types/planilla';
 import { formatNumberVE, formatUnitsVE, parseFlexibleNumber, round2 } from '../utils/calculations';
 
@@ -29,10 +31,6 @@ export const InventoryModuleView:React.FC<Props>=({products,costBasis,onCostBasi
  const [openingMessage,setOpeningMessage]=useState('');
  const [openingError,setOpeningError]=useState('');
  const [showUsdConversion,setShowUsdConversion]=useState(false);
- const [conversionRates,setConversionRates]=useState<Record<string,string>>({});
- const [conversionDates,setConversionDates]=useState<Record<string,string>>({});
- const [conversionBusy,setConversionBusy]=useState(false);
- const [conversionError,setConversionError]=useState('');
  const [showGuide,setShowGuide]=useState(false);
  useEffect(()=>{let active=true;window.planillaDesktop?.ledgerList().then(data=>{if(active)setBaselineIds(new Set((data?.baselines||[]).map(row=>row.product_id)));}).catch(()=>{});return()=>{active=false;};},[]);
  const categories=useMemo(()=>Array.from(new Set(products.map(p=>p.categoria.trim()).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'es')),[products]);
@@ -44,8 +42,7 @@ export const InventoryModuleView:React.FC<Props>=({products,costBasis,onCostBasi
  const toggleProduct=(id:string,checked:boolean)=>setSelectedIds(prev=>checked?[...new Set([...prev,id])]:prev.filter(value=>value!==id));
  const toggleVisible=(checked:boolean)=>setSelectedIds(prev=>checked?[...new Set([...prev,...eligibleFiltered.map(p=>p.id)])]:prev.filter(id=>!eligibleFiltered.some(p=>p.id===id)));
  const reset=()=>{setCode('');setDescription('');setProductCategory('General');setSalePrice('0');setFormError('');setEditingId(null);setShowForm(false);};
- const openUsdConversion=()=>{setConversionRates(Object.fromEntries(pendingUsd.map(p=>[p.id,''])));setConversionDates(Object.fromEntries(pendingUsd.map(p=>[p.id,localISODate()])));setConversionError('');setShowUsdConversion(true);};
- const applyUsdConversion=async()=>{const items=pendingUsd.map(p=>({productId:p.id,rate:Number(String(conversionRates[p.id]||'').replace(',','.')),date:conversionDates[p.id]||''}));if(items.some(item=>!Number.isFinite(item.rate)||item.rate<=0||!/^\\d{4}-\\d{2}-\\d{2}$/.test(item.date))){setConversionError('Indica una tasa Bs/USD mayor que cero y la fecha para cada producto.');return;}if(!window.confirm('¿Convertir '+items.length+' costo(s) USD a Bs con la tasa individual indicada? Se conservará el costo original USD.'))return;setConversionBusy(true);setConversionError('');try{await onConvertUsdCosts(items);setShowUsdConversion(false);}catch(error){setConversionError(error instanceof Error?error.message:'No se pudieron convertir los costos.');}finally{setConversionBusy(false);}};
+ const openUsdConversion=()=>setShowUsdConversion(true);
  const guideStage=pendingUsd.length?'convert':products.length===0?'import':products.some(p=>Number(p.stock)>0&&!baselineIds.has(p.id))?'opening':'complete';
  const openNew=()=>{reset();setShowForm(true);};
  const openEdit=(p:InventoryProduct)=>{setEditingId(p.id);setCode(p.codigo);setDescription(p.descripcion);setProductCategory(p.categoria);setSalePrice(String(p.precioVenta));setFormError('');setShowForm(true);};
@@ -80,6 +77,8 @@ export const InventoryModuleView:React.FC<Props>=({products,costBasis,onCostBasi
    </div>
    <div className="overflow-x-auto"><table className="min-w-full text-xs"><thead><tr className="bg-slate-50 text-left"><th className="p-3"><input type="checkbox" aria-label="Seleccionar todos los productos visibles elegibles" checked={allVisibleSelected} disabled={!eligibleFiltered.length} onChange={e=>toggleVisible(e.target.checked)} /></th><th className="p-3">Código</th><th className="p-3">Producto</th><th className="p-3">Categoría</th><th className="p-3 text-right">Existencia</th><th className="p-3 text-right">Costo</th><th className="p-3 text-right">CPP</th><th className="p-3 text-right">Precio venta</th><th className="p-3">Apertura</th><th className="p-3 text-right">Acciones</th></tr></thead><tbody>{filtered.map(p=>{const opened=baselineIds.has(p.id),eligible=Number(p.stock)>0&&!opened;return <tr key={p.id} className="border-t hover:bg-slate-50"><td className="p-3"><input type="checkbox" aria-label={`Seleccionar ${p.descripcion} para existencia inicial`} checked={selectedIds.includes(p.id)} disabled={!eligible||openingBusy||p.conversionPendiente||p.costoMoneda==='USD'} onChange={e=>toggleProduct(p.id,e.target.checked)}/></td><td className="p-3 font-mono">{p.codigo||'—'}</td><td className="p-3 font-semibold">{p.descripcion}</td><td className="p-3">{p.categoria}</td><td className={`p-3 text-right font-mono ${p.stock<=0?'text-red-700':''}`}>{formatUnitsVE(p.stock)}</td><td className="p-3 text-right font-mono">{p.conversionPendiente&&p.costoMoneda==='USD'?'$ '+formatNumberVE(p.costoUsdOriginal??0):'Bs '+formatNumberVE(p.costoUnit)}</td><td className="p-3 text-right font-mono">{p.conversionPendiente?'—':formatNumberVE(p.cpp)}</td><td className="p-3 text-right font-mono">{formatNumberVE(p.precioVenta)}</td><td className="p-3">{p.conversionPendiente?<span className="text-red-700 font-semibold">USD · Convertir</span>:opened?<span className="text-emerald-700 font-semibold">Registrada</span>:Number(p.stock)>0?<span className="text-amber-700">Pendiente</span>:<span className="text-slate-400">Sin stock</span>}</td><td className="p-3 text-right whitespace-nowrap"><button type="button" onClick={()=>openEdit(p)} aria-label={`Editar ${p.descripcion}`} className="p-1.5 text-slate-600 hover:text-slate-950"><Edit3 className="w-4 h-4"/></button><button type="button" onClick={()=>{if(window.confirm('¿Eliminar '+p.descripcion+' del catálogo?'))onDeleteProduct(p.id);}} disabled={baselineIds.has(p.id)} title={baselineIds.has(p.id)?'No se puede eliminar: el producto tiene historial Kardex.':'Eliminar producto del catálogo.'} aria-label={`Eliminar ${p.descripcion}`} className="p-1.5 text-slate-600 hover:text-red-700 disabled:opacity-30 disabled:cursor-not-allowed"><Trash2 className="w-4 h-4"/></button></td></tr>})}{!filtered.length&&<tr><td colSpan={10} className="p-8 text-center text-slate-500">No hay productos que coincidan con la búsqueda.</td></tr>}</tbody></table></div>
   </section>
+  {showUsdConversion&&<UsdCostConversionModal products={pendingUsd} onClose={()=>setShowUsdConversion(false)} onConfirm={async items=>{await onConvertUsdCosts(items);setShowUsdConversion(false);}}/>}
+  {showGuide&&<InventoryGuideAssistant stage={guideStage} pendingCount={pendingUsd.length} onClose={()=>setShowGuide(false)} onImport={()=>{setShowGuide(false);setShowImport(true);}} onConvert={()=>{setShowGuide(false);openUsdConversion();}} onOpening={()=>{setShowGuide(false);document.getElementById('bulk-opening-panel')?.scrollIntoView({behavior:'smooth',block:'center'});}}/>}
   {showImport&&<InventoryImportModal products={products} onClose={()=>setShowImport(false)} onImport={(rows:ImportedInventoryRow[])=>{rows.forEach(row=>onAddProduct(row));setShowImport(false);}}/>}
  </div>;
 };
