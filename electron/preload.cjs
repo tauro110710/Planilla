@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('planillaDesktop', {
   dataBackup: () => ipcRenderer.invoke('data:backup'),
   dataFactoryReset: () => ipcRenderer.invoke('data:factory-reset'),
   inventoryBulkOpening: (payload) => ipcRenderer.invoke('inventory:bulk-opening', payload),
+  inventoryDeleteProduct: (productId) => ipcRenderer.invoke('inventory:delete-product', { productId }),
   inventoryApplyPlanillaMovement: (payload) => ipcRenderer.invoke('inventory:apply-planilla-movement', payload),
   ledgerList: () => ipcRenderer.invoke('ledger:list'),
 });
