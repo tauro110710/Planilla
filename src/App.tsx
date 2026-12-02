@@ -547,18 +547,17 @@ export default function App() {
     );
   };
 
-  const handleQuickDispatch = (item: DispatchLineRequest) => {
-    setDoc((prev) => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      rows: applyDispatchToRows(prev.rows, [item], {
-        mergeByProduct: true,
-        autoCalculateFinal: autoCalculate,
-        costBasis,
-        products,
-      }),
-    }));
-    showFeedback(`"${item.product.descripcion}" registrado en la planilla`);
+  const handleQuickDispatch = async (item: DispatchLineRequest) => {
+    if (!window.planillaDesktop) throw new Error('Backend SQLite local no disponible.');
+    const typeBySection: Record<string, 'opening'|'receipt'|'sale'|'consumption'|'withdrawal'> = {existenciaInicial:'opening',entradas:'receipt',salidas:'sale',autoconsumo:'consumption',retiros:'withdrawal'};
+    const type=typeBySection[item.section];
+    if(!type) throw new Error('Tipo de movimiento no permitido.');
+    const operationId=item.operationId||(typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():`planilla-${Date.now()}`);
+    const result=await window.planillaDesktop.inventoryApplyPlanillaMovement({operationId,productId:item.product.id,date:localDateISO(),type,quantity:item.quantity,unitCost:item.unitCost,note:type==='opening'?'Existencia inicial':type==='receipt'?'Compra':'Movimiento registrado en Planilla Oficial'});
+    if(!result.saved||result.duplicate) throw new Error(result.duplicate?'Esta operación ya fue aplicada y no se duplicó.':'No se pudo guardar el movimiento.');
+    setProducts(result.inventory);
+    setDoc(prev=>({...prev,updatedAt:new Date().toISOString(),rows:applyDispatchToRows(prev.rows,[item],{mergeByProduct:true,autoCalculateFinal:autoCalculate,costBasis,products:result.inventory})}));
+    showFeedback(`"${item.product.descripcion}" registrado en Planilla Oficial y actualizado en Inventario/Kardex`);
   };
 
   const handleExportPdf = () => {

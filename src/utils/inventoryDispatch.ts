@@ -19,6 +19,7 @@ export interface DispatchLineRequest {
   section: PlanillaSectionKey;
   quantity: number;
   unitCost: number;
+  operationId?: string;
 }
 
 export function normalizeInventoryProduct(
