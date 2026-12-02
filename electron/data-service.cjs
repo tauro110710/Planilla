@@ -4,7 +4,7 @@ const { promisify } = require('node:util');
 const { scrypt: scryptCallback, randomBytes, createHash, timingSafeEqual } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { sqlite, dbPath, dataDir, statements, transaction, integrity, checkpoint } = require('./local-db.cjs');
+const { sqlite, dbPath, dataDir, legacyPath, statements, transaction, integrity, checkpoint } = require('./local-db.cjs');
 const scrypt = promisify(scryptCallback);
 
 const SESSION_FILE = path.join(dataDir, 'session.enc');
@@ -313,6 +313,7 @@ function registerDataIpc(options = {}) {
   ipcMain.handle('data:factory-reset', (event) => {
     assertTrusted(event);
     assertSession();
+    sqlite.exec('PRAGMA secure_delete=ON');
     transaction(() => {
       sqlite.exec('DELETE FROM sessions; DELETE FROM app_users; DELETE FROM app_state; DELETE FROM planilla_documents; DELETE FROM inventory_products; DELETE FROM inventory_ledger_baselines; DELETE FROM inventory_ledger_movements; DELETE FROM inventory_operations; DELETE FROM telemetry_events;');
       sqlite.exec("DELETE FROM sqlite_sequence WHERE name IN ('app_users','telemetry_events')");
@@ -320,7 +321,11 @@ function registerDataIpc(options = {}) {
     sessionToken = null;
     loginFailures.clear();
     try { fs.unlinkSync(SESSION_FILE); } catch {}
-    try { checkpoint(); } catch (error) { console.error('[factory-reset-checkpoint]', error); }
+    try { sqlite.exec('VACUUM'); checkpoint(); } catch (error) { console.error('[factory-reset-vacuum]', error); }
+    try { sqlite.close(); } catch (error) { console.error('[factory-reset-close]', error); }
+    for (const file of [dbPath, dbPath + '-wal', dbPath + '-shm', legacyPath, legacyPath + '-wal', legacyPath + '-shm']) {
+      try { fs.unlinkSync(file); } catch (error) { if (error?.code !== 'ENOENT') console.error('[factory-reset-file]', file, error); }
+    }
     // The encrypted licensing state is intentionally outside SQLite and is preserved.
     setTimeout(() => { app.relaunch(); app.exit(0); }, 350);
     return { success: true, restarting: true, licensePreserved: true };
