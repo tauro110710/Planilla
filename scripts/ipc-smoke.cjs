@@ -125,6 +125,10 @@ async function main() {
 
   assert.equal(bulkPurchase.inventory.find(p=>p.id==='bulk-p1').costoUnit,7);
   assert.equal(bulkPurchase.inventory.find(p=>p.id==='bulk-p1').cpp,3.63,'CPP includes 12 units at 2.50 plus 4 units at 7.00');
+  const directBsBatch=bulkPurchase.inventory.find(p=>p.id==='bulk-p1').entradas.find(batch=>batch.id==='purchase-bulk-p1-purchase');
+  assert.equal(directBsBatch.costoUsdOriginal,undefined,'direct Bs purchase must not invent an original USD price');
+  assert.equal(directBsBatch.tasaAplicada,undefined,'direct Bs purchase must not store a conversion rate');
+  assert.equal(directBsBatch.fechaTasa,undefined,'direct Bs purchase must not store a conversion date');
   const bulkLedger=await call('ledger:list');
   assert.equal(bulkLedger.baselines.filter(row=>['bulk-p1','bulk-p2'].includes(row.product_id)).length,2);
   await assert.rejects(()=>call('inventory:bulk-opening',{productIds:['bulk-p1','bulk-p2'],date:yesterdayISO,costBasis:'cpp',batchId:'bulk-test-002'}),/ya tiene existencia inicial/);
