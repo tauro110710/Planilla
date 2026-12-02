@@ -104,14 +104,8 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
               CONTROL DE ENTRADAS Y SALIDAS DE INVENTARIOS.
             </h2>
             <p className="text-[12px] font-bold text-slate-950 mt-0.5">
-              177 REGLAMENTO DE LA LEY DE ISLR
+              ARTÍCULO 177 REGLAMENTO DE LA LEY DE ISLR
             </p>
-          </div>
-
-          <div className="col-span-2 text-right pt-5">
-            <span className="text-[11px] font-bold tracking-tight text-slate-950">
-              ARTÍCULO
-            </span>
           </div>
         </div>
 
@@ -191,13 +185,6 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
               <th colSpan={3} className="border border-slate-950 px-2 py-1 whitespace-nowrap">
                 INVENTARIO FINAL
               </th>
-              <th
-                rowSpan={2}
-                className="border-y border-r border-slate-300 bg-slate-50 text-[9px] font-medium text-slate-500 px-2 py-1 min-w-[54px] whitespace-nowrap"
-                title="Acciones de edición (no se exporta)"
-              >
-                —
-              </th>
             </tr>
             <tr className="bg-slate-100 text-[8.5px] font-bold text-slate-950 text-center leading-tight">
               <th className="border border-slate-950 px-1.5 py-1 whitespace-nowrap">UNID.</th>
@@ -229,7 +216,7 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
             {displayedRows.length === 0 ? (
               <tr>
                 <td
-                  colSpan={20}
+                  colSpan={19}
                   className="border border-slate-950 py-8 text-center text-xs text-slate-500"
                 >
                   No hay artículos que coincidan con el filtro aplicado.
@@ -443,8 +430,6 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
                         }
                       />
                     </td>
-
-                    <td className="border-b border-r border-slate-200 bg-slate-50" aria-label="Fila de solo lectura" />
                   </tr>
                 );
               })
@@ -501,7 +486,6 @@ export const OfficialPlanillaGrid: React.FC<OfficialPlanillaGridProps> = ({
                 <td className="border border-slate-950 px-1.5 text-right font-mono tabular-nums whitespace-nowrap">
                   {formatNumberVE(totals.inventarioFinal.costoTotal)}
                 </td>
-                <td className="border-b border-r border-slate-200 bg-slate-50" />
               </tr>
             )}
           </tbody>
