@@ -56,8 +56,9 @@ export const QuickPosDispatchBar: React.FC<Props> = ({ products, costBasis, onQu
     : section === 'entradas'
       ? (usesUsdPurchase ? convertedBs : (directBs !== null ? directBs : currentCost))
       : currentCost;
+  const parsedRateDate = new Date(purchaseRateDate + 'T00:00:00.000Z');
   const rateDateValid = /^\d{4}-\d{2}-\d{2}$/.test(purchaseRateDate) && purchaseRateDate <= todayISO() &&
-    Number.isFinite(new Date(purchaseRateDate + 'T00:00:00').getTime());
+    Number.isFinite(parsedRateDate.getTime()) && parsedRateDate.toISOString().slice(0, 10) === purchaseRateDate;
   const canSubmit = !!selected && qty > 0 && cost !== null && cost >= 0 &&
     (section === 'existenciaInicial' || hasOpening) &&
     (!usesUsdPurchase || (usdValue !== null && usdValue > 0 && rateValue !== null && rateValue > 0 && rateDateValid && convertedBs !== null)) &&
