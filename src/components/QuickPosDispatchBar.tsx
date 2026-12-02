@@ -54,7 +54,7 @@ export const QuickPosDispatchBar: React.FC<Props> = ({ products, costBasis, onQu
   const cost = section === 'existenciaInicial'
     ? (hasOpening ? currentCost : directBs)
     : section === 'entradas'
-      ? (usesUsdPurchase ? convertedBs : (directBs !== null ? directBs : currentCost))
+      ? (usesUsdPurchase ? convertedBs : (directBs !== null ? directBs : (selected?.costoUnit ?? currentCost)))
       : currentCost;
   const parsedRateDate = new Date(purchaseRateDate + 'T00:00:00.000Z');
   const rateDateValid = /^\d{4}-\d{2}-\d{2}$/.test(purchaseRateDate) && purchaseRateDate <= todayISO() &&
@@ -141,7 +141,7 @@ export const QuickPosDispatchBar: React.FC<Props> = ({ products, costBasis, onQu
         <div className="sm:col-span-3">
           {section === 'existenciaInicial' && hasOpening ? <><label className="block text-[11px] font-semibold mb-1">Costo actual (Bs)</label><div className="px-2 py-2 border rounded bg-slate-50 text-xs text-right font-mono">{formatNumberVE(currentCost)}</div></>
             : section === 'existenciaInicial' ? <><label className="block text-[11px] font-semibold mb-1">Precio de costo inicial (Bs)</label><input value={purchaseCost} onChange={e => { setPurchaseCost(e.target.value); setOperationId(''); }} inputMode="decimal" placeholder="0,00" className="w-full px-2 py-2 border rounded text-xs text-right" /></>
-              : section === 'entradas' ? <><label className="block text-[11px] font-semibold mb-1">Costo actual ({costBasis === 'cpp' ? 'CPP' : 'Precio de costo'})</label><div className="px-2 py-2 border rounded bg-slate-50 text-xs text-right font-mono">{selected ? formatNumberVE(currentCost) : '—'}</div></>
+              : section === 'entradas' ? <><label className="block text-[11px] font-semibold mb-1">Precio de costo actual (Bs)</label><div className="px-2 py-2 border rounded bg-slate-50 text-xs text-right font-mono">{selected ? formatNumberVE(selected.costoUnit) : '—'}</div></>
                 : <><label className="block text-[11px] font-semibold mb-1">Costo actual ({costBasis === 'cpp' ? 'CPP' : 'Precio de costo'})</label><div className="px-2 py-2 border rounded bg-slate-50 text-xs text-right font-mono">{selected ? formatNumberVE(currentCost) : '—'}</div></>}
         </div>
       </div>
@@ -154,11 +154,11 @@ export const QuickPosDispatchBar: React.FC<Props> = ({ products, costBasis, onQu
             <div><label className="block text-[11px] font-semibold mb-1">Tasa aplicada a la compra (Bs/USD)</label><input value={purchaseRate} onChange={e => { setPurchaseRate(e.target.value); setOperationId(''); }} inputMode="decimal" placeholder="Ej. 875,00" className="w-full px-2 py-2 border rounded text-xs text-right bg-white" /></div>
             <div><label className="block text-[11px] font-semibold mb-1">Fecha de la tasa aplicada</label><input type="date" max={todayISO()} value={purchaseRateDate} onChange={e => { setPurchaseRateDate(e.target.value); setOperationId(''); }} className="w-full px-2 py-2 border rounded text-xs bg-white" /></div>
             <div className="sm:col-span-3"><label className="block text-[11px] font-semibold mb-1">Nuevo precio en Bs (convertido automáticamente)</label><div className="px-3 py-2 border rounded bg-white text-right font-mono text-sm font-semibold">{convertedBs === null ? 'Completa precio USD y tasa' : 'Bs ' + formatNumberVE(convertedBs)}</div><p className="mt-1 text-[10px] text-slate-600">Cálculo: precio USD × tasa aplicada. Esta cantidad en Bs se registra en la planilla y el Kardex junto con los datos originales de conversión.</p></div>
-          </> : <div><label className="block text-[11px] font-semibold mb-1">Nuevo precio de compra en Bs (opcional)</label><input value={purchaseCost} onChange={e => { setPurchaseCost(e.target.value); setOperationId(''); }} inputMode="decimal" placeholder={'Vacío = conservar ' + formatNumberVE(currentCost)} className="w-full px-2 py-2 border rounded text-xs text-right bg-white" /></div>}
+          </> : <div><label className="block text-[11px] font-semibold mb-1">Nuevo precio de compra en Bs (opcional)</label><input value={purchaseCost} onChange={e => { setPurchaseCost(e.target.value); setOperationId(''); }} inputMode="decimal" placeholder={'Vacío = conservar ' + formatNumberVE(selected.costoUnit)} className="w-full px-2 py-2 border rounded text-xs text-right bg-white" /></div>}
         </div>
       </div>}
 
-      {selected && <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600"><span>Producto: <b>{selected.descripcion}</b></span><span>Stock disponible: <b className={selected.stock <= 0 ? 'text-red-700' : 'text-slate-900'}>{formatUnitsVE(selected.stock)}</b></span>{section === 'entradas' && <span>Costo actual: <b>{formatNumberVE(currentCost)} Bs</b></span>}</div>}
+      {selected && <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600"><span>Producto: <b>{selected.descripcion}</b></span><span>Stock disponible: <b className={selected.stock <= 0 ? 'text-red-700' : 'text-slate-900'}>{formatUnitsVE(selected.stock)}</b></span>{section === 'entradas' && <span>Precio de costo actual: <b>{formatNumberVE(selected.costoUnit)} Bs</b></span>}</div>}
       {selected && section !== 'existenciaInicial' && !hasOpening && <p className="text-xs text-amber-700">Registra primero la existencia inicial para habilitar compras y salidas.</p>}
       {section === 'existenciaInicial' && selected && hasOpening && <p className="text-xs text-slate-600">Apertura ya registrada. Costo actual: <b>{formatNumberVE(currentCost)}</b>. Las compras posteriores permiten actualizarlo.</p>}
       {outgoing(section) && selected && qty > selected.stock && <p className="text-xs text-red-700">Stock insuficiente: solo hay {formatUnitsVE(selected.stock)} unidades.</p>}
