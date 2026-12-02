@@ -25,7 +25,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupError, setBackupError] = useState<string | null>(null);
   const [integrityBusy, setIntegrityBusy] = useState(false);
-  const [integrityResult, setIntegrityResult] = useState<{ok: boolean; message: string; checkedAt?: string} | null>(null);\n  const [showFactoryReset, setShowFactoryReset] = useState(false);\n  const [factoryResetConfirmed, setFactoryResetConfirmed] = useState(false);\n  const [factoryResetBusy, setFactoryResetBusy] = useState(false);\n  const [factoryResetError, setFactoryResetError] = useState<string | null>(null);\n\n  const executeFactoryReset = async () => {\n    if (!factoryResetConfirmed || factoryResetBusy) return;\n    setFactoryResetBusy(true);\n    setFactoryResetError(null);\n    try {\n      const result = await window.planillaDesktop?.dataFactoryReset();\n      if (!result?.success || !result.restarting) throw new Error('SQLite no confirmó el reinicio de fábrica.');\n    } catch (error) {\n      setFactoryResetBusy(false);\n      setFactoryResetError(error instanceof Error ? error.message : 'No se pudo ejecutar el Reset de Fábrica.');\n    }\n  };
+  const [integrityResult, setIntegrityResult] = useState<{ok: boolean; message: string; checkedAt?: string} | null>(null);
+  const [showFactoryReset, setShowFactoryReset] = useState(false);
+  const [factoryResetConfirmed, setFactoryResetConfirmed] = useState(false);
+  const [factoryResetBusy, setFactoryResetBusy] = useState(false);
+  const [factoryResetError, setFactoryResetError] = useState<string | null>(null);
+
+  const executeFactoryReset = async () => {
+    if (!factoryResetConfirmed || factoryResetBusy) return;
+    setFactoryResetBusy(true);
+    setFactoryResetError(null);
+    try {
+      const result = await window.planillaDesktop?.dataFactoryReset();
+      if (!result?.success || !result.restarting) throw new Error('SQLite no confirmó el reinicio de fábrica.');
+    } catch (error) {
+      setFactoryResetBusy(false);
+      setFactoryResetError(error instanceof Error ? error.message : 'No se pudo ejecutar el Reset de Fábrica.');
+    }
+  };
 
   useEffect(() => {
     setEmpresa(settings.empresa);
