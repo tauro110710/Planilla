@@ -35,6 +35,7 @@ export const MonthlyReportView:React.FC<Props>=({savedDocs})=>{
    map.set(key,prev);
   }));
   const aliases=new Map<string,string>();
+  const ledgerOnlyKeys=new Set<string>();
   for(const [key,row] of map){
    if(row.codigo.trim())aliases.set('code:'+row.codigo.trim().toLocaleLowerCase('es'),key);
   }
@@ -59,9 +60,10 @@ export const MonthlyReportView:React.FC<Props>=({savedDocs})=>{
    const sumValue=(type:string)=>current.filter(item=>item.movement_type===type).reduce((sum,item)=>sum+item.quantity*item.unit_cost,0);
    const row:Aggregate={codigo:ledgerRow.product_code,descripcion:ledgerRow.product_description,inicial:ledgerRow.opening,entradas:ledgerRow.receipt,entradasValor:sumValue('receipt'),salidas:ledgerRow.sale,salidasValor:sumValue('sale'),autoconsumo:ledgerRow.consumption,autoconsumoValor:sumValue('consumption'),retiros:ledgerRow.withdrawal,retirosValor:sumValue('withdrawal'),final:ledgerRow.closing,finalValor:ledgerRow.closing*closingUnit,recordedFinal:ledgerRow.closing,firstDate:baseline.start_date,lastDate:bounds.end};
    map.set(productKey,row);
+   ledgerOnlyKeys.add(productKey);
    if(codeKey)aliases.set(codeKey,productKey);
   });
-  return [...map.values()].map(r=>r.final===r.recordedFinal?r:{...r,final:calculateMonthlyClosingInventory(r.inicial,r.entradas,r.salidas,r.autoconsumo,r.retiros)}).sort((a,b)=>a.descripcion.localeCompare(b.descripcion));
+  return [...map.entries()].map(([key,r])=>ledgerOnlyKeys.has(key)?r:{...r,final:calculateMonthlyClosingInventory(r.inicial,r.entradas,r.salidas,r.autoconsumo,r.retiros)}).sort((a,b)=>a.descripcion.localeCompare(b.descripcion));
  },[docs,ledgerRows,ledger,month]);
  const ledgerRows=useMemo(()=>ledger.baselines.map(b=>calculateInventoryLedgerMonth(b,ledger.movements,month)).filter((r):r is LedgerMonthRow=>r!==null).sort((a,b)=>a.product_description.localeCompare(b.product_description)),[ledger,month]);
  const company=docs[0]?.header.empresa||'';
