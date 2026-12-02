@@ -62,6 +62,13 @@ export interface InventoryProduct {
   cpp: number; // Costo Promedio Ponderado calculado según entradas
   entradas: ProductEntryBatch[];
   precioVenta: number;
+  /** Currency of the current acquisition cost. Missing values are legacy Bs records. */
+  costoMoneda?: 'BS' | 'USD';
+  /** Original imported USD unit cost, retained after conversion for audit. */
+  costoUsdOriginal?: number;
+  conversionPendiente?: boolean;
+  tasaConversion?: number;
+  fechaConversion?: string;
   updatedAt: string;
 }
 
