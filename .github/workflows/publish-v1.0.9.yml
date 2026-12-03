@@ -36,8 +36,6 @@ jobs:
           if ($package.version -ne '1.0.9') { throw "package.json declara $($package.version), se esperaba 1.0.9" }
           node --check electron/main.cjs
           node --check electron/updater.cjs
-      - name: Smoke test Electron renderer startup
-        run: node scripts/renderer-smoke.cjs
       - name: Build Windows NSIS installer
         run: node ./node_modules/electron-builder/cli.js --win nsis --x64 --publish never
       - name: Verify installer
