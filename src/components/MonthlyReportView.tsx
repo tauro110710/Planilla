@@ -107,6 +107,23 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
       .sort((a, b) => toISO(a.header.periodoDesde || '').localeCompare(toISO(b.header.periodoDesde || '')));
   }, [savedDocs, month]);
 
+  const priorClosings = useMemo(() => {
+    const year = Number(month.slice(0, 4));
+    const monthNumber = Number(month.slice(5, 7));
+    const previousMonth = new Date(year, monthNumber - 2, 1).toISOString().slice(0, 7);
+    const candidates = savedDocs
+      .map((doc) => ({ doc, end: toISO(doc.header.periodoHasta || doc.header.periodoDesde) }))
+      .filter((item) => item.end && item.end.slice(0, 7) === previousMonth)
+      .sort((a, b) => a.end.localeCompare(b.end));
+    const result = new Map<string, { units: number; unitCost: number }>();
+    candidates.forEach(({ doc }) => doc.rows.filter(rowHasData).forEach((row) => {
+      const key = row.codigo.trim().toLocaleLowerCase('es') || row.descripcion.trim().toLocaleLowerCase('es');
+      if (!key || row.inventarioFinal.unid === null) return;
+      result.set(key, { units: asNumber(row.inventarioFinal.unid), unitCost: unitCostOf(row.inventarioFinal) ?? 0 });
+    }));
+    return result;
+  }, [savedDocs, month]);
+
   const ledgerRows = useMemo(
     () => ledger.baselines
       .map((baseline) => calculateInventoryLedgerMonth(baseline, ledger.movements, month))
@@ -125,8 +142,9 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
       if (!aggregate) {
         aggregate = emptyAggregate(row.codigo, row.descripcion, doc.header.periodoDesde || '', doc.header.periodoHasta || doc.header.periodoDesde || '');
         aggregate.productId = row.productId;
-        aggregate.inicial = asNumber(row.existenciaInicial.unid);
-        aggregate.initialUnitCost = unitCostOf(row.existenciaInicial) ?? 0;
+        const priorClose = priorClosings.get(key);
+        aggregate.inicial = priorClose ? priorClose.units : asNumber(row.existenciaInicial.unid);
+        aggregate.initialUnitCost = priorClose ? priorClose.unitCost : (unitCostOf(row.existenciaInicial) ?? 0);
         aggregate.referenceUnitCost = aggregate.initialUnitCost;
       }
       const receiptUnits = Math.max(0, asNumber(row.entradas.unid));
@@ -212,6 +230,15 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
       if (map.has(productKey) || (codeKey && aliases.has(codeKey))) return;
       const aggregate = emptyAggregate(product.codigo, product.descripcion, monthBounds(month).start, monthBounds(month).end);
       aggregate.productId = product.id;
+      const priorKey = product.codigo.trim().toLocaleLowerCase('es') || product.descripcion.trim().toLocaleLowerCase('es');
+      const priorClose = priorClosings.get(priorKey);
+      if (priorClose) {
+        aggregate.inicial = priorClose.units;
+        aggregate.initialUnitCost = priorClose.unitCost;
+        aggregate.referenceUnitCost = priorClose.unitCost;
+        aggregate.final = priorClose.units;
+        aggregate.recordedFinal = priorClose.units;
+      }
       map.set(productKey, aggregate);
       if (codeKey) aliases.set(codeKey, productKey);
     });
@@ -258,7 +285,7 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
         usedReferenceFallback: valuation.usedReferenceFallback,
       };
     }).sort((a, b) => a.descripcion.localeCompare(b.descripcion));
-  }, [docs, ledgerRows, ledger, month, products, costBasis]);
+  }, [docs, ledgerRows, ledger, month, products, costBasis, priorClosings]);
 
   const company = docs[0]?.header.empresa || '';
   const discrepancyRows = displayRows.filter((row) => !row.ledgerOnly && Math.abs(row.final - row.recordedFinal) > 0.01);
