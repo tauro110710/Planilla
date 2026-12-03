@@ -195,7 +195,7 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
       aggregate.entradasValor = current
         .filter((item) => item.movement_type === 'receipt')
         .reduce((sum, item) => sum + item.quantity * item.unit_cost, 0);
-      const latestReceipt = current.filter((item) => item.movement_type === 'receipt').at(-1);
+      const latestReceipt = current.filter((item) => item.movement_type === 'receipt' || item.movement_type === 'adjustment_in').at(-1);
       if (latestReceipt) aggregate.referenceUnitCost = latestReceipt.unit_cost;
       aggregate.final = ledgerRow.closing;
       aggregate.recordedFinal = ledgerRow.closing;
@@ -208,7 +208,8 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
         !product.conversionPendiente &&
         product.costoMoneda !== 'USD' &&
         ((aggregate.productId && product.id === aggregate.productId) ||
-          (aggregate.codigo.trim() && product.codigo.trim().toLocaleLowerCase('es') === aggregate.codigo.trim().toLocaleLowerCase('es'))),
+          (aggregate.codigo.trim() && product.codigo.trim().toLocaleLowerCase('es') === aggregate.codigo.trim().toLocaleLowerCase('es')) ||
+          (!aggregate.codigo.trim() && !product.codigo.trim() && product.descripcion.trim().toLocaleLowerCase('es') === aggregate.descripcion.trim().toLocaleLowerCase('es'))),
       );
       const referenceUnitCost = validCost(linkedProduct?.costoUnit) ?? aggregate.referenceUnitCost ?? aggregate.initialUnitCost;
       const finalUnits = aggregate.ledgerOnly
