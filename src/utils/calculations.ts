@@ -483,3 +483,60 @@ export function getTripleMismatch(col: TripleColumn): boolean {
   const expected = round2(product);
   return Math.abs(expected - col.costoTotal) > 0.05;
 }
+
+export interface MonthlyCostValuationInput {
+  openingUnits: number;
+  openingUnitCost: number;
+  receiptUnits: number;
+  receiptValue: number;
+  closingUnits: number;
+  outgoingUnits: number;
+  referenceUnitCost: number;
+}
+
+export interface MonthlyCostValuation {
+  unitCost: number;
+  cppUnitCost: number | null;
+  initialValue: number;
+  outgoingValue: number;
+  closingValue: number;
+  usedReferenceFallback: boolean;
+}
+
+/**
+ * Values a monthly consolidated row without mutating its source documents.
+ * CPP uses opening inventory value plus the period's receipts, divided by
+ * available units. Reference-cost mode uses the supplied current reference.
+ */
+export function calculateMonthlyCostValuation(
+  input: MonthlyCostValuationInput,
+  costBasis: CostBasis
+): MonthlyCostValuation {
+  const safe = (value: number) => Number.isFinite(value) ? value : 0;
+  const openingUnits = Math.max(0, safe(input.openingUnits));
+  const receiptUnits = Math.max(0, safe(input.receiptUnits));
+  const openingUnitCost = Math.max(0, safe(input.openingUnitCost));
+  const receiptValue = Math.max(0, safe(input.receiptValue));
+  const referenceUnitCost = Math.max(0, safe(input.referenceUnitCost));
+  const availableUnits = openingUnits + receiptUnits;
+  const availableValue = round2(openingUnits * openingUnitCost + receiptValue);
+  const cppUnitCost =
+    availableUnits > 0 && Number.isFinite(availableValue)
+      ? availableValue / availableUnits
+      : null;
+  const usedReferenceFallback = costBasis === 'cpp' && cppUnitCost === null;
+  const unitCost = costBasis === 'cpp'
+    ? (cppUnitCost ?? referenceUnitCost)
+    : referenceUnitCost;
+  const initialUnitCost = costBasis === 'cpp' ? openingUnitCost : referenceUnitCost;
+
+  return {
+    unitCost,
+    cppUnitCost,
+    initialValue: round2(openingUnits * initialUnitCost),
+    outgoingValue: round2(Math.max(0, safe(input.outgoingUnits)) * unitCost),
+    closingValue: round2(safe(input.closingUnits) * unitCost),
+    usedReferenceFallback,
+  };
+}
+
