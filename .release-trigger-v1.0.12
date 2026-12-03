@@ -1,1 +1,3 @@
 Publish Planilla Art.177 V1.0.12 updater reminder fix; workflow now installs Electron runtime for smoke test.
+
+rerun publish in bash
