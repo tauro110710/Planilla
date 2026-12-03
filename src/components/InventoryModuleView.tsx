@@ -10,14 +10,15 @@ interface Props {
  products:InventoryProduct[];
  costBasis:CostBasis;
  onCostBasisChange:(basis:CostBasis)=>void;
- onAddProduct:(product:Omit<InventoryProduct,'id'|'updatedAt'|'cpp'|'entradas'>)=>void;
+ onAddProduct:(product:Omit<InventoryProduct,'id'|'updatedAt'|'cpp'|'entradas'>)=>Promise<void>;
+ onImportInventory:(rows:Array<Omit<InventoryProduct,'id'|'updatedAt'|'cpp'|'entradas'>>,date:string)=>Promise<void>;
  onUpdateProduct:(id:string,patch:Partial<InventoryProduct>)=>void;
  onDeleteProduct:(id:string)=>void;
  onConvertUsdCosts:(items:Array<{productId:string;rate:number;date:string}>)=>Promise<void>;
 }
 const localISODate=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 
-export const InventoryModuleView:React.FC<Props>=({products,costBasis,onCostBasisChange,onAddProduct,onUpdateProduct,onDeleteProduct,onConvertUsdCosts})=>{
+export const InventoryModuleView:React.FC<Props>=({products,costBasis,onCostBasisChange,onAddProduct,onImportInventory,onUpdateProduct,onDeleteProduct,onConvertUsdCosts})=>{
  const [search,setSearch]=useState('');
  const [category,setCategory]=useState('Todas');
  const [showForm,setShowForm]=useState(false);
@@ -79,6 +80,6 @@ export const InventoryModuleView:React.FC<Props>=({products,costBasis,onCostBasi
   </section>
   {showUsdConversion&&<UsdCostConversionModal products={pendingUsd} onClose={()=>setShowUsdConversion(false)} onConfirm={async items=>{await onConvertUsdCosts(items);setShowUsdConversion(false);}}/>}
   {showGuide&&<InventoryGuideAssistant stage={guideStage} pendingCount={pendingUsd.length} onClose={()=>setShowGuide(false)} onImport={()=>{setShowGuide(false);setShowImport(true);}} onConvert={()=>{setShowGuide(false);openUsdConversion();}} onOpening={()=>{setShowGuide(false);document.getElementById('bulk-opening-panel')?.scrollIntoView({behavior:'smooth',block:'center'});}}/>}
-  {showImport&&<InventoryImportModal products={products} onClose={()=>setShowImport(false)} onImport={(rows:ImportedInventoryRow[])=>{rows.forEach(row=>onAddProduct(row));setShowImport(false);}}/>}
+  {showImport&&<InventoryImportModal products={products} onClose={()=>setShowImport(false)} onImport={(rows:ImportedInventoryRow[])=>{void onImportInventory(rows,openingDate).then(()=>setShowImport(false)).catch(error=>setOpeningError(error instanceof Error?error.message:'No se pudo importar el inventario.'));}}/>}
  </div>;
 };
