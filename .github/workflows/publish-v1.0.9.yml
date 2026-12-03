@@ -46,16 +46,17 @@ jobs:
           if ($installer.Length -lt 30000000) { throw "Tamaño de instalador inválido." }
           Write-Host "$($installer.Name): $($installer.Length) bytes"
       - name: Publish official GitHub Release V1.0.9
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view V1.0.9 --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            echo "V1.0.9 ya existe; se detiene para no reemplazar una publicación." >&2
+          if gh release view V1.0.9 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "V1.0.9 ya existe; se detiene para no sobrescribir una publicación." >&2
             exit 1
           fi
           gh release create V1.0.9 release/Planilla-Art177-Setup-v1.0.9.exe \
-            --repo "${GITHUB_REPOSITORY}" \
-            --target "${GITHUB_SHA}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
             --title "Planilla Art.177 V1.0.9" \
             --notes "Planilla Art.177 v1.0.9. Instalador Windows x64 generado y validado por GitHub Actions." \
             --latest
