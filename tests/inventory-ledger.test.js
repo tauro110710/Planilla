@@ -17,7 +17,21 @@ describe('persistent chronological inventory ledger calculations',()=>{
   expect(january?.opening).toBe(100);expect(january?.closing).toBe(95);
   expect(february?.opening).toBe(95);expect(february?.closing).toBe(87);
  });
- test('returns no historical balance before the reconciliation date',()=>{
+ test('carries a zero-unit opening forward and accepts the first receipt as a monthly movement',()=>{
+  const zeroBaseline={...baseline,opening_quantity:0,unit_cost:0};
+  const february=calculateInventoryLedgerMonth(zeroBaseline,[movement('z1','2026-02-02','receipt',8)],'2026-02');
+  const march=calculateInventoryLedgerMonth(zeroBaseline,[movement('z1','2026-02-02','receipt',8)],'2026-03');
+  expect(february?.opening).toBe(0);expect(february?.receipt).toBe(8);expect(february?.closing).toBe(8);
+  expect(march?.opening).toBe(8);expect(march?.closing).toBe(8);
+ });
+ test('a baseline created after day one is not incorrectly reported as month opening',()=>{
+  const midMonth={...baseline,start_date:'2026-01-15',opening_quantity:12};
+  const january=calculateInventoryLedgerMonth(midMonth,[],'2026-01');
+  const february=calculateInventoryLedgerMonth(midMonth,[],'2026-02');
+  expect(january?.opening).toBe(0);expect(january?.closing).toBe(12);
+  expect(february?.opening).toBe(12);expect(february?.closing).toBe(12);
+ });
+ test('returns no historical balance before the reconciliation date',()=>
   const later={...baseline,start_date:'2026-03-15',opening_quantity:42};
   expect(calculateInventoryLedgerBalance(later,[],'2026-03-14')).toBe(0);
   expect(calculateInventoryLedgerMonth(later,[],'2026-02')).toBeNull();
