@@ -289,7 +289,7 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
   }, [docs, ledgerRows, ledger, month, products, costBasis, priorClosings]);
 
   const company = docs[0]?.header.empresa || '';
-  const discrepancyRows = displayRows.filter((row) => !row.ledgerOnly && Math.abs(row.final - row.recordedFinal) > 0.01);
+  const discrepancyRows = rows.filter((row) => !row.ledgerOnly && Math.abs(row.final - row.recordedFinal) > 0.01);
   const spanningDocs = docs.filter((doc) => {
     const start = toISO(doc.header.periodoDesde || doc.header.periodoHasta);
     const end = toISO(doc.header.periodoHasta || doc.header.periodoDesde) || start;
