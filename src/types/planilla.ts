@@ -75,6 +75,8 @@ export interface InventoryProduct {
   conversionPendiente?: boolean;
   tasaConversion?: number;
   fechaConversion?: string;
+  /** Effective opening date retained for imported USD items until their cost is converted. */
+  fechaExistenciaInicial?: string;
   updatedAt: string;
 }
 
