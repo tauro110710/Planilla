@@ -27,11 +27,11 @@ const guides: Record<ModuleKey, {title:string; intro:string; steps:string[]; war
    'Para crear una ficha, pulse Nuevo producto, complete Código, Descripción, Categoría y Precio de venta y pulse Guardar producto. El stock y el costo inicial no se cargan en esa ficha: se registran mediante EXISTENCIA INICIAL.',
    'Para importar, pulse Importar. Descargue la plantilla Excel o CSV y respete sus columnas: Codigo, Descripcion, Categoria, Cantidad, Costo y Precio. Codigo, Descripcion, Cantidad, Costo y Precio son obligatorias; Categoria puede quedar vacía.',
    'Antes de seleccionar el archivo, elija la moneda de los costos: Bolívares (Bs) o Dólares (USD). Esta selección se aplica a todos los costos del archivo. Si el costo ya está en Bs, elija Bs y no ejecute conversión USD.',
-   'Seleccione el archivo .xlsx o .csv, revise la vista previa y los errores por fila y confirme la importación solo cuando los datos sean correctos. Los códigos que ya existen o se repiten se omiten.',
-   'Cuando importe costos en USD, los artículos quedan pendientes: no pueden entrar en la planilla, en Movimiento rápido ni en EXISTENCIA INICIAL. En el aviso de pendientes pulse Convertir costos USD a Bs.',
+   'Seleccione el archivo .xlsx o .csv, revise la vista previa y los errores por fila y confirme la importación solo cuando los datos sean correctos. Los códigos que ya existen o se repiten se omiten. La Cantidad admite cero: el artículo se incorpora al catálogo y su apertura inicial queda registrada con 0 unidades, costo unitario y valor total cero.',
+   'Al confirmar una importación con costos en Bs, el sistema crea automáticamente una EXISTENCIA INICIAL en SQLite para cada artículo importado, con la cantidad, costo unitario y costo total del archivo; incluye también los artículos con stock cero. No necesita ejecutar después la carga masiva manual para esos productos. Cuando importe costos en USD, el artículo queda pendiente de conversión y su apertura no se registra hasta convertir el costo a Bs.',
    'En la ventana de conversión introduzca para CADA producto su tasa Bs/USD y la fecha de esa tasa correspondiente a la compra. Compruebe el costo resultante y pulse Confirmar conversión a Bs. El cálculo es costo USD × tasa individual; se conserva el costo USD original y su referencia histórica.',
    'No utilice la conversión para costos que ya estaban expresados en bolívares. No vuelva a convertir un artículo ya convertido. La tasa no se presume ni se aplica automáticamente.',
-   'En Carga masiva de EXISTENCIA INICIAL seleccione los artículos con stock, sin apertura previa y con costo en Bs. Elija Precio de costo o CPP, indique Fecha de apertura y pulse Cargar en sistema como EXISTENCIA INICIAL. La apertura no se puede duplicar.',
+   'Para productos creados individualmente en Nuevo producto, use Carga masiva de EXISTENCIA INICIAL: seleccione los artículos con stock positivo, sin apertura previa y con costo en Bs. Elija Precio de costo o CPP, indique Fecha de apertura y pulse Cargar en sistema como EXISTENCIA INICIAL. La apertura no se puede duplicar. Los artículos importados por archivo ya tienen apertura automática, incluso si su cantidad es cero.',
    'Para compras futuras, use Movimiento rápido en Planilla Oficial. Puede introducir directamente el precio en Bs o el precio en USD con la tasa y fecha aplicada; el sistema conserva el valor original en USD y los datos de conversión y registra el equivalente en Bs.',
    'Use el buscador y el filtro de categoría para localizar artículos. Elija el botón de edición para modificar la ficha; el botón de eliminar solo está habilitado cuando no existe apertura ni historial Kardex.'
   ],
@@ -65,13 +65,13 @@ const guides: Record<ModuleKey, {title:string; intro:string; steps:string[]; war
   title:'Reporte Mensual · Instrucciones de uso',
   intro:'Genere una vista consolidada del movimiento de inventario y del Kardex correspondiente a un mes.',
   steps:[
-   'Seleccione el mes en el campo Mes. El reporte incluye planillas guardadas cuyo período se cruza con el mes elegido.',
+   'Seleccione el mes en el campo Mes. El reporte incluye planillas guardadas cuyo período se cruza con el mes elegido y movimientos Kardex fechados dentro del mes.',
    'Revise Documentos encontrados y Artículos consolidados para comprobar el alcance del informe.',
-   'En el consolidado principal consulte existencia inicial, entradas, salidas, autoconsumo, retiros, inventario final y sus valores.',
+   'En el consolidado principal consulte existencia inicial, entradas, salidas, autoconsumo, retiros, inventario final y sus valores. Use el selector de artículos para mostrar: Con movimientos (solo artículos con operaciones), Con existencia (existencia inicial o final mayor que cero) o Todos los artículos del catálogo, incluidos los que no tuvieron movimiento ni saldo.',
    'Lea las alertas de Reconciliación pendiente: indican productos cuyo inventario final registrado difiere del saldo calculado. El reporte muestra el saldo calculado y requiere revisar los documentos de origen.',
    'Si aparece la alerta Períodos que atraviesan meses, tenga presente que esos documentos se incluyen por solapamiento y que sus movimientos no se prorratean por día.',
-   'En Kardex cronológico consulte apertura mensual, entradas, ventas/salidas, autoconsumo, retiros, ajustes y cierre calculado. El cierre de un mes pasa como apertura del siguiente.',
-   'Pulse Exportar Excel para generar un libro con las hojas Consolidado mensual y Kardex mensual. Pulse Exportar PDF para generar el reporte y, cuando existan movimientos Kardex, una página adicional con el resumen cronológico.'
+   'En Kardex cronológico consulte apertura mensual, entradas, ventas/salidas, autoconsumo, retiros, ajustes y cierre calculado. El cierre de un mes pasa como apertura del siguiente: al consultar el mes siguiente, el saldo final anterior se toma como existencia inicial, con su costo, siempre que exista un cierre documentado para el mes previo.',
+   'Pulse Exportar Excel para generar un libro con las hojas Consolidado mensual y Kardex mensual. Pulse Exportar PDF para generar el reporte y, cuando existan movimientos Kardex, una página adicional con el resumen cronológico. Tanto Excel como PDF respetan el filtro de artículos activo en pantalla; seleccione el filtro antes de exportar.'
   ],
   warning:'El reporte utiliza planillas guardadas y movimientos registrados en SQLite. Guarde los períodos correspondientes antes de generar el reporte.'
  },
