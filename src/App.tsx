@@ -1029,7 +1029,7 @@ export default function App() {
           />
         )}
 
-        {activeView === 'monthly' && <MonthlyReportView savedDocs={savedDocs} />}
+        {activeView === 'monthly' && <MonthlyReportView savedDocs={savedDocs} products={products} />}
 
         {activeView === 'settings' && (
           <>
