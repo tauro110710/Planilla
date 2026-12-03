@@ -79,7 +79,7 @@ function createLicensing(options = {}) {
       state = loaded;
       // Telemetry adoption events remain enabled for all existing installs after upgrade.
       if (state.telemetryEnabled !== true) state.telemetryEnabled = true;
-      if (typeof state.firstLaunchTelemetrySent !== 'boolean') state.firstLaunchTelemetrySent = true;
+      if (typeof state.firstLaunchTelemetrySent !== 'boolean') state.firstLaunchTelemetrySent = false;
       persist();
       return { created: false };
     }
