@@ -74,3 +74,59 @@ describe('numeric parsing', () => {
     expect(parseFlexibleNumber('abc')).toBeNull();
   });
 });
+
+describe('monthly report valuation criteria', () => {
+  test('calculates CPP from opening inventory and weighted receipts', async () => {
+    const { calculateMonthlyCostValuation } = await import('../src/utils/calculations');
+    const result = calculateMonthlyCostValuation({
+      openingUnits: 100,
+      openingUnitCost: 10,
+      receiptUnits: 50,
+      receiptValue: 1000,
+      closingUnits: 90,
+      outgoingUnits: 60,
+      referenceUnitCost: 20,
+    }, 'cpp');
+    expect(result.cppUnitCost).toBeCloseTo(13.333333, 5);
+    expect(result.initialValue).toBe(1000);
+    expect(result.outgoingValue).toBe(800);
+    expect(result.closingValue).toBe(1200);
+    expect(result.usedReferenceFallback).toBe(false);
+  });
+
+  test('reference-cost view uses the reference price without changing the CPP basis', async () => {
+    const { calculateMonthlyCostValuation } = await import('../src/utils/calculations');
+    const result = calculateMonthlyCostValuation({
+      openingUnits: 100,
+      openingUnitCost: 10,
+      receiptUnits: 50,
+      receiptValue: 1000,
+      closingUnits: 90,
+      outgoingUnits: 60,
+      referenceUnitCost: 20,
+    }, 'precio_costo');
+    expect(result.unitCost).toBe(20);
+    expect(result.initialValue).toBe(2000);
+    expect(result.outgoingValue).toBe(1200);
+    expect(result.closingValue).toBe(1800);
+    expect(result.cppUnitCost).toBeCloseTo(13.333333, 5);
+  });
+
+  test('falls back to reference cost when there is no positive available stock', async () => {
+    const { calculateMonthlyCostValuation } = await import('../src/utils/calculations');
+    const result = calculateMonthlyCostValuation({
+      openingUnits: 0,
+      openingUnitCost: 0,
+      receiptUnits: 0,
+      receiptValue: 0,
+      closingUnits: -2,
+      outgoingUnits: 3,
+      referenceUnitCost: 7.5,
+    }, 'cpp');
+    expect(result.cppUnitCost).toBeNull();
+    expect(result.unitCost).toBe(7.5);
+    expect(result.closingValue).toBe(-15);
+    expect(result.usedReferenceFallback).toBe(true);
+  });
+});
+
