@@ -13,9 +13,13 @@ export function calculateInventoryLedgerMonth(baseline:InventoryLedgerBaseline,m
  const valid=movements.filter(m=>m.product_id===baseline.product_id&&m.movement_date>=baseline.start_date);
  const prior=valid.filter(m=>m.movement_date<start);
  const current=valid.filter(m=>m.movement_date>=start&&m.movement_date<=end);
- const opening=baseline.opening_quantity+prior.reduce((sum,m)=>sum+inventoryLedgerSignedQuantity(m),0);
- const row:InventoryLedgerMonthSummary={...baseline,opening,receipt:0,sale:0,consumption:0,withdrawal:0,adjustmentIn:0,adjustmentOut:0,closing:opening,movementCount:current.length};
+ const baselineBeforeOrAtMonthStart=baseline.start_date<=start;
+ const opening=baselineBeforeOrAtMonthStart
+  ? baseline.opening_quantity+prior.reduce((sum,m)=>sum+inventoryLedgerSignedQuantity(m),0)
+  : 0;
+ const baselineIntroducedDuringMonth=baseline.start_date>start&&baseline.start_date<=end?baseline.opening_quantity:0;
+ const row:InventoryLedgerMonthSummary={...baseline,opening,receipt:0,sale:0,consumption:0,withdrawal:0,adjustmentIn:0,adjustmentOut:0,closing:opening+baselineIntroducedDuringMonth,movementCount:current.length};
  current.forEach(m=>{if(m.movement_type==='receipt')row.receipt+=m.quantity;else if(m.movement_type==='sale')row.sale+=m.quantity;else if(m.movement_type==='consumption')row.consumption+=m.quantity;else if(m.movement_type==='withdrawal')row.withdrawal+=m.quantity;else if(m.movement_type==='adjustment_in')row.adjustmentIn+=m.quantity;else row.adjustmentOut+=m.quantity;});
- row.closing=opening+current.reduce((sum,m)=>sum+inventoryLedgerSignedQuantity(m),0);
+ row.closing=opening+baselineIntroducedDuringMonth+current.reduce((sum,m)=>sum+inventoryLedgerSignedQuantity(m),0);
  return row;
 }
