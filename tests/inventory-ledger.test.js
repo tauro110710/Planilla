@@ -28,8 +28,8 @@ describe('persistent chronological inventory ledger calculations',()=>{
   const midMonth={...baseline,start_date:'2026-01-15',opening_quantity:12};
   const january=calculateInventoryLedgerMonth(midMonth,[],'2026-01');
   const february=calculateInventoryLedgerMonth(midMonth,[],'2026-02');
-  expect(january?.opening).toBe(0);expect(january?.closing).toBe(12);
-  expect(february?.opening).toBe(12);expect(february?.closing).toBe(12);
+  expect(january?.opening).toBe(0);expect(january?.closing).toBe(12);expect(january?.movementCount).toBe(1);
+  expect(february?.opening).toBe(12);expect(february?.closing).toBe(12);expect(february?.movementCount).toBe(0);
  });
  test('returns no historical balance before the reconciliation date',()=>{
   const later={...baseline,start_date:'2026-03-15',opening_quantity:42};
