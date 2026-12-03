@@ -39,6 +39,7 @@ type Aggregate = {
   referenceUnitCost: number;
   adjustmentsOut: number;
   ledgerOnly: boolean;
+  movementCount: number;
   firstDate: string;
   lastDate: string;
 };
@@ -80,13 +81,14 @@ const emptyAggregate = (codigo: string, descripcion: string, firstDate: string, 
   codigo, descripcion, inicial: 0, initialUnitCost: 0, entradas: 0, entradasValor: 0,
   cppReceiptUnits: 0, cppReceiptValue: 0, salidas: 0, autoconsumo: 0, retiros: 0,
   final: 0, recordedFinal: 0, referenceUnitCost: 0, adjustmentsOut: 0,
-  ledgerOnly: false, firstDate, lastDate,
+  ledgerOnly: false, movementCount: 0, firstDate, lastDate,
 });
 
 export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
   const [ledger, setLedger] = useState<LedgerSnapshot>({ baselines: [], movements: [] });
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
   const [costBasis, setCostBasis] = useState<CostBasis>('cpp');
+  const [articleFilter, setArticleFilter] = useState<'movements' | 'stock' | 'all'>('movements');
 
   useEffect(() => {
     window.planillaDesktop?.ledgerList()
@@ -136,6 +138,7 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
       aggregate.salidas += asNumber(row.salidas.unid);
       aggregate.autoconsumo += asNumber(row.autoconsumo.unid);
       aggregate.retiros += asNumber(row.retiros.unid);
+      if ([row.entradas.unid, row.salidas.unid, row.autoconsumo.unid, row.retiros.unid].some((value) => Math.abs(asNumber(value)) > 0)) aggregate.movementCount += 1;
       const receiptUnitCost = unitCostOf(row.entradas);
       if (receiptUnitCost !== null) aggregate.referenceUnitCost = receiptUnitCost;
       aggregate.recordedFinal = asNumber(row.inventarioFinal.unid);
@@ -150,7 +153,6 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
     }
 
     ledgerRows.forEach((ledgerRow) => {
-      if (ledgerRow.movementCount === 0) return;
       const productKey = 'product:' + ledgerRow.product_id;
       const codeKey = ledgerRow.product_code.trim()
         ? 'code:' + ledgerRow.product_code.trim().toLocaleLowerCase('es')
@@ -180,6 +182,7 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
       );
       aggregate.productId = ledgerRow.product_id;
       aggregate.ledgerOnly = true;
+      aggregate.movementCount = ledgerRow.movementCount;
       aggregate.inicial = ledgerRow.opening;
       aggregate.initialUnitCost = openingUnitCost;
       aggregate.referenceUnitCost = openingUnitCost;
@@ -199,6 +202,16 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
       if (latestReceipt) aggregate.referenceUnitCost = latestReceipt.unit_cost;
       aggregate.final = ledgerRow.closing;
       aggregate.recordedFinal = ledgerRow.closing;
+      map.set(productKey, aggregate);
+      if (codeKey) aliases.set(codeKey, productKey);
+    });
+
+    products.forEach((product) => {
+      const productKey = 'product:' + product.id;
+      const codeKey = product.codigo.trim() ? 'code:' + product.codigo.trim().toLocaleLowerCase('es') : '';
+      if (map.has(productKey) || (codeKey && aliases.has(codeKey))) return;
+      const aggregate = emptyAggregate(product.codigo, product.descripcion, monthBounds(month).start, monthBounds(month).end);
+      aggregate.productId = product.id;
       map.set(productKey, aggregate);
       if (codeKey) aliases.set(codeKey, productKey);
     });
@@ -248,7 +261,7 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
   }, [docs, ledgerRows, ledger, month, products, costBasis]);
 
   const company = docs[0]?.header.empresa || '';
-  const discrepancyRows = rows.filter((row) => !row.ledgerOnly && Math.abs(row.final - row.recordedFinal) > 0.01);
+  const discrepancyRows = displayRows.filter((row) => !row.ledgerOnly && Math.abs(row.final - row.recordedFinal) > 0.01);
   const spanningDocs = docs.filter((doc) => {
     const start = toISO(doc.header.periodoDesde || doc.header.periodoHasta);
     const end = toISO(doc.header.periodoHasta || doc.header.periodoDesde) || start;
@@ -256,7 +269,8 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
   });
   const methodLabel = costBasis === 'cpp' ? 'CPP · Costo Promedio Ponderado' : 'Costo de referencia · Precio de costo';
   const methodShort = costBasis === 'cpp' ? 'CPP' : 'Costo de referencia';
-  const fallbackRows = rows.filter((row) => row.usedReferenceFallback);
+  const displayRows = rows.filter((row) => articleFilter === 'all' || (articleFilter === 'stock' ? row.inicial > 0 || row.final > 0 : row.movementCount > 0 || Math.abs(row.entradas) > 0 || Math.abs(row.salidas) > 0 || Math.abs(row.autoconsumo) > 0 || Math.abs(row.retiros) > 0 || Math.abs(row.adjustmentsOut) > 0));
+  const fallbackRows = displayRows.filter((row) => row.usedReferenceFallback);
   const fmt = (value: number) => formatNumberVE(value);
 
   const exportXlsx = async () => {
@@ -274,7 +288,7 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
       'Autoconsumo (unid)', 'Retiros (unid)', 'Inv. Final (unid)', 'Val. Inicial',
       'Val. Entradas', 'Val. Salidas', 'Val. Autoconsumo', 'Val. Retiros', 'Val. Final',
     ]);
-    rows.forEach((row) => sheet.addRow([
+    displayRows.forEach((row) => sheet.addRow([
       row.codigo, row.descripcion, row.inicial, row.entradas, row.salidas, row.autoconsumo,
       row.retiros, row.final, row.initialValue, row.entradasValor, row.salidasValor,
       row.autoconsumoValor, row.retirosValor, row.finalValor,
@@ -324,7 +338,7 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
         'Retiros', 'Inv. Final', 'Val. Inicial', 'Val. Entradas', 'Val. Salidas',
         'Val. Autocons.', 'Val. Retiros', 'Val. Final',
       ]],
-      body: rows.map((row) => [
+      body: displayRows.map((row) => [
         row.codigo, row.descripcion, formatUnitsVE(row.inicial), formatUnitsVE(row.entradas),
         formatUnitsVE(row.salidas), formatUnitsVE(row.autoconsumo), formatUnitsVE(row.retiros),
         formatUnitsVE(row.final), fmt(row.initialValue), fmt(row.entradasValor), fmt(row.salidasValor),
@@ -362,7 +376,16 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
           <h1 className="text-lg font-bold text-[#12304a]">Reporte Mensual Consolidado</h1>
           <p className="text-sm text-slate-600">Combina las planillas guardadas con el Kardex cronológico, sin modificar los documentos de origen.</p>
         </div>
-        <label className="text-sm font-medium">Mes <input type="month" value={month} onChange={(event) => setMonth(event.target.value)} className="ml-2 border rounded p-2" /></label>
+        <div className="flex flex-wrap gap-2 items-end">
+          <label className="text-sm font-medium">Mes <input type="month" value={month} onChange={(event) => setMonth(event.target.value)} className="ml-2 border rounded p-2" /></label>
+          <label className="text-sm font-medium">Mostrar artículos
+            <select value={articleFilter} onChange={(event) => setArticleFilter(event.target.value as 'movements' | 'stock' | 'all')} className="ml-2 border rounded p-2 text-sm">
+              <option value="movements">Solo artículos con movimientos en el mes</option>
+              <option value="stock">Existencia inicial o final mayor a cero</option>
+              <option value="all">Todos los artículos del catálogo</option>
+            </select>
+          </label>
+        </div>
       </div>
 
       <section className="flex flex-wrap items-center gap-3 border rounded-md p-3 bg-slate-50">
@@ -383,11 +406,11 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
       <p className="text-xs text-slate-600">Para el cierre contable o fiscal, mantenga el método uniforme acordado por el negocio con su contador. CPP se muestra como criterio predeterminado; la vista de costo de referencia es comparativa y no sustituye el método de valoración adoptado.</p>
 
       <div className="flex flex-wrap gap-2">
-        <button disabled={!docs.length && !ledgerRows.length} onClick={() => void exportXlsx()} className="inline-flex gap-2 items-center px-3 py-2 rounded-md text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white transition-colors disabled:opacity-40"><FileSpreadsheet size={16} /> Exportar Excel · {methodShort}</button>
+        <button disabled={!displayRows.length} onClick={() => void exportXlsx()} className="inline-flex gap-2 items-center px-3 py-2 rounded-md text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white transition-colors disabled:opacity-40"><FileSpreadsheet size={16} /> Exportar Excel · {methodShort}</button>
         <button disabled={!docs.length && !ledgerRows.length} onClick={exportPdf} className="inline-flex gap-2 items-center px-3 py-2 rounded-md text-xs font-semibold bg-[#12304a] hover:bg-[#0d2438] text-white transition-colors disabled:opacity-40"><FileText size={16} /> Exportar PDF · {methodShort}</button>
       </div>
 
-      <div className="text-sm text-slate-600">Documentos encontrados: <b>{docs.length}</b> · Artículos consolidados: <b>{rows.length}</b> (planillas + Kardex, sin duplicar)</div>
+      <div className="text-sm text-slate-600">Documentos encontrados: <b>{docs.length}</b> · Artículos mostrados: <b>{displayRows.length}</b> de <b>{rows.length}</b> del catálogo/consolidado</div>
       {fallbackRows.length > 0 && <div role="alert" className="border border-amber-300 bg-amber-50 text-amber-900 p-3 rounded text-xs"><strong>CPP sin base suficiente:</strong> {fallbackRows.length} artículo(s) no tienen unidades disponibles positivas para calcular un promedio ponderado. En esas filas se utiliza el costo de referencia como respaldo; revíselas antes de usar el consolidado como cierre.</div>}
       {discrepancyRows.length > 0 && <div role="alert" className="border border-amber-300 bg-amber-50 text-amber-900 p-3 rounded text-xs"><strong>Reconciliación pendiente:</strong> {discrepancyRows.length} producto(s) tienen un inventario final registrado distinto al calculado por movimientos. El consolidado muestra el saldo calculado (existencia inicial + entradas − salidas − autoconsumo − retiros), no el saldo final guardado. Revise los registros de origen.</div>}
       {spanningDocs.length > 0 && <div role="alert" className="border border-blue-200 bg-blue-50 text-blue-900 p-3 rounded text-xs"><strong>Períodos que atraviesan meses:</strong> {spanningDocs.length} planilla(s) incluyen fechas fuera del mes seleccionado. Se muestran por solapamiento, pero sus movimientos no pueden prorratearse por día con los datos actuales.</div>}
