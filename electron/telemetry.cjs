@@ -31,10 +31,16 @@ function createTelemetry({ app, fetchImpl = global.fetch, appVersion } = {}) {
     return queue;
   }
   async function initialize() {
+    const installPath = path.join(app.getPath('userData'), 'telemetry-install-event');
     const firstPath = path.join(app.getPath('userData'), 'telemetry-first-launch');
     let first = false;
     try { fs.accessSync(firstPath); } catch { first = true; }
-    await send('install');
+    let installEventPending = false;
+    try { fs.accessSync(installPath); } catch { installEventPending = true; }
+    if (installEventPending) {
+      await send('install');
+      try { fs.writeFileSync(installPath, new Date().toISOString(), { mode: '0o600', flag: 'wx' }); } catch {}
+    }
     if (first) {
       try { fs.writeFileSync(firstPath, new Date().toISOString(), { mode: 0o600, flag: 'wx' }); } catch {}
       await send('first_launch');
