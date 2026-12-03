@@ -50,6 +50,7 @@ jobs:
           if (!$installer) { throw "Installer v1.0.12 missing." }
           if ($installer.Length -lt 30000000) { throw "Installer size invalid." }
       - name: Publish official GitHub Release
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
