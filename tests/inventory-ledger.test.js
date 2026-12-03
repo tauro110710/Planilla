@@ -31,7 +31,7 @@ describe('persistent chronological inventory ledger calculations',()=>{
   expect(january?.opening).toBe(0);expect(january?.closing).toBe(12);
   expect(february?.opening).toBe(12);expect(february?.closing).toBe(12);
  });
- test('returns no historical balance before the reconciliation date',()=>
+ test('returns no historical balance before the reconciliation date',()=>{
   const later={...baseline,start_date:'2026-03-15',opening_quantity:42};
   expect(calculateInventoryLedgerBalance(later,[],'2026-03-14')).toBe(0);
   expect(calculateInventoryLedgerMonth(later,[],'2026-02')).toBeNull();
