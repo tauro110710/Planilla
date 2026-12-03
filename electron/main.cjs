@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { startUpdateChecks } = require('./updater.cjs');
 const { createLicensing } = require('./licensing.cjs');
+const { createTelemetry } = require('./telemetry.cjs');
 
 const PRODUCT_NAME = 'Planilla Art.177';
 const devUrl = process.env.PLANILLA_DEV_URL || null;
@@ -189,6 +190,10 @@ app.whenReady().then(async () => {
   try {
     licensing = createLicensing({ app, safeStorage, shell, initialTrialStartedAt: trialStart() });
     await licensing.initialize();
+    // Lifecycle telemetry is best-effort and must never block startup or core work.
+    void createTelemetry({ app, productCode: 'PLANILLA_ART177' }).initialize().catch((error) => {
+      console.warn('[telemetry] Lifecycle event delivery deferred:', error?.message || error);
+    });
     registerDataIpc({ licensing, safeStorage, getMainWindow: () => mainWindow });
     const assertTrustedIpc = (event) => {
       if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame) {
