@@ -35,7 +35,7 @@ describe('persistent chronological inventory ledger calculations',()=>{
   const later={...baseline,start_date:'2026-03-15',opening_quantity:42};
   expect(calculateInventoryLedgerBalance(later,[],'2026-03-14')).toBe(0);
   expect(calculateInventoryLedgerMonth(later,[],'2026-02')).toBeNull();
-  expect(calculateInventoryLedgerMonth(later,[],'2026-03')?.opening).toBe(42);
+  expect(calculateInventoryLedgerMonth(later,[],'2026-03')?.opening).toBe(0);expect(calculateInventoryLedgerMonth(later,[],'2026-03')?.closing).toBe(42);
  });
  test('categorizes monthly movement quantities without mixing outgoing classes',()=>{
   const movements=[movement('1','2026-01-02','receipt',6),movement('2','2026-01-03','sale',4),movement('3','2026-01-04','consumption',2),movement('4','2026-01-05','withdrawal',1),movement('5','2026-01-06','adjustment_out',3)];
