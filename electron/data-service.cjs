@@ -319,6 +319,7 @@ function registerDataIpc(options = {}) {
     const costBasis = String(input?.costBasis || 'cpp');
     const batchId = String(input?.batchId || '').trim();
     const note = String(input?.note || 'Existencia inicial cargada en bloque').trim().slice(0, 300);
+    const allowZero = input?.allowZero === true;
     if (!productIds.length || productIds.length > 5000 || !batchId || !isValidIsoDate(date) || date > localDateString() || !['cpp','precio_costo'].includes(costBasis)) {
       throw new Error('Solicitud de existencia inicial inválida. Verifique selección, fecha y costo.');
     }
@@ -335,8 +336,8 @@ function registerDataIpc(options = {}) {
         if (product.conversionPendiente || product.costoMoneda === 'USD') throw new Error('No se puede registrar EXISTENCIA INICIAL: convierta primero el costo USD de "' + String(product.descripcion || product.codigo || productId) + '" a bolívares.');
         const quantity = Number(product.stock);
         const unitCost = Number(costBasis === 'cpp' ? product.cpp : product.costoUnit);
-        if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(unitCost) || unitCost < 0) {
-          throw new Error('"' + String(product.descripcion || product.codigo || productId) + '" debe tener existencia mayor que cero y costo válido.');
+        if (!Number.isFinite(quantity) || quantity < 0 || (!allowZero && quantity === 0) || !Number.isFinite(unitCost) || unitCost < 0) {
+          throw new Error('"' + String(product.descripcion || product.codigo || productId) + '" debe tener existencia no negativa y costo válido.');
         }
         return { product, productId, quantity, unitCost };
       });

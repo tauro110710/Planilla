@@ -384,36 +384,58 @@ export default function App() {
   };
 
   // POS Inventory Handlers
-  const handleAddProduct = (
+  const handleAddProduct = async (
     newProd: Omit<InventoryProduct, 'id' | 'updatedAt' | 'cpp' | 'entradas'>
   ) => {
-    const id =
-      typeof crypto !== 'undefined' && crypto.randomUUID
-        ? crypto.randomUUID()
-        : `prod-${Date.now()}`;
+    const id = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `prod-${Date.now()}`;
     const today = localDateISO();
-    const entradas: ProductEntryBatch[] =
-      newProd.stock > 0 && !newProd.conversionPendiente && newProd.costoMoneda !== 'USD'
-        ? [
-            {
-              id: `init-${id}`,
-              fecha: today,
-              unidades: newProd.stock,
-              costoUnitario: newProd.costoUnit,
-              nota: 'Stock inicial',
-            },
-          ]
-        : [];
+    const entradas: ProductEntryBatch[] = newProd.stock > 0 && !newProd.conversionPendiente && newProd.costoMoneda !== 'USD'
+      ? [{ id: `init-${id}`, fecha: today, unidades: newProd.stock, costoUnitario: newProd.costoUnit, nota: 'Existencia inicial' }]
+      : [];
+    const created: InventoryProduct = { ...newProd, id, entradas, cpp: computeProductCPP(entradas, newProd.costoUnit), updatedAt: new Date().toISOString() };
+    const nextProducts = [created, ...products];
+    setProducts(nextProducts);
+    await writeLocalDbState('inventory', nextProducts);
+    if (!created.conversionPendiente && created.costoMoneda !== 'USD') {
+      if (!window.planillaDesktop) throw new Error('Backend SQLite local no disponible.');
+      const result = await window.planillaDesktop.inventoryBulkOpening({
+        productIds: [id], date: today, costBasis, batchId: `product-create-${id}`, allowZero: true,
+        note: 'Existencia inicial automática al dar de alta el producto',
+      });
+      if (!result.saved) throw new Error('SQLite no confirmó la existencia inicial del producto.');
+      setDoc(result.draft);
+    }
+    showFeedback(`Producto "${created.descripcion}" registrado con Existencia Inicial de ${created.stock} unidades`);
+  };
 
-    const created: InventoryProduct = {
-      ...newProd,
-      id,
-      entradas,
-      cpp: computeProductCPP(entradas, newProd.costoUnit),
-      updatedAt: new Date().toISOString(),
-    };
-    setProducts((prev) => [created, ...prev]);
-    showFeedback(`Producto "${created.descripcion}" registrado en Inventario POS`);
+  const handleImportInventory = async (
+    importedRows: Array<Omit<InventoryProduct, 'id' | 'updatedAt' | 'cpp' | 'entradas'>>,
+    openingDate: string,
+  ) => {
+    const now = new Date().toISOString();
+    const created: InventoryProduct[] = importedRows.map((item) => {
+      const id = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `import-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const entradas: ProductEntryBatch[] = item.stock > 0 && !item.conversionPendiente && item.costoMoneda !== 'USD'
+        ? [{ id: `init-${id}`, fecha: openingDate, unidades: item.stock, costoUnitario: item.costoUnit, nota: 'Existencia inicial importada' }]
+        : [];
+      return { ...item, id, fechaExistenciaInicial: openingDate, entradas, cpp: computeProductCPP(entradas, item.costoUnit), updatedAt: now };
+    });
+    const nextProducts = [...created, ...products];
+    await writeLocalDbState('inventory', nextProducts);
+    setProducts(nextProducts);
+    const ready = created.filter((item) => !item.conversionPendiente && item.costoMoneda !== 'USD');
+    if (ready.length) {
+      if (!window.planillaDesktop) throw new Error('Backend SQLite local no disponible.');
+      const result = await window.planillaDesktop.inventoryBulkOpening({
+        productIds: ready.map((item) => item.id), date: openingDate, costBasis,
+        batchId: `inventory-import-${Date.now()}`, allowZero: true,
+        note: 'Existencia inicial registrada automáticamente desde carga masiva',
+      });
+      if (!result.saved) throw new Error('SQLite no confirmó las existencias iniciales importadas.');
+      setDoc(result.draft);
+    }
+    const pending = created.length - ready.length;
+    showFeedback(`${ready.length} producto(s) importados con Existencia Inicial, incluidos los de saldo cero.${pending ? ' ' + pending + ' artículo(s) USD quedan pendientes de conversión antes de registrar su apertura.' : ''}`);
   };
 
   const handleUpdateProduct = (id: string, patch: Partial<InventoryProduct>) => {
@@ -437,8 +459,27 @@ export default function App() {
     const result = await runLocalDbOperation(['inventory'], () => window.planillaDesktop!.inventoryConvertUsdCosts({items}));
     if (!result.saved) throw new Error('SQLite no confirmó la conversión de costos.');
     setProducts(result.inventory);
-    setDoc(prev => ({...prev,updatedAt:new Date().toISOString(),rows:syncPlanillaWithCostBasis(prev.rows,result.inventory,costBasis)}));
-    showFeedback(result.convertedCount+' costo(s) USD convertidos a bolívares. Se conservaron las tasas y fechas individuales.');
+    let latestDraft: PlanillaDocument | null = null;
+    const convertedIds = new Set(items.map(item => item.productId));
+    const pendingOpenings = result.inventory.filter(product => convertedIds.has(product.id) && product.fechaExistenciaInicial && !product.conversionPendiente);
+    const groups = new Map<string, InventoryProduct[]>();
+    pendingOpenings.forEach(product => {
+      const date = product.fechaExistenciaInicial!;
+      groups.set(date, [...(groups.get(date) || []), product]);
+    });
+    for (const [date, group] of groups) {
+      const opening = await runLocalDbOperation(['inventory', 'draft'], () => window.planillaDesktop!.inventoryBulkOpening({
+        productIds: group.map(product => product.id), date, costBasis,
+        batchId: 'usd-opening-' + date + '-' + group.map(product => product.id).join('-').slice(0, 80),
+        allowZero: true,
+        note: 'Existencia inicial importada; costo USD convertido a bolívares',
+      }));
+      if (!opening.saved) throw new Error('SQLite no confirmó la existencia inicial de los productos convertidos.');
+      latestDraft = opening.draft;
+    }
+    if (latestDraft) setDoc(latestDraft);
+    else setDoc(prev => ({...prev,updatedAt:new Date().toISOString(),rows:syncPlanillaWithCostBasis(prev.rows,result.inventory,costBasis)}));
+    showFeedback(result.convertedCount+' costo(s) USD convertidos a bolívares. Las existencias iniciales importadas también quedaron registradas con su fecha original.');
   };
 
   const handleDeleteProduct = async (id: string) => {
@@ -986,6 +1027,7 @@ export default function App() {
             costBasis={costBasis}
             onCostBasisChange={handleCostBasisChange}
             onAddProduct={handleAddProduct}
+            onImportInventory={handleImportInventory}
             onUpdateProduct={handleUpdateProduct}
             onDeleteProduct={handleDeleteProduct}
             onConvertUsdCosts={handleConvertUsdCosts}
