@@ -54,7 +54,10 @@ function createLicensing(options = {}) {
     const payload = {
       product_code: PRODUCT_CODE,
       event_type: eventType,
+      installation_id: state.installationId,
       session_id: sessionId,
+      app_version: appVersion,
+      platform: process.platform,
       source: 'planilla-art177-desktop',
       medium: process.platform,
       campaign: appVersion,
@@ -74,6 +77,10 @@ function createLicensing(options = {}) {
     const loaded = load();
     if (loaded) {
       state = loaded;
+      // Telemetry adoption events remain enabled for all existing installs after upgrade.
+      if (state.telemetryEnabled !== true) state.telemetryEnabled = true;
+      if (typeof state.firstLaunchTelemetrySent !== 'boolean') state.firstLaunchTelemetrySent = true;
+      persist();
       return { created: false };
     }
     const inheritedStart = Date.parse(options.initialTrialStartedAt || '');
@@ -88,7 +95,8 @@ function createLicensing(options = {}) {
       lastVerifiedAt: null,
       offlineDays: 7,
       licenseStatus: null,
-      telemetryEnabled: false,
+      telemetryEnabled: true,
+      firstLaunchTelemetrySent: false,
       trialExpiredEventSent: false
     };
     persist();
@@ -257,7 +265,15 @@ function createLicensing(options = {}) {
 
   async function initialize() {
     const result = ensureState();
-    if (result.created) telemetry('trial_started');
+    if (result.created) {
+      telemetry('install');
+      telemetry('trial_started');
+    }
+    if (state.firstLaunchTelemetrySent !== true) {
+      telemetry('first_launch');
+      state.firstLaunchTelemetrySent = true;
+      persist();
+    }
     telemetry('app_launch');
     return localStatus();
   }
