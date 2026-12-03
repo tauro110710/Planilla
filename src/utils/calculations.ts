@@ -513,7 +513,7 @@ export function calculateMonthlyCostValuation(
   costBasis: CostBasis
 ): MonthlyCostValuation {
   const safe = (value: number) => Number.isFinite(value) ? value : 0;
-  const openingUnits = Math.max(0, safe(input.openingUnits));
+  const openingUnits = safe(input.openingUnits);
   const receiptUnits = Math.max(0, safe(input.receiptUnits));
   const openingUnitCost = Math.max(0, safe(input.openingUnitCost));
   const receiptValue = Math.max(0, safe(input.receiptValue));
