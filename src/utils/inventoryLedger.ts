@@ -18,7 +18,8 @@ export function calculateInventoryLedgerMonth(baseline:InventoryLedgerBaseline,m
   ? baseline.opening_quantity+prior.reduce((sum,m)=>sum+inventoryLedgerSignedQuantity(m),0)
   : 0;
  const baselineIntroducedDuringMonth=baseline.start_date>start&&baseline.start_date<=end?baseline.opening_quantity:0;
- const row:InventoryLedgerMonthSummary={...baseline,opening,receipt:0,sale:0,consumption:0,withdrawal:0,adjustmentIn:0,adjustmentOut:0,closing:opening+baselineIntroducedDuringMonth,movementCount:current.length};
+ const openingRegisteredDuringMonth=baseline.start_date>=start&&baseline.start_date<=end;
+ const row:InventoryLedgerMonthSummary={...baseline,opening,receipt:0,sale:0,consumption:0,withdrawal:0,adjustmentIn:0,adjustmentOut:0,closing:opening+baselineIntroducedDuringMonth,movementCount:current.length+(openingRegisteredDuringMonth?1:0)};
  current.forEach(m=>{if(m.movement_type==='receipt')row.receipt+=m.quantity;else if(m.movement_type==='sale')row.sale+=m.quantity;else if(m.movement_type==='consumption')row.consumption+=m.quantity;else if(m.movement_type==='withdrawal')row.withdrawal+=m.quantity;else if(m.movement_type==='adjustment_in')row.adjustmentIn+=m.quantity;else row.adjustmentOut+=m.quantity;});
  row.closing=opening+baselineIntroducedDuringMonth+current.reduce((sum,m)=>sum+inventoryLedgerSignedQuantity(m),0);
  return row;
