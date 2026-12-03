@@ -418,7 +418,7 @@ export default function App() {
       const entradas: ProductEntryBatch[] = item.stock > 0 && !item.conversionPendiente && item.costoMoneda !== 'USD'
         ? [{ id: `init-${id}`, fecha: openingDate, unidades: item.stock, costoUnitario: item.costoUnit, nota: 'Existencia inicial importada' }]
         : [];
-      return { ...item, id, entradas, cpp: computeProductCPP(entradas, item.costoUnit), updatedAt: now };
+      return { ...item, id, fechaExistenciaInicial: openingDate, entradas, cpp: computeProductCPP(entradas, item.costoUnit), updatedAt: now };
     });
     const nextProducts = [...created, ...products];
     await writeLocalDbState('inventory', nextProducts);
@@ -459,8 +459,27 @@ export default function App() {
     const result = await runLocalDbOperation(['inventory'], () => window.planillaDesktop!.inventoryConvertUsdCosts({items}));
     if (!result.saved) throw new Error('SQLite no confirmó la conversión de costos.');
     setProducts(result.inventory);
-    setDoc(prev => ({...prev,updatedAt:new Date().toISOString(),rows:syncPlanillaWithCostBasis(prev.rows,result.inventory,costBasis)}));
-    showFeedback(result.convertedCount+' costo(s) USD convertidos a bolívares. Se conservaron las tasas y fechas individuales.');
+    let latestDraft: PlanillaDocument | null = null;
+    const convertedIds = new Set(items.map(item => item.productId));
+    const pendingOpenings = result.inventory.filter(product => convertedIds.has(product.id) && product.fechaExistenciaInicial && !product.conversionPendiente);
+    const groups = new Map<string, InventoryProduct[]>();
+    pendingOpenings.forEach(product => {
+      const date = product.fechaExistenciaInicial!;
+      groups.set(date, [...(groups.get(date) || []), product]);
+    });
+    for (const [date, group] of groups) {
+      const opening = await runLocalDbOperation(['inventory', 'draft'], () => window.planillaDesktop!.inventoryBulkOpening({
+        productIds: group.map(product => product.id), date, costBasis,
+        batchId: 'usd-opening-' + date + '-' + group.map(product => product.id).join('-').slice(0, 80),
+        allowZero: true,
+        note: 'Existencia inicial importada; costo USD convertido a bolívares',
+      }));
+      if (!opening.saved) throw new Error('SQLite no confirmó la existencia inicial de los productos convertidos.');
+      latestDraft = opening.draft;
+    }
+    if (latestDraft) setDoc(latestDraft);
+    else setDoc(prev => ({...prev,updatedAt:new Date().toISOString(),rows:syncPlanillaWithCostBasis(prev.rows,result.inventory,costBasis)}));
+    showFeedback(result.convertedCount+' costo(s) USD convertidos a bolívares. Las existencias iniciales importadas también quedaron registradas con su fecha original.');
   };
 
   const handleDeleteProduct = async (id: string) => {
