@@ -110,7 +110,7 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
   const priorClosings = useMemo(() => {
     const year = Number(month.slice(0, 4));
     const monthNumber = Number(month.slice(5, 7));
-    const previousMonth = new Date(year, monthNumber - 2, 1).toISOString().slice(0, 7);
+    const previousMonth = monthNumber === 1 ? String(year - 1) + '-12' : String(year) + '-' + String(monthNumber - 1).padStart(2, '0');
     const candidates = savedDocs
       .map((doc) => ({ doc, end: toISO(doc.header.periodoHasta || doc.header.periodoDesde) }))
       .filter((item) => item.end && item.end.slice(0, 7) === previousMonth)
@@ -175,8 +175,6 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
       const codeKey = ledgerRow.product_code.trim()
         ? 'code:' + ledgerRow.product_code.trim().toLocaleLowerCase('es')
         : '';
-      if (map.has(productKey) || (codeKey && aliases.has(codeKey))) return;
-
       const baseline = ledger.baselines.find((item) => item.product_id === ledgerRow.product_id);
       if (!baseline) return;
       const movements = ledger.movements.filter((item) => item.product_id === ledgerRow.product_id);
@@ -189,21 +187,24 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
         if (item.movement_type === 'receipt' || item.movement_type === 'adjustment_in') {
           weightedUnits += item.quantity;
           weightedValue += item.quantity * item.unit_cost;
+        } else {
+          const average = weightedUnits > 0 ? weightedValue / weightedUnits : baseline.unit_cost;
+          weightedUnits -= item.quantity;
+          weightedValue -= item.quantity * average;
         }
       });
       const openingUnitCost = weightedUnits > 0 ? weightedValue / weightedUnits : baseline.unit_cost;
-      const aggregate = emptyAggregate(
-        ledgerRow.product_code,
-        ledgerRow.product_description,
-        baseline.start_date,
-        bounds.end,
-      );
+      const latestReceipt = current.filter((item) => item.movement_type === 'receipt' || item.movement_type === 'adjustment_in').at(-1);
+      const existingKey = map.has(productKey) ? productKey : (codeKey ? aliases.get(codeKey) : undefined);
+      const aggregate = existingKey
+        ? map.get(existingKey)!
+        : emptyAggregate(ledgerRow.product_code, ledgerRow.product_description, baseline.start_date, bounds.end);
       aggregate.productId = ledgerRow.product_id;
-      aggregate.ledgerOnly = true;
-      aggregate.movementCount = ledgerRow.movementCount;
+      aggregate.ledgerOnly = !existingKey;
+      aggregate.movementCount = Math.max(aggregate.movementCount, ledgerRow.movementCount);
       aggregate.inicial = ledgerRow.opening;
       aggregate.initialUnitCost = openingUnitCost;
-      aggregate.referenceUnitCost = openingUnitCost;
+      aggregate.referenceUnitCost = latestReceipt?.unit_cost ?? openingUnitCost;
       aggregate.entradas = ledgerRow.receipt;
       aggregate.salidas = ledgerRow.sale;
       aggregate.autoconsumo = ledgerRow.consumption;
@@ -216,12 +217,12 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
       aggregate.entradasValor = current
         .filter((item) => item.movement_type === 'receipt')
         .reduce((sum, item) => sum + item.quantity * item.unit_cost, 0);
-      const latestReceipt = current.filter((item) => item.movement_type === 'receipt' || item.movement_type === 'adjustment_in').at(-1);
-      if (latestReceipt) aggregate.referenceUnitCost = latestReceipt.unit_cost;
       aggregate.final = ledgerRow.closing;
       aggregate.recordedFinal = ledgerRow.closing;
-      map.set(productKey, aggregate);
-      if (codeKey) aliases.set(codeKey, productKey);
+      if (!existingKey) {
+        map.set(productKey, aggregate);
+        if (codeKey) aliases.set(codeKey, productKey);
+      }
     });
 
     products.forEach((product) => {
