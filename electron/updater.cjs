@@ -15,7 +15,7 @@ const PRODUCT = 'Planilla Art.177';
 const CHECK_INTERVAL = 6 * 60 * 60 * 1000;
 const MAX_INSTALLER_BYTES = 300 * 1024 * 1024;
 const MIN_INSTALLER_BYTES = 30 * 1024 * 1024;
-let dismissedThisSession = false;
+let promptOpen = false;
 let checking = false;
 let downloadedInstaller = null;
 
@@ -78,8 +78,8 @@ async function downloadAsset(asset, target) {
   }
 }
 async function promptInstall(release) {
-  if (dismissedThisSession || !downloadedInstaller) return;
-  dismissedThisSession = true;
+  if (promptOpen || !downloadedInstaller) return;
+  promptOpen = true;
   const iconCandidate = [
     path.join(__dirname, '..', 'dist', 'planilla-icon.png'),
     path.join(__dirname, '..', 'public', 'planilla-icon.png'),
@@ -92,19 +92,19 @@ async function promptInstall(release) {
     detail: 'El instalador se descargó en segundo plano. Puedes instalarla ahora o dejarlo para más tarde. Tus datos locales SQLite se conservarán.',
     buttons: ['Instalar ahora', 'Recordar más tarde'], defaultId: 1, cancelId: 1, noLink: true
   });
+  promptOpen = false;
   if (choice.response === 0) {
     const installer = downloadedInstaller;
     const launchError = await shell.openPath(installer);
     if (launchError) {
       dialog.showErrorBox(PRODUCT, 'No se pudo abrir el instalador: ' + launchError);
-      dismissedThisSession = false;
-      return;
+        return;
     }
     app.quit();
   }
 }
 async function checkForUpdate() {
-  if (checking || dismissedThisSession || !app.isPackaged) return;
+  if (checking || promptOpen || !app.isPackaged) return;
   checking = true;
   try {
     const release = await getJson('https://api.github.com/repos/' + OWNER + '/' + REPO + '/releases/latest');
