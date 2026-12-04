@@ -12,7 +12,7 @@ const { Transform } = require('node:stream');
 const OWNER = 'tauro110710';
 const REPO = 'Planilla';
 const PRODUCT = 'Planilla Art.177';
-const CHECK_INTERVAL = 6 * 60 * 60 * 1000;
+// Poll frequently so already-running installations learn about new releases without restart.\nconst CHECK_INTERVAL = 3 * 60 * 1000;
 const MAX_INSTALLER_BYTES = 300 * 1024 * 1024;
 const MIN_INSTALLER_BYTES = 30 * 1024 * 1024;
 let promptOpen = false;
@@ -127,7 +127,7 @@ async function checkForUpdate() {
   }
 }
 function startUpdateChecks() {
-  setTimeout(() => void checkForUpdate(), 15000);
+  setTimeout(() => void checkForUpdate(), 12000);
   setInterval(() => void checkForUpdate(), CHECK_INTERVAL);
 }
 module.exports = { startUpdateChecks };
