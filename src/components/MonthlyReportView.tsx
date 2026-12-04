@@ -124,12 +124,52 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
     return result;
   }, [savedDocs, month]);
 
+  // Older purchase-entry records may exist in the product's acquisition history without a
+  // matching normalized Kardex movement (e.g. legacy "Entrada por Compra" operations).
+  // Project them into the report as receipts, while avoiding duplicate ledger-linked batches.
+  const reportLedgerMovements = useMemo<LedgerMovement[]>(() => {
+    const normalized = [...ledger.movements];
+    const knownMovementIds = new Set(normalized.map((movement) => movement.id));
+    products.forEach((product) => {
+      const baseline = ledger.baselines.find((item) => item.product_id === product.id);
+      if (!baseline || !Array.isArray(product.entradas)) return;
+      product.entradas.forEach((entry, index) => {
+        const date = toISO(entry.fecha || '');
+        const quantity = asNumber(entry.unidades);
+        const unitCost = asNumber(entry.costoUnitario);
+        const rawId = String(entry.id || '');
+        if (!date || date < baseline.start_date || quantity <= 0 || unitCost < 0 || rawId.startsWith('opening-')) return;
+        const linkedMovementId = rawId.startsWith('purchase-') ? rawId.slice('purchase-'.length) : rawId;
+        if (linkedMovementId && knownMovementIds.has(linkedMovementId)) return;
+        // If an older batch has no stable operation ID, match an existing receipt by its
+        // exact date/quantity/cost to avoid counting the same purchase twice.
+        if (!linkedMovementId && normalized.some((movement) =>
+          movement.product_id === product.id && movement.movement_type === 'receipt' &&
+          movement.movement_date === date && movement.quantity === quantity && movement.unit_cost === unitCost)) return;
+        const movementId = linkedMovementId || 'legacy-purchase-' + product.id + '-' + date + '-' + index;
+        if (knownMovementIds.has(movementId)) return;
+        normalized.push({
+          id: movementId,
+          product_id: product.id,
+          movement_date: date,
+          movement_type: 'receipt',
+          quantity,
+          unit_cost: unitCost,
+          note: entry.nota || 'Entrada por compra recuperada del historial del producto',
+          source_document: 'Historial de compras del inventario',
+        });
+        knownMovementIds.add(movementId);
+      });
+    });
+    return normalized;
+  }, [ledger, products]);
+
   const ledgerRows = useMemo(
     () => ledger.baselines
-      .map((baseline) => calculateInventoryLedgerMonth(baseline, ledger.movements, month))
+      .map((baseline) => calculateInventoryLedgerMonth(baseline, reportLedgerMovements, month))
       .filter((row): row is LedgerMonthRow => row !== null)
       .sort((a, b) => a.product_description.localeCompare(b.product_description)),
-    [ledger, month],
+    [ledger, reportLedgerMovements, month],
   );
 
   const rows = useMemo<ValuedAggregate[]>(() => {
@@ -298,6 +338,7 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
   const methodLabel = costBasis === 'cpp' ? 'CPP · Costo Promedio Ponderado' : 'Costo de referencia · Precio de costo';
   const methodShort = costBasis === 'cpp' ? 'CPP' : 'Costo de referencia';
   const displayRows = rows.filter((row) => articleFilter === 'all' || (articleFilter === 'stock' ? row.inicial > 0 || row.final > 0 : row.movementCount > 0 || Math.abs(row.entradas) > 0 || Math.abs(row.salidas) > 0 || Math.abs(row.autoconsumo) > 0 || Math.abs(row.retiros) > 0 || Math.abs(row.adjustmentsOut) > 0));
+  const displayLedgerRows = ledgerRows.filter((row) => articleFilter === 'all' || (articleFilter === 'stock' ? row.opening > 0 || row.closing > 0 : row.movementCount > 0 || row.receipt > 0 || row.sale > 0 || row.consumption > 0 || row.withdrawal > 0 || row.adjustmentIn > 0 || row.adjustmentOut > 0));
   const fallbackRows = displayRows.filter((row) => row.usedReferenceFallback);
   const fmt = (value: number) => formatNumberVE(value);
 
@@ -333,7 +374,7 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
     kardex.addRow(['Mes', month]);
     kardex.addRow([]);
     kardex.addRow(['Código', 'Artículo', 'Saldo inicial', 'Entradas', 'Ventas/Salidas', 'Autoconsumo', 'Retiros', 'Ajustes +', 'Ajustes -', 'Saldo cierre', 'Movimientos']);
-    ledgerRows.forEach((row) => kardex.addRow([
+    displayLedgerRows.forEach((row) => kardex.addRow([
       row.product_code, row.product_description, row.opening, row.receipt, row.sale,
       row.consumption, row.withdrawal, row.adjustmentIn, row.adjustmentOut, row.closing, row.movementCount,
     ]));
@@ -385,7 +426,7 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
       autoTable(pdf, {
         startY: 23,
         head: [['Código', 'Artículo', 'Saldo inicial', 'Entradas', 'Ventas', 'Autoconsumo', 'Retiros', 'Ajustes +', 'Ajustes -', 'Saldo cierre']],
-        body: ledgerRows.map((row) => [
+        body: displayLedgerRows.map((row) => [
           row.product_code, row.product_description, formatUnitsVE(row.opening), formatUnitsVE(row.receipt),
           formatUnitsVE(row.sale), formatUnitsVE(row.consumption), formatUnitsVE(row.withdrawal),
           formatUnitsVE(row.adjustmentIn), formatUnitsVE(row.adjustmentOut), formatUnitsVE(row.closing),
@@ -448,7 +489,7 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
           <thead><tr className="bg-slate-50 text-slate-700">
             {['Código', 'Descripción', 'Exist. inicial', 'Entradas', 'Salidas', 'Autoconsumo', 'Retiros', 'Inv. final', 'Val. Inicial', 'Val. Entradas', 'Val. Salidas', 'Val. Autocons.', 'Val. Retiros', 'Val. Final'].map((heading) => <th key={heading} className="border px-2 py-2 text-left">{heading}</th>)}
           </tr></thead>
-          <tbody>{rows.map((row, index) => <tr key={(row.productId || row.codigo) + '-' + index} className="hover:bg-slate-50">
+          <tbody>{displayRows.map((row, index) => <tr key={(row.productId || row.codigo) + '-' + index} className="hover:bg-slate-50">
             <td className="border px-2 py-1">{row.codigo}</td>
             <td className="border px-2 py-1">{row.descripcion}</td>
             <td className="border px-2 py-1 text-right">{formatUnitsVE(row.inicial)}</td>
@@ -476,7 +517,7 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
         <div className="overflow-x-auto">
           <table className="min-w-[900px] w-full text-xs border-collapse tabular-nums">
             <thead><tr className="bg-white text-slate-700">{['Código', 'Artículo', 'Apertura mes', 'Entradas', 'Ventas/Salidas', 'Autoconsumo', 'Retiros', 'Ajustes +', 'Ajustes −', 'Cierre calculado', 'Mov.'].map((heading) => <th key={heading} className="border px-2 py-2 text-left">{heading}</th>)}</tr></thead>
-            <tbody>{ledgerRows.map((row) => <tr key={row.product_id}>
+            <tbody>{displayLedgerRows.map((row) => <tr key={row.product_id}>
               <td className="border px-2 py-1">{row.product_code}</td><td className="border px-2 py-1">{row.product_description}</td>
               <td className="border px-2 py-1 text-right">{formatUnitsVE(row.opening)}</td><td className="border px-2 py-1 text-right">{formatUnitsVE(row.receipt)}</td>
               <td className="border px-2 py-1 text-right">{formatUnitsVE(row.sale)}</td><td className="border px-2 py-1 text-right">{formatUnitsVE(row.consumption)}</td>
@@ -485,7 +526,7 @@ export const MonthlyReportView: React.FC<Props> = ({ savedDocs, products }) => {
               <td className="border px-2 py-1 text-right">{row.movementCount}</td>
             </tr>)}</tbody>
           </table>
-          {ledgerRows.length === 0 && <p className="text-xs text-slate-500 py-3">No hay aperturas conciliadas para el Kardex.</p>}
+          {displayLedgerRows.length === 0 && <p className="text-xs text-slate-500 py-3">No hay aperturas conciliadas para el Kardex.</p>}
         </div>
       </section>
     </div>
