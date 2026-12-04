@@ -1,0 +1,61 @@
+name: Publicar Planilla Art.177 v1.0.14
+
+on:
+  push:
+    branches: [main]
+    paths: ['.release-trigger-v1.0.14']
+
+permissions:
+  contents: write
+
+jobs:
+  windows-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: bun install
+      - name: Install Electron runtime
+        run: node ./node_modules/electron/install.js
+      - name: TypeScript validation and tests
+        run: |
+          bun run lint
+          bun test
+      - name: Build frontend
+        run: bun run build
+      - name: Validate updater and version
+        shell: pwsh
+        run: |
+          node --check electron/main.cjs
+          node --check electron/updater.cjs
+          $package = Get-Content package.json -Raw | ConvertFrom-Json
+          if ($package.version -ne '1.0.14') { throw "Expected package version 1.0.14; got $($package.version)" }
+          if ($package.build.files -notcontains "electron/updater.cjs") { throw "Updater module missing from package." }
+      - name: Smoke test Electron renderer startup
+        run: node scripts/renderer-smoke.cjs
+      - name: Build Windows NSIS installer
+        run: node ./node_modules/electron-builder/cli.js --win nsis --x64 --publish never
+      - name: Verify installer
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem "release" -Filter "Planilla-Art177-Setup-v1.0.14.exe" | Select-Object -First 1
+          if (!$installer) { throw "Installer v1.0.14 missing." }
+          if ($installer.Length -lt 30000000) { throw "Installer size invalid." }
+      - name: Publish official GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view V1.0.14 --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            echo "Release V1.0.14 already exists; refusing to overwrite." >&2
+            exit 1
+          fi
+          gh release create V1.0.14 release/Planilla-Art177-Setup-v1.0.14.exe --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" --title "Planilla Art.177 V1.0.14" --generate-notes --latest
