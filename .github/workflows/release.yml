@@ -49,6 +49,7 @@ jobs:
           if ($installer.Length -lt 30000000) { throw "Installer size invalid." }
           Write-Host "Installer: $($installer.Name), $($installer.Length) bytes"
       - name: Import signing certificate from protected GitHub Secrets
+        if: ${{ secrets.SIGNING_CERT_PFX_BASE64 != '' && secrets.SIGNING_CERT_PASSWORD != '' }}
         shell: pwsh
         env:
           SIGNING_CERT_PFX_BASE64: ${{ secrets.SIGNING_CERT_PFX_BASE64 }}
@@ -71,6 +72,7 @@ jobs:
             Remove-Item $pfxPath -Force -ErrorAction SilentlyContinue
           }
       - name: Sign installer with SHA-256 and DigiCert trusted timestamp
+        if: ${{ secrets.SIGNING_CERT_PFX_BASE64 != '' && secrets.SIGNING_CERT_PASSWORD != '' }}
         shell: pwsh
         env:
           SIGNING_CERT_PFX_BASE64: ${{ secrets.SIGNING_CERT_PFX_BASE64 }}
@@ -91,6 +93,7 @@ jobs:
             Remove-Item $pfxPath -Force -ErrorAction SilentlyContinue
           }
       - name: Verify Authenticode signature and certificate chain
+        if: ${{ secrets.SIGNING_CERT_PFX_BASE64 != '' && secrets.SIGNING_CERT_PASSWORD != '' }}
         shell: pwsh
         run: |
           $installer = Get-ChildItem "release" -Filter "Planilla-Art177-Setup-v*.exe" | Select-Object -First 1
@@ -107,7 +110,7 @@ jobs:
           Write-Host "Verified signature: $($signature.SignerCertificate.Subject)"
           Write-Host "Signer thumbprint: $($signature.SignerCertificate.Thumbprint)"
           Write-Host "Signature status: $($signature.Status)"
-      - name: Publish only verified signed installer
+      - name: Publish verified signed installer or clearly marked unsigned build
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.PLANILLA_VERSION }}
@@ -115,3 +118,7 @@ jobs:
           files: |
             release/Planilla-Art177-Setup-v*.exe
           generate_release_notes: true
+          body: |
+            Planilla Art.177 v${{ env.PLANILLA_VERSION }} — instalador Windows x64.
+
+            Si los secretos de certificado de firma no están configurados en el repositorio, esta publicación se realiza sin firma digital Authenticode. Windows puede mostrar advertencias de seguridad; instala solo si confías en el origen.
