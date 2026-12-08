@@ -167,11 +167,11 @@ function registerDataIpc(options = {}) {
   ipcMain.handle('inventory:apply-planilla-movement', (event, input) => {
     assertTrusted(event); assertDataAccess();
     const id=String(input?.operationId||'').trim(), productId=String(input?.productId||'').trim();
-    const date=String(input?.date||''), type=String(input?.type||''), note=String(input?.note||'').trim();
+    const date=String(input?.date||''), type=String(input?.type||''), operationKind=String(input?.operationKind||''), note=String(input?.note||'').trim();
     const quantity=Number(input?.quantity), unitCost=Number(input?.unitCost);
     const hasUsdPurchase=input?.purchaseUsd!==undefined||input?.purchaseRate!==undefined||input?.purchaseRateDate!==undefined;
     const purchaseUsd=hasUsdPurchase?Number(input?.purchaseUsd):null, purchaseRate=hasUsdPurchase?Number(input?.purchaseRate):null, purchaseRateDate=hasUsdPurchase?String(input?.purchaseRateDate||''):'';
-    if(!id||!productId||!isValidIsoDate(date)||date>localDateString()||!['opening','receipt','sale','consumption','withdrawal'].includes(type)||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(unitCost)||unitCost<0) throw new Error('Movimiento inválido. Verifique fecha, tipo, cantidad y costo.');
+    if(!id||!productId||!isValidIsoDate(date)||date>localDateString()||!['opening','receipt','sale','consumption','withdrawal','adjustment_in','adjustment_out'].includes(type)||!operationKind||note.length<3||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(unitCost)||unitCost<0) throw new Error('Movimiento inválido. Verifique fecha, tipo, cantidad y costo.');
     if(hasUsdPurchase){
       if(type!=='receipt'||!Number.isFinite(purchaseUsd)||purchaseUsd<=0||!Number.isFinite(purchaseRate)||purchaseRate<=0||!isValidIsoDate(purchaseRateDate)||purchaseRateDate>localDateString()||purchaseRateDate!==date) throw new Error('La compra en USD requiere precio USD, tasa Bs/USD y fecha válida de aplicación coincidente con la fecha de compra.');
       const expectedBs=Math.round((purchaseUsd*purchaseRate+Number.EPSILON)*100)/100;
@@ -201,7 +201,8 @@ function registerDataIpc(options = {}) {
       } else {
         if(!baseline) throw new Error('Registre primero la existencia inicial desde Planilla Oficial.');
         if(date<baseline.start_date) throw new Error('La fecha no puede ser anterior a la existencia inicial.');
-        const outgoing=type!=='receipt';
+        const incoming=['receipt','adjustment_in'].includes(type);
+        const outgoing=!incoming;
         const stock=Number(product.stock||0);
         if(outgoing&&stock+0.00001<quantity) throw new Error('Stock insuficiente. Disponible: '+stock+'. No se permiten existencias negativas.');
         const delta=outgoing?-quantity:quantity;
@@ -243,7 +244,7 @@ function registerDataIpc(options = {}) {
           costoUnit=unitCost;
         }
         updated={...product,stock:Math.round((stock+delta+Number.EPSILON)*100)/100,costoUnit,cpp,entradas,updatedAt:new Date().toISOString()};
-        sqlite.prepare('INSERT INTO inventory_ledger_movements(id,product_id,movement_date,movement_type,quantity,unit_cost,note,source_document) VALUES(?,?,?,?,?,?,?,?)').run(id,productId,date,type,quantity,unitCost,note,'Planilla Oficial');
+        sqlite.prepare('INSERT INTO inventory_ledger_movements(id,product_id,movement_date,movement_type,quantity,unit_cost,note,source_document) VALUES(?,?,?,?,?,?,?,?)').run(id,productId,date,type,quantity,unitCost,note,operationKind);
       }
       inventory[index]=updated;
       let savedDraft=input?.draft&&typeof input.draft==='object'?JSON.parse(JSON.stringify(input.draft)):null;
@@ -258,7 +259,7 @@ function registerDataIpc(options = {}) {
       }
       statements.saveState.run('inventory',JSON.stringify(inventory));
       if(savedDraft) statements.saveState.run('draft',JSON.stringify(savedDraft));
-      sqlite.prepare('INSERT INTO inventory_operations(id,product_id,operation_type) VALUES(?,?,?)').run(id,productId,type);
+      sqlite.prepare('INSERT INTO inventory_operations(id,product_id,operation_type) VALUES(?,?,?)').run(id,productId,operationKind);
       return {saved:true,duplicate:false,inventory,draft:savedDraft};
     });
   });
