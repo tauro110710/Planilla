@@ -110,7 +110,7 @@ async function checkForUpdate() {
     const expectedName = 'Planilla-Art177-Setup-v' + version + '.exe';
     const asset = (release.assets || []).find(a => a.name === expectedName && a.browser_download_url);
     if (!asset) throw new Error('La publicación ' + release.tag_name + ' no contiene el instalador esperado: ' + expectedName);
-    if (asset.size && (asset.size < MIN_INSTALLER_BYTES || asset.size > MAX_INSTALLER_BYTES) throw new Error('Tamaño de instalador no válido: ' + asset.size + ' bytes.');
+    if (asset.size && (asset.size < MIN_INSTALLER_BYTES || asset.size > MAX_INSTALLER_BYTES)) throw new Error('Tamaño de instalador no válido: ' + asset.size + ' bytes.');
     const folder = path.join(os.tmpdir(), 'PlanillaArt177-updates');
     fs.mkdirSync(folder, { recursive: true });
     const destination = path.join(folder, expectedName);
