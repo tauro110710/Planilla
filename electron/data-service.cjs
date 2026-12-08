@@ -1,5 +1,6 @@
 'use strict';
 const { app, ipcMain, dialog } = require('electron');
+const { DatabaseSync } = require('node:sqlite');
 const { promisify } = require('node:util');
 const { scrypt: scryptCallback, randomBytes, createHash, timingSafeEqual } = require('node:crypto');
 const fs = require('node:fs');
@@ -449,6 +450,46 @@ function registerDataIpc(options = {}) {
     // The encrypted licensing state is intentionally outside SQLite and is preserved.
     setTimeout(() => { app.relaunch(); app.exit(0); }, 350);
     return { success: true, restarting: true, licensePreserved: true };
+  });
+
+  ipcMain.handle('data:restore', async (event) => {
+    assertTrusted(event);
+    assertSession();
+    const picked = await dialog.showOpenDialog({ title: 'Seleccionar respaldo de Planilla Art.177', properties: ['openFile'], filters: [{ name: 'SQLite Database', extensions: ['sqlite3','db'] }] });
+    if (picked.canceled || !picked.filePaths?.[0]) return { canceled: true };
+    const sourcePath = path.resolve(picked.filePaths[0]);
+    if (sourcePath === path.resolve(dbPath) || sourcePath === path.resolve(dbPath + '-wal') || sourcePath === path.resolve(dbPath + '-shm')) throw new Error('Seleccione un archivo de respaldo externo, no la base activa.');
+    const stagingPath = path.join(dataDir, 'restore-validation-' + randomBytes(8).toString('hex') + '.sqlite3');
+    let candidate;
+    try {
+      fs.copyFileSync(sourcePath, stagingPath);
+      candidate = new DatabaseSync(stagingPath, { readOnly: true });
+      const check = candidate.prepare('PRAGMA integrity_check').all();
+      if (!check.length || check.some(row => row.integrity_check !== 'ok')) throw new Error('El respaldo seleccionado tiene errores de integridad SQLite.');
+      const tables = new Set(candidate.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(row => row.name));
+      const required = ['app_users','app_state','planilla_documents','inventory_products','sessions','inventory_ledger_baselines','inventory_ledger_movements','inventory_operations'];
+      const missing = required.filter(name => !tables.has(name));
+      if (missing.length) throw new Error('El archivo no corresponde a una copia compatible de Planilla Art.177. Faltan tablas: ' + missing.join(', '));
+      candidate.close();
+      candidate = null;
+      const backupDir = path.join(dataDir, 'backups');
+      fs.mkdirSync(backupDir, { recursive: true });
+      const beforePath = path.join(backupDir, 'Planilla-Art177-pre-restauracion-' + new Date().toISOString().replace(/[:.]/g,'-') + '.sqlite3');
+      sqlite.exec("VACUUM INTO '" + beforePath.replace(/'/g,"''") + "'");
+      checkpoint();
+      sqlite.close();
+      fs.copyFileSync(stagingPath, dbPath);
+      for (const suffix of ['-wal','-shm']) { try { fs.unlinkSync(dbPath + suffix); } catch (error) { if (error?.code !== 'ENOENT') throw error; } }
+      try { fs.unlinkSync(SESSION_FILE); } catch {}
+      sessionToken = null;
+      setTimeout(() => { app.relaunch(); app.exit(0); }, 350);
+      return { restored: true, restarting: true, preRestoreBackup: beforePath };
+    } catch (error) {
+      try { candidate?.close(); } catch {}
+      throw error;
+    } finally {
+      try { fs.unlinkSync(stagingPath); } catch {}
+    }
   });
   ipcMain.handle('data:backup', async (event) => {
     assertTrusted(event);
