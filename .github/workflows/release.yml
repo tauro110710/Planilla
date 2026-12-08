@@ -43,7 +43,66 @@ jobs:
           if (!$installer) { throw "Installer missing." }
           if ($installer.Length -lt 30000000) { throw "Installer size invalid." }
           Write-Host "Installer: $($installer.Name), $($installer.Length) bytes"
-      - name: Publish GitHub Release
+      - name: Import signing certificate from protected GitHub Secrets
+        shell: pwsh
+        env:
+          SIGNING_CERT_PFX_BASE64: ${{ secrets.SIGNING_CERT_PFX_BASE64 }}
+          SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SIGNING_CERT_PFX_BASE64)) { throw "Missing GitHub Secret SIGNING_CERT_PFX_BASE64." }
+          if ([string]::IsNullOrWhiteSpace($env:SIGNING_CERT_PASSWORD)) { throw "Missing GitHub Secret SIGNING_CERT_PASSWORD." }
+          $pfxPath = Join-Path $env:RUNNER_TEMP "planilla-signing.pfx"
+          try {
+            $bytes = [Convert]::FromBase64String($env:SIGNING_CERT_PFX_BASE64.Trim())
+            [IO.File]::WriteAllBytes($pfxPath, $bytes)
+            $securePassword = ConvertTo-SecureString $env:SIGNING_CERT_PASSWORD -AsPlainText -Force
+            $cert = Import-PfxCertificate -FilePath $pfxPath -CertStoreLocation Cert:\CurrentUser\My -Password $securePassword
+            if (!$cert) { throw "PFX import failed." }
+            if ($cert.NotAfter -le (Get-Date)) { throw "Signing certificate has expired." }
+            if (!$cert.HasPrivateKey) { throw "Imported certificate has no private signing key." }
+            "SIGNING_CERT_THUMBPRINT=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            Write-Host "Certificate imported. Thumbprint: $($cert.Thumbprint); expiry: $($cert.NotAfter.ToString('u'))"
+          } finally {
+            Remove-Item $pfxPath -Force -ErrorAction SilentlyContinue
+          }
+      - name: Sign installer with SHA-256 and DigiCert trusted timestamp
+        shell: pwsh
+        env:
+          SIGNING_CERT_PFX_BASE64: ${{ secrets.SIGNING_CERT_PFX_BASE64 }}
+          SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
+        run: |
+          $installer = Get-ChildItem "release" -Filter "Planilla-Art177-Setup-v*.exe" | Select-Object -First 1
+          $pfxPath = Join-Path $env:RUNNER_TEMP "planilla-signing.pfx"
+          try {
+            [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:SIGNING_CERT_PFX_BASE64.Trim()))
+            $sdkRoot = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
+            $signTool = Get-ChildItem $sdkRoot -Filter signtool.exe -Recurse -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -match "\\x64\\signtool.exe$" } |
+              Sort-Object FullName -Descending | Select-Object -First 1
+            if (!$signTool) { throw "Windows SDK SignTool x64 not found on runner." }
+            & $signTool.FullName sign /v /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f $pfxPath /p $env:SIGNING_CERT_PASSWORD /d "Planilla Art.177" $installer.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Authenticode signing failed (exit $LASTEXITCODE)." }
+          } finally {
+            Remove-Item $pfxPath -Force -ErrorAction SilentlyContinue
+          }
+      - name: Verify Authenticode signature and certificate chain
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem "release" -Filter "Planilla-Art177-Setup-v*.exe" | Select-Object -First 1
+          $sdkRoot = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
+          $signTool = Get-ChildItem $sdkRoot -Filter signtool.exe -Recurse -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match "\\x64\\signtool.exe$" } |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$signTool) { throw "SignTool missing for signature verification." }
+          & $signTool.FullName verify /pa /v $installer.FullName
+          if ($LASTEXITCODE -ne 0) { throw "Installer signature verification failed; release will not be published." }
+          $signature = Get-AuthenticodeSignature $installer.FullName
+          if ($signature.Status -ne "Valid") { throw "PowerShell Authenticode status is $($signature.Status), not Valid." }
+          if (!$signature.SignerCertificate) { throw "Installer has no embedded signer certificate." }
+          Write-Host "Verified signature: $($signature.SignerCertificate.Subject)"
+          Write-Host "Signer thumbprint: $($signature.SignerCertificate.Thumbprint)"
+          Write-Host "Signature status: $($signature.Status)"
+      - name: Publish only verified signed installer
         uses: softprops/action-gh-release@v2
         with:
           files: |
