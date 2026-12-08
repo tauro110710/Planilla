@@ -617,18 +617,6 @@ export default function App() {
 
   if (!authChecked) return <div className="min-h-screen flex items-center justify-center text-sm text-slate-600">Verificando sesión local...</div>;
   if (!sessionUser) return <LoginPage onLogin={handleLogin} onSetupAdmin={handleSetupAdmin} />;
-  if (dataLoadError && sessionUser && !dataLoaded) return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-      <div className="max-w-md w-full bg-white border border-red-200 p-7 text-center space-y-4">
-        <PlanillaLogo className="h-8 w-auto mx-auto" />
-        <h1 className="text-xl font-bold text-[#12304a]">No se pudo leer la base SQLite local</h1>
-        <p className="text-sm text-slate-600">{dataLoadError}</p>
-        <p className="text-xs text-slate-500">No se abrirá la aplicación con valores iniciales ni datos de demostración.</p>
-        <button type="button" onClick={() => window.location.reload()} className="inline-flex w-full justify-center px-4 py-3 bg-[#12304a] text-white text-sm font-semibold rounded-md">Reintentar lectura</button>
-        <button type="button" onClick={handleLogout} className="text-sm text-slate-600 underline">Cerrar sesión</button>
-      </div>
-    </div>
-  );
   if (sessionUser && !licenseChecked) return <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-3 text-sm text-slate-600"><PlanillaIcon className="w-11 h-11 rounded-lg" /><span>Verificando prueba/licencia local...</span></div>;
   if (sessionUser && licenseError) return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
@@ -665,6 +653,19 @@ export default function App() {
           }
         }} className="inline-flex w-full justify-center items-center gap-2 px-4 py-3 bg-white text-slate-900 border border-slate-300 text-sm font-semibold rounded-md disabled:opacity-50"><Download className="w-4 h-4"/>{expiredBackupBusy ? 'Generando respaldo…' : 'Descargar respaldo SQLite'}</button>
         {expiredBackupError && <p role="alert" className="text-xs text-red-700">{expiredBackupError}</p>}
+        <button type="button" onClick={handleLogout} className="text-sm text-slate-600 underline">Cerrar sesión</button>
+      </div>
+    </div>
+  );
+
+  if (dataLoadError && sessionUser && !dataLoaded) return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="max-w-md w-full bg-white border border-red-200 p-7 text-center space-y-4">
+        <PlanillaLogo className="h-8 w-auto mx-auto" />
+        <h1 className="text-xl font-bold text-[#12304a]">No se pudo leer la base SQLite local</h1>
+        <p className="text-sm text-slate-600">{dataLoadError}</p>
+        <p className="text-xs text-slate-500">No se abrirá la aplicación con valores iniciales ni datos de demostración.</p>
+        <button type="button" onClick={() => window.location.reload()} className="inline-flex w-full justify-center px-4 py-3 bg-[#12304a] text-white text-sm font-semibold rounded-md">Reintentar lectura</button>
         <button type="button" onClick={handleLogout} className="text-sm text-slate-600 underline">Cerrar sesión</button>
       </div>
     </div>
