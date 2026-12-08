@@ -10,6 +10,8 @@ type Movement = { id:string; product_id:string; movement_date:string; movement_t
 type LedgerData = { baselines:Baseline[]; movements:Movement[] };
 const labels:Record<LedgerType,string>={receipt:'Compra / entrada',sale:'Venta',consumption:'Autoconsumo',withdrawal:'Retiro',adjustment_in:'Ajuste positivo',adjustment_out:'Ajuste negativo'};
 const signed=inventoryLedgerSignedQuantity;
+const operationLabels:Record<string,string>={opening:'Existencia inicial',purchase:'Compra del proveedor',return:'Devolución de mercancía',supplier_delivery:'Nota de entrega del proveedor',sale:'Venta',consumption:'Autoconsumo',donation:'Donación',collaboration:'Colaboración',withdrawal:'Retiro',shrinkage:'Merma',loss:'Pérdida',theft:'Robo',adjustment_in:'Ajuste positivo (+)',adjustment_out:'Ajuste negativo (-)'};
+const movementLabel=(movement:Movement)=>operationLabels[movement.source_document]||labels[movement.movement_type];
 
 export const InventoryLedgerView:React.FC<{products:InventoryProduct[]}> = ({products}) => {
  const [data,setData]=useState<LedgerData>({baselines:[],movements:[]});
@@ -47,7 +49,7 @@ export const InventoryLedgerView:React.FC<{products:InventoryProduct[]}> = ({pro
     <h3 className="font-bold text-sm mb-3">Movimientos del producto</h3>
     <div className="overflow-x-auto"><table className="min-w-full text-xs"><thead><tr className="bg-slate-100 text-left"><th className="p-2">Fecha</th><th className="p-2">Tipo</th><th className="p-2 text-right">Entrada</th><th className="p-2 text-right">Salida</th><th className="p-2 text-right">Costo unit.</th><th className="p-2">Documento / detalle</th></tr></thead><tbody>
      {baseline&&<tr className="border-t bg-slate-50"><td className="p-2 whitespace-nowrap">{baseline.start_date}</td><td className="p-2 font-semibold">Existencia inicial</td><td className="p-2 text-right">{formatUnitsVE(baseline.opening_quantity)}</td><td className="p-2 text-right">—</td><td className="p-2 text-right">{formatNumberVE(baseline.unit_cost)}</td><td className="p-2">{baseline.note||'Apertura'}</td></tr>}
-     {movements.map(m=><tr key={m.id} className="border-t"><td className="p-2 whitespace-nowrap">{m.movement_date}</td><td className="p-2">{labels[m.movement_type]}</td><td className="p-2 text-right">{signed(m)>0?formatUnitsVE(m.quantity):'—'}</td><td className="p-2 text-right">{signed(m)<0?formatUnitsVE(m.quantity):'—'}</td><td className="p-2 text-right">{formatNumberVE(m.unit_cost)}</td><td className="p-2">{[m.source_document,m.note].filter(Boolean).join(' · ')||'—'}</td></tr>)}
+     {movements.map(m=><tr key={m.id} className="border-t"><td className="p-2 whitespace-nowrap">{m.movement_date}</td><td className="p-2">{movementLabel(m)}</td><td className="p-2 text-right">{signed(m)>0?formatUnitsVE(m.quantity):'—'}</td><td className="p-2 text-right">{signed(m)<0?formatUnitsVE(m.quantity):'—'}</td><td className="p-2 text-right">{formatNumberVE(m.unit_cost)}</td><td className="p-2">{m.note||'—'}</td></tr>)}
      {!baseline&&movements.length===0&&<tr><td colSpan={6} className="p-6 text-center text-slate-500">Sin movimientos registrados.</td></tr>}
     </tbody></table></div>
    </section>
