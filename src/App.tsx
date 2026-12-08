@@ -502,14 +502,14 @@ export default function App() {
 
   const handleQuickDispatch = async (item: DispatchLineRequest) => {
     if (!window.planillaDesktop) throw new Error('Backend SQLite local no disponible.');
-    const typeBySection: Record<string, 'opening'|'receipt'|'sale'|'consumption'|'withdrawal'|'adjustment_in'|'adjustment_out'> = {existenciaInicial:'opening',entradas:item.operationKind==='adjustment_in'?'adjustment_in':'receipt',salidas:item.operationKind==='adjustment_out'?'adjustment_out':'sale',autoconsumo:'consumption',retiros:'withdrawal'};
+    const typeBySection: Record<string, 'opening'|'receipt'|'sale'|'consumption'|'withdrawal'|'adjustment_in'|'adjustment_out'> = {existenciaInicial:'opening',entradas:item.operationKind==='adjustment_in'?'adjustment_in':'receipt',salidas:item.operationKind==='adjustment_out'?'adjustment_out':item.operationKind==='shrinkage'?'sale':'sale',autoconsumo:'consumption',retiros:'withdrawal'};
     const type=typeBySection[item.section];
     if(!type) throw new Error('Tipo de movimiento no permitido.');
     const operationId=item.operationId||(typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():`planilla-${Date.now()}`);
     const periodStart=doc.header.periodoDesde.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
     const movementDate=item.section==='entradas'&&item.purchaseRateDate?item.purchaseRateDate:(periodStart?periodStart[3]+'-'+periodStart[2]+'-'+periodStart[1]:localDateISO());
     const nextDraft:PlanillaDocument={...doc,updatedAt:new Date().toISOString(),rows:applyDispatchToRows(doc.rows,[item],{mergeByProduct:true,autoCalculateFinal:autoCalculate,costBasis,products})};
-    const purchaseNote=type==='receipt'&&item.purchaseUsd!==undefined?`Compra en USD: ${item.purchaseUsd}; tasa aplicada Bs/USD: ${item.purchaseRate}; fecha de tasa: ${item.purchaseRateDate}; equivalente registrado: Bs ${item.unitCost}`:type==='receipt'?`Compra en Bs: precio unitario registrado Bs ${item.unitCost}`:type==='opening'?'Existencia inicial':String(item.reason||'').trim();
+    const purchaseNote=type==='receipt'&&item.purchaseUsd!==undefined?`${String(item.reason||'').trim()} · Compra en USD: ${item.purchaseUsd}; tasa aplicada Bs/USD: ${item.purchaseRate}; fecha de tasa: ${item.purchaseRateDate}; equivalente registrado: Bs ${item.unitCost}`:type==='receipt'?`${String(item.reason||'').trim()} · Compra en Bs: precio unitario registrado Bs ${item.unitCost}`:type==='opening'?`Existencia inicial · ${String(item.reason||'').trim()}`:String(item.reason||'').trim();
     const result=await runLocalDbOperation(['inventory','draft'],()=>window.planillaDesktop!.inventoryApplyPlanillaMovement({operationId,productId:item.product.id,date:movementDate,type,operationKind:item.operationKind,quantity:item.quantity,unitCost:item.unitCost,note:purchaseNote,...(type==='receipt'&&item.purchaseUsd!==undefined?{purchaseUsd:item.purchaseUsd,purchaseRate:item.purchaseRate,purchaseRateDate:item.purchaseRateDate}:{}),draft:nextDraft}));
     if(!result.saved||!result.draft) throw new Error('No se pudo guardar el movimiento y la planilla en SQLite.');
     setProducts(result.inventory);
