@@ -470,6 +470,36 @@ function registerDataIpc(options = {}) {
       const required = ['app_users','app_state','planilla_documents','inventory_products','sessions','inventory_ledger_baselines','inventory_ledger_movements','inventory_operations'];
       const missing = required.filter(name => !tables.has(name));
       if (missing.length) throw new Error('El archivo no corresponde a una copia compatible de Planilla Art.177. Faltan tablas: ' + missing.join(', '));
+      // Validate the schema before touching the live database. Older/incomplete SQLite
+      // files may contain table names but lack columns required by this app version.
+      const requiredColumns = {
+        app_users: ['id','username','password_hash','created_at'],
+        app_state: ['key','value'],
+        planilla_documents: ['id','payload','updated_at'],
+        inventory_products: ['id','payload','updated_at'],
+        sessions: ['token_hash','user_id','expires_at'],
+        inventory_ledger_baselines: ['product_id','product_code','product_description','start_date','opening_quantity','unit_cost','note','created_at','updated_at'],
+        inventory_ledger_movements: ['id','product_id','movement_date','movement_type','quantity','unit_cost','note','source_document','created_at'],
+        inventory_operations: ['id','product_id','operation_type']
+      };
+      const schemaErrors = [];
+      for (const [table, expectedColumns] of Object.entries(requiredColumns)) {
+        const actualColumns = new Set(candidate.prepare('PRAGMA table_info(' + table + ')').all().map(column => column.name));
+        const absent = expectedColumns.filter(column => !actualColumns.has(column));
+        if (absent.length) schemaErrors.push(table + ': ' + absent.join(', '));
+      }
+      if (schemaErrors.length) throw new Error('El respaldo no es compatible con esta versión de Planilla Art.177. Faltan columnas: ' + schemaErrors.join('; '));
+      // Check stored JSON payloads too, so a structurally valid but malformed backup
+      // is rejected before creating the pre-restore snapshot or swapping files.
+      for (const table of ['app_state','planilla_documents','inventory_products']) {
+        const rows = candidate.prepare('SELECT value FROM app_state').all();
+        if (table === 'app_state') {
+          for (const row of rows) { try { JSON.parse(row.value); } catch { throw new Error('El respaldo contiene datos de estado dañados y no puede restaurarse.'); } }
+        } else {
+          const payloadRows = candidate.prepare('SELECT payload FROM ' + table).all();
+          for (const row of payloadRows) { try { JSON.parse(row.payload); } catch { throw new Error('El respaldo contiene registros dañados en ' + table + ' y no puede restaurarse.'); } }
+        }
+      }
       candidate.close();
       candidate = null;
       const backupDir = path.join(dataDir, 'backups');
