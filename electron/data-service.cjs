@@ -477,13 +477,53 @@ function registerDataIpc(options = {}) {
       const beforePath = path.join(backupDir, 'Planilla-Art177-pre-restauracion-' + new Date().toISOString().replace(/[:.]/g,'-') + '.sqlite3');
       sqlite.exec("VACUUM INTO '" + beforePath.replace(/'/g,"''") + "'");
       checkpoint();
+      // Prepare and verify the replacement before closing the live database.
+      const replacementPath = dbPath + '.restore-new';
+      const rollbackPath = dbPath + '.restore-rollback';
+      fs.copyFileSync(stagingPath, replacementPath);
+      let replacement;
+      try {
+        replacement = new DatabaseSync(replacementPath, { readOnly: true });
+        const replacementCheck = replacement.prepare('PRAGMA integrity_check').all();
+        if (!replacementCheck.length || replacementCheck.some(row => row.integrity_check !== 'ok')) {
+          throw new Error('La copia preparada para restauración no superó la integridad SQLite.');
+        }
+      } finally {
+        try { replacement?.close(); } catch {}
+      }
+      try { fs.unlinkSync(rollbackPath); } catch (error) { if (error?.code !== 'ENOENT') throw error; }
       sqlite.close();
-      fs.copyFileSync(stagingPath, dbPath);
-      for (const suffix of ['-wal','-shm']) { try { fs.unlinkSync(dbPath + suffix); } catch (error) { if (error?.code !== 'ENOENT') throw error; } }
-      try { fs.unlinkSync(SESSION_FILE); } catch {}
-      sessionToken = null;
-      setTimeout(() => { app.relaunch(); app.exit(0); }, 350);
-      return { restored: true, restarting: true, preRestoreBackup: beforePath };
+      let previousMoved = false;
+      let replacementInstalled = false;
+      try {
+        fs.renameSync(dbPath, rollbackPath);
+        previousMoved = true;
+        fs.renameSync(replacementPath, dbPath);
+        replacementInstalled = true;
+        for (const suffix of ['-wal','-shm']) {
+          try { fs.unlinkSync(dbPath + suffix); } catch (error) { if (error?.code !== 'ENOENT') throw error; }
+        }
+        try { fs.unlinkSync(SESSION_FILE); } catch {}
+        sessionToken = null;
+        setTimeout(() => { app.relaunch(); app.exit(0); }, 350);
+        return { restored: true, restarting: true, preRestoreBackup: beforePath };
+      } catch (installError) {
+        // Restore the prior DB file if any step after closing SQLite fails.
+        try {
+          if (replacementInstalled) fs.unlinkSync(dbPath);
+          if (previousMoved && fs.existsSync(rollbackPath)) fs.renameSync(rollbackPath, dbPath);
+          for (const suffix of ['-wal','-shm']) {
+            try { fs.unlinkSync(dbPath + suffix); } catch {}
+          }
+        } catch (rollbackError) {
+          console.error('[restore-rollback]', rollbackError);
+        }
+        // The module's SQLite handle is closed; restart so local-db reopens whichever DB was recovered.
+        setTimeout(() => { app.relaunch(); app.exit(1); }, 350);
+        throw new Error('Falló la instalación del respaldo. Se intentó recuperar la base anterior y la aplicación se reiniciará. Detalle: ' + installError.message);
+      } finally {
+        try { fs.unlinkSync(replacementPath); } catch {}
+      }
     } catch (error) {
       try { candidate?.close(); } catch {}
       throw error;
