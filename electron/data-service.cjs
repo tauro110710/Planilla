@@ -14,6 +14,26 @@ const LOGIN_LOCK = 15 * 60 * 1000;
 const LOGIN_LIMIT = 5;
 const loginFailures = new Map();
 let sessionToken = null;
+let autoBackupTimer = null;
+function createAutomaticBackup() {
+  try {
+    const checks=integrity();
+    if(!checks.length||checks.some(row=>row.integrity_check!=='ok')) throw new Error('SQLite integrity check failed; automatic backup skipped.');
+    const backupDir=path.join(dataDir,'backups');
+    fs.mkdirSync(backupDir,{recursive:true});
+    const stamp=new Date().toISOString().replace(/[:.]/g,'-');
+    const target=path.join(backupDir,'Planilla-Art177-auto-'+stamp+'.sqlite3');
+    sqlite.exec("VACUUM INTO '"+target.replace(/'/g,"''")+"'");
+    const backups=fs.readdirSync(backupDir).filter(name=>name.startsWith('Planilla-Art177-auto-')&&name.endsWith('.sqlite3')).sort();
+    for(const old of backups.slice(0,Math.max(0,backups.length-20))) fs.unlinkSync(path.join(backupDir,old));
+    return target;
+  } catch(error) { console.error('[automatic-backup]',error); return null; }
+}
+function startAutomaticBackups() {
+  if(autoBackupTimer) return;
+  autoBackupTimer=setInterval(createAutomaticBackup,10*60*1000);
+  autoBackupTimer.unref?.();
+}
 let licensing = null;
 let safeStorage = null;
 
@@ -87,6 +107,7 @@ function saveState(key, value) {
   statements.saveState.run(key, JSON.stringify(value ?? null));
 }
 function registerDataIpc(options = {}) {
+  startAutomaticBackups();
   licensing = options.licensing;
   const getMainWindow = options.getMainWindow || (() => null);
   function assertTrusted(event) {
@@ -463,5 +484,5 @@ function recordFailure(username, now) {
   if(state.count>=LOGIN_LIMIT) state.lockedUntil=now+LOGIN_LOCK;
   loginFailures.set(key,state);
 }
-function shutdownDataService() { try { checkpoint(); sqlite.close(); } catch {} }
+function shutdownDataService() { try { if(autoBackupTimer) clearInterval(autoBackupTimer); createAutomaticBackup(); checkpoint(); sqlite.close(); } catch(error) { console.error('[data-shutdown]',error); } }
 module.exports = { registerDataIpc, checkLicense, trialStart, shutdownDataService };
