@@ -1,5 +1,6 @@
 'use strict';
 const { app, ipcMain, dialog } = require('electron');
+const { DatabaseSync } = require('node:sqlite');
 const { promisify } = require('node:util');
 const { scrypt: scryptCallback, randomBytes, createHash, timingSafeEqual } = require('node:crypto');
 const fs = require('node:fs');
@@ -14,6 +15,26 @@ const LOGIN_LOCK = 15 * 60 * 1000;
 const LOGIN_LIMIT = 5;
 const loginFailures = new Map();
 let sessionToken = null;
+let autoBackupTimer = null;
+function createAutomaticBackup() {
+  try {
+    const checks=integrity();
+    if(!checks.length||checks.some(row=>row.integrity_check!=='ok')) throw new Error('SQLite integrity check failed; automatic backup skipped.');
+    const backupDir=path.join(dataDir,'backups');
+    fs.mkdirSync(backupDir,{recursive:true});
+    const stamp=new Date().toISOString().replace(/[:.]/g,'-');
+    const target=path.join(backupDir,'Planilla-Art177-auto-'+stamp+'.sqlite3');
+    sqlite.exec("VACUUM INTO '"+target.replace(/'/g,"''")+"'");
+    const backups=fs.readdirSync(backupDir).filter(name=>name.startsWith('Planilla-Art177-auto-')&&name.endsWith('.sqlite3')).sort();
+    for(const old of backups.slice(0,Math.max(0,backups.length-20))) fs.unlinkSync(path.join(backupDir,old));
+    return target;
+  } catch(error) { console.error('[automatic-backup]',error); return null; }
+}
+function startAutomaticBackups() {
+  if(autoBackupTimer) return;
+  autoBackupTimer=setInterval(createAutomaticBackup,10*60*1000);
+  autoBackupTimer.unref?.();
+}
 let licensing = null;
 let safeStorage = null;
 
@@ -87,6 +108,7 @@ function saveState(key, value) {
   statements.saveState.run(key, JSON.stringify(value ?? null));
 }
 function registerDataIpc(options = {}) {
+  startAutomaticBackups();
   licensing = options.licensing;
   const getMainWindow = options.getMainWindow || (() => null);
   function assertTrusted(event) {
@@ -167,11 +189,11 @@ function registerDataIpc(options = {}) {
   ipcMain.handle('inventory:apply-planilla-movement', (event, input) => {
     assertTrusted(event); assertDataAccess();
     const id=String(input?.operationId||'').trim(), productId=String(input?.productId||'').trim();
-    const date=String(input?.date||''), type=String(input?.type||''), note=String(input?.note||'').trim();
+    const date=String(input?.date||''), type=String(input?.type||''), operationKind=String(input?.operationKind||''), note=String(input?.note||'').trim();
     const quantity=Number(input?.quantity), unitCost=Number(input?.unitCost);
     const hasUsdPurchase=input?.purchaseUsd!==undefined||input?.purchaseRate!==undefined||input?.purchaseRateDate!==undefined;
     const purchaseUsd=hasUsdPurchase?Number(input?.purchaseUsd):null, purchaseRate=hasUsdPurchase?Number(input?.purchaseRate):null, purchaseRateDate=hasUsdPurchase?String(input?.purchaseRateDate||''):'';
-    if(!id||!productId||!isValidIsoDate(date)||date>localDateString()||!['opening','receipt','sale','consumption','withdrawal'].includes(type)||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(unitCost)||unitCost<0) throw new Error('Movimiento inválido. Verifique fecha, tipo, cantidad y costo.');
+    if(!id||!productId||!isValidIsoDate(date)||date>localDateString()||!['opening','receipt','sale','consumption','withdrawal','adjustment_in','adjustment_out'].includes(type)||!operationKind||note.length<3||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(unitCost)||unitCost<0) throw new Error('Movimiento inválido. Verifique fecha, tipo, cantidad y costo.');
     if(hasUsdPurchase){
       if(type!=='receipt'||!Number.isFinite(purchaseUsd)||purchaseUsd<=0||!Number.isFinite(purchaseRate)||purchaseRate<=0||!isValidIsoDate(purchaseRateDate)||purchaseRateDate>localDateString()||purchaseRateDate!==date) throw new Error('La compra en USD requiere precio USD, tasa Bs/USD y fecha válida de aplicación coincidente con la fecha de compra.');
       const expectedBs=Math.round((purchaseUsd*purchaseRate+Number.EPSILON)*100)/100;
@@ -201,7 +223,8 @@ function registerDataIpc(options = {}) {
       } else {
         if(!baseline) throw new Error('Registre primero la existencia inicial desde Planilla Oficial.');
         if(date<baseline.start_date) throw new Error('La fecha no puede ser anterior a la existencia inicial.');
-        const outgoing=type!=='receipt';
+        const incoming=['receipt','adjustment_in'].includes(type);
+        const outgoing=!incoming;
         const stock=Number(product.stock||0);
         if(outgoing&&stock+0.00001<quantity) throw new Error('Stock insuficiente. Disponible: '+stock+'. No se permiten existencias negativas.');
         const delta=outgoing?-quantity:quantity;
@@ -243,7 +266,7 @@ function registerDataIpc(options = {}) {
           costoUnit=unitCost;
         }
         updated={...product,stock:Math.round((stock+delta+Number.EPSILON)*100)/100,costoUnit,cpp,entradas,updatedAt:new Date().toISOString()};
-        sqlite.prepare('INSERT INTO inventory_ledger_movements(id,product_id,movement_date,movement_type,quantity,unit_cost,note,source_document) VALUES(?,?,?,?,?,?,?,?)').run(id,productId,date,type,quantity,unitCost,note,'Planilla Oficial');
+        sqlite.prepare('INSERT INTO inventory_ledger_movements(id,product_id,movement_date,movement_type,quantity,unit_cost,note,source_document) VALUES(?,?,?,?,?,?,?,?)').run(id,productId,date,type,quantity,unitCost,note,operationKind);
       }
       inventory[index]=updated;
       let savedDraft=input?.draft&&typeof input.draft==='object'?JSON.parse(JSON.stringify(input.draft)):null;
@@ -258,7 +281,7 @@ function registerDataIpc(options = {}) {
       }
       statements.saveState.run('inventory',JSON.stringify(inventory));
       if(savedDraft) statements.saveState.run('draft',JSON.stringify(savedDraft));
-      sqlite.prepare('INSERT INTO inventory_operations(id,product_id,operation_type) VALUES(?,?,?)').run(id,productId,type);
+      sqlite.prepare('INSERT INTO inventory_operations(id,product_id,operation_type) VALUES(?,?,?)').run(id,productId,operationKind);
       return {saved:true,duplicate:false,inventory,draft:savedDraft};
     });
   });
@@ -428,6 +451,86 @@ function registerDataIpc(options = {}) {
     setTimeout(() => { app.relaunch(); app.exit(0); }, 350);
     return { success: true, restarting: true, licensePreserved: true };
   });
+
+  ipcMain.handle('data:restore', async (event) => {
+    assertTrusted(event);
+    assertSession();
+    const picked = await dialog.showOpenDialog({ title: 'Seleccionar respaldo de Planilla Art.177', properties: ['openFile'], filters: [{ name: 'SQLite Database', extensions: ['sqlite3','db'] }] });
+    if (picked.canceled || !picked.filePaths?.[0]) return { canceled: true };
+    const sourcePath = path.resolve(picked.filePaths[0]);
+    if (sourcePath === path.resolve(dbPath) || sourcePath === path.resolve(dbPath + '-wal') || sourcePath === path.resolve(dbPath + '-shm')) throw new Error('Seleccione un archivo de respaldo externo, no la base activa.');
+    const stagingPath = path.join(dataDir, 'restore-validation-' + randomBytes(8).toString('hex') + '.sqlite3');
+    let candidate;
+    try {
+      fs.copyFileSync(sourcePath, stagingPath);
+      candidate = new DatabaseSync(stagingPath, { readOnly: true });
+      const check = candidate.prepare('PRAGMA integrity_check').all();
+      if (!check.length || check.some(row => row.integrity_check !== 'ok')) throw new Error('El respaldo seleccionado tiene errores de integridad SQLite.');
+      const tables = new Set(candidate.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(row => row.name));
+      const required = ['app_users','app_state','planilla_documents','inventory_products','sessions','inventory_ledger_baselines','inventory_ledger_movements','inventory_operations'];
+      const missing = required.filter(name => !tables.has(name));
+      if (missing.length) throw new Error('El archivo no corresponde a una copia compatible de Planilla Art.177. Faltan tablas: ' + missing.join(', '));
+      candidate.close();
+      candidate = null;
+      const backupDir = path.join(dataDir, 'backups');
+      fs.mkdirSync(backupDir, { recursive: true });
+      const beforePath = path.join(backupDir, 'Planilla-Art177-pre-restauracion-' + new Date().toISOString().replace(/[:.]/g,'-') + '.sqlite3');
+      sqlite.exec("VACUUM INTO '" + beforePath.replace(/'/g,"''") + "'");
+      checkpoint();
+      // Prepare and verify the replacement before closing the live database.
+      const replacementPath = dbPath + '.restore-new';
+      const rollbackPath = dbPath + '.restore-rollback';
+      fs.copyFileSync(stagingPath, replacementPath);
+      let replacement;
+      try {
+        replacement = new DatabaseSync(replacementPath, { readOnly: true });
+        const replacementCheck = replacement.prepare('PRAGMA integrity_check').all();
+        if (!replacementCheck.length || replacementCheck.some(row => row.integrity_check !== 'ok')) {
+          throw new Error('La copia preparada para restauración no superó la integridad SQLite.');
+        }
+      } finally {
+        try { replacement?.close(); } catch {}
+      }
+      try { fs.unlinkSync(rollbackPath); } catch (error) { if (error?.code !== 'ENOENT') throw error; }
+      sqlite.close();
+      let previousMoved = false;
+      let replacementInstalled = false;
+      try {
+        fs.renameSync(dbPath, rollbackPath);
+        previousMoved = true;
+        fs.renameSync(replacementPath, dbPath);
+        replacementInstalled = true;
+        for (const suffix of ['-wal','-shm']) {
+          try { fs.unlinkSync(dbPath + suffix); } catch (error) { if (error?.code !== 'ENOENT') throw error; }
+        }
+        try { fs.unlinkSync(SESSION_FILE); } catch {}
+        sessionToken = null;
+        setTimeout(() => { app.relaunch(); app.exit(0); }, 350);
+        return { restored: true, restarting: true, preRestoreBackup: beforePath };
+      } catch (installError) {
+        // Restore the prior DB file if any step after closing SQLite fails.
+        try {
+          if (replacementInstalled) fs.unlinkSync(dbPath);
+          if (previousMoved && fs.existsSync(rollbackPath)) fs.renameSync(rollbackPath, dbPath);
+          for (const suffix of ['-wal','-shm']) {
+            try { fs.unlinkSync(dbPath + suffix); } catch {}
+          }
+        } catch (rollbackError) {
+          console.error('[restore-rollback]', rollbackError);
+        }
+        // The module's SQLite handle is closed; restart so local-db reopens whichever DB was recovered.
+        setTimeout(() => { app.relaunch(); app.exit(1); }, 350);
+        throw new Error('Falló la instalación del respaldo. Se intentó recuperar la base anterior y la aplicación se reiniciará. Detalle: ' + installError.message);
+      } finally {
+        try { fs.unlinkSync(replacementPath); } catch {}
+      }
+    } catch (error) {
+      try { candidate?.close(); } catch {}
+      throw error;
+    } finally {
+      try { fs.unlinkSync(stagingPath); } catch {}
+    }
+  });
   ipcMain.handle('data:backup', async (event) => {
     assertTrusted(event);
     assertSession();
@@ -462,5 +565,5 @@ function recordFailure(username, now) {
   if(state.count>=LOGIN_LIMIT) state.lockedUntil=now+LOGIN_LOCK;
   loginFailures.set(key,state);
 }
-function shutdownDataService() { try { checkpoint(); sqlite.close(); } catch {} }
+function shutdownDataService() { try { if(autoBackupTimer) clearInterval(autoBackupTimer); createAutomaticBackup(); checkpoint(); sqlite.close(); } catch(error) { console.error('[data-shutdown]',error); } }
 module.exports = { registerDataIpc, checkLicense, trialStart, shutdownDataService };

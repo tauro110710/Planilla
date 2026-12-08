@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, Search, Package } from 'lucide-react';
-import { CostBasis, InventoryProduct, PLANILLA_SECTION_OPTIONS, PlanillaSectionKey } from '../types/planilla';
+import { CostBasis, InventoryProduct, PlanillaSectionKey } from '../types/planilla';
 import { formatNumberVE, formatUnitsVE, parseFlexibleNumber, round2 } from '../utils/calculations';
 import { DispatchLineRequest, getProductCostByBasis } from '../utils/inventoryDispatch';
 
@@ -10,7 +10,7 @@ interface Props {
   onQuickDispatch: (item: DispatchLineRequest) => Promise<void>;
   onOpenInventoryModule: () => void;
 }
-const allowedSections = PLANILLA_SECTION_OPTIONS.filter(x => x.key !== 'inventarioFinal');
+const operationOptions: Array<{ value: string; label: string; section: PlanillaSectionKey }> = [{value:'opening',label:'Existencia inicial',section:'existenciaInicial'},{value:'purchase',label:'Compra del proveedor',section:'entradas'},{value:'return',label:'Devolución de mercancía',section:'entradas'},{value:'supplier_delivery',label:'Nota de entrega del proveedor',section:'entradas'},{value:'sale',label:'Venta',section:'salidas'},{value:'consumption',label:'Autoconsumo',section:'autoconsumo'},{value:'donation',label:'Donación',section:'retiros'},{value:'collaboration',label:'Colaboración',section:'retiros'},{value:'withdrawal',label:'Retiro',section:'retiros'},{value:'shrinkage',label:'Merma',section:'salidas'},{value:'loss',label:'Pérdida',section:'retiros'},{value:'theft',label:'Robo',section:'retiros'},{value:'adjustment_in',label:'Ajuste positivo (+)',section:'entradas'},{value:'adjustment_out',label:'Ajuste negativo (-)',section:'salidas'}];
 const outgoing = (section: PlanillaSectionKey) => ['salidas', 'autoconsumo', 'retiros'].includes(section);
 const todayISO = () => {
   const date = new Date();
@@ -22,7 +22,9 @@ export const QuickPosDispatchBar: React.FC<Props> = ({ products, costBasis, onQu
   const savingRef = useRef(false);
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState('');
+  const [operationKind, setOperationKind] = useState('sale');
   const [section, setSection] = useState<PlanillaSectionKey>('salidas');
+  const [reason, setReason] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [purchaseCost, setPurchaseCost] = useState('');
   const [purchaseUsd, setPurchaseUsd] = useState('');
@@ -59,7 +61,7 @@ export const QuickPosDispatchBar: React.FC<Props> = ({ products, costBasis, onQu
   const parsedRateDate = new Date(purchaseRateDate + 'T00:00:00.000Z');
   const rateDateValid = /^\d{4}-\d{2}-\d{2}$/.test(purchaseRateDate) && purchaseRateDate <= todayISO() &&
     Number.isFinite(parsedRateDate.getTime()) && parsedRateDate.toISOString().slice(0, 10) === purchaseRateDate;
-  const canSubmit = !!selected && qty > 0 && cost !== null && cost >= 0 &&
+  const canSubmit = !!selected && reason.trim().length >= 3 && qty > 0 && cost !== null && cost >= 0 &&
     (section === 'existenciaInicial' || hasOpening) &&
     (!usesUsdPurchase || (usdValue !== null && usdValue > 0 && rateValue !== null && rateValue > 0 && rateDateValid && convertedBs !== null)) &&
     (!outgoing(section) || qty <= selected.stock) &&
@@ -70,6 +72,7 @@ export const QuickPosDispatchBar: React.FC<Props> = ({ products, costBasis, onQu
     if (savingRef.current) return;
     setError('');
     if (!selected) return;
+    if (reason.trim().length < 3) { setError('Indica un motivo concreto de la operación (mínimo 3 caracteres).'); return; }
     if (selected.conversionPendiente || selected.costoMoneda === 'USD') {
       setError('Este producto tiene costo USD pendiente. Conviértelo a bolívares desde Inventario antes de registrarlo.');
       return;
@@ -96,11 +99,14 @@ export const QuickPosDispatchBar: React.FC<Props> = ({ products, costBasis, onQu
         quantity: round2(qty),
         unitCost: round2(cost ?? currentCost),
         operationId: op,
+        operationKind,
+        reason: reason.trim(),
         ...(usesUsdPurchase ? { purchaseUsd: usdValue!, purchaseRate: rateValue!, purchaseRateDate } : {}),
       });
       setOperationId('');
       setQuantity('1');
       setPurchaseCost('');
+      setReason('');
       setPurchaseUsd('');
       setPurchaseRate('');
       setPurchaseRateDate(todayISO());
@@ -127,7 +133,7 @@ export const QuickPosDispatchBar: React.FC<Props> = ({ products, costBasis, onQu
         <Package className="w-4 h-4 text-slate-500" />
         <div><h2 className="text-xs font-bold text-slate-900">Movimiento rápido · Planilla Oficial</h2><p className="text-[11px] text-slate-500">Selecciona el producto y registra aquí la operación. El Kardex conserva el historial.</p></div>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"><div className="sm:col-span-12"><label className="block text-[11px] font-semibold mb-1">Motivo de la operación (obligatorio, se guarda en el Kardex)</label><input value={reason} onChange={e=>{setReason(e.target.value);setOperationId("");setError("");}} maxLength={240} placeholder="Ej. devolución por mercancía defectuosa, merma por vencimiento, ajuste por conteo…" className="w-full px-3 py-2 border rounded text-xs" required /></div>
         <div className="sm:col-span-4 relative">
           <label className="block text-[11px] font-semibold mb-1">Buscar producto</label>
           <div className="relative"><Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><input value={query} onChange={e => { setQuery(e.target.value); setSelectedId(''); setOperationId(''); }} placeholder="Código, nombre o categoría…" className="w-full pl-8 pr-2 py-2 border rounded text-xs" /></div>
@@ -136,7 +142,7 @@ export const QuickPosDispatchBar: React.FC<Props> = ({ products, costBasis, onQu
             {!filtered.length && <p className="p-3 text-xs text-slate-500">Sin coincidencias.</p>}
           </div>}
         </div>
-        <div className="sm:col-span-3"><label className="block text-[11px] font-semibold mb-1">Tipo de movimiento</label><select value={section} onChange={e => { setSection(e.target.value as PlanillaSectionKey); setPurchaseCost(''); setPurchaseUsd(''); setPurchaseRate(''); setPurchaseRateDate(todayISO()); setError(''); setOperationId(''); }} className="w-full px-2 py-2 border rounded text-xs">{allowedSections.map(s => <option key={s.key} value={s.key}>{s.key === 'entradas' ? 'COMPRA' : s.label}</option>)}</select></div>
+        <div className="sm:col-span-3"><label className="block text-[11px] font-semibold mb-1">Tipo de operación</label><select value={operationKind} onChange={e => { const next=operationOptions.find(o => o.value===e.target.value); setOperationKind(e.target.value); if(next) setSection(next.section); setPurchaseCost(''); setPurchaseUsd(''); setPurchaseRate(''); setPurchaseRateDate(todayISO()); setError(''); setOperationId(''); }} className="w-full px-2 py-2 border rounded text-xs">{operationOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></div>
         <div className="sm:col-span-2"><label className="block text-[11px] font-semibold mb-1">Cantidad</label><input value={quantity} onChange={e => { setQuantity(e.target.value); setOperationId(''); }} inputMode="decimal" placeholder="0" className="w-full px-2 py-2 border rounded text-xs text-right" /></div>
         <div className="sm:col-span-3">
           {section === 'existenciaInicial' && hasOpening ? <><label className="block text-[11px] font-semibold mb-1">Costo actual (Bs)</label><div className="px-2 py-2 border rounded bg-slate-50 text-xs text-right font-mono">{formatNumberVE(currentCost)}</div></>

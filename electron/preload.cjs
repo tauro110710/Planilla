@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('planillaDesktop', {
   dataSave: (key, value) => ipcRenderer.invoke('data:save', { key, value }),
   dataIntegrity: () => ipcRenderer.invoke('data:integrity'),
   dataBackup: () => ipcRenderer.invoke('data:backup'),
+  dataRestore: () => ipcRenderer.invoke('data:restore'),
   dataFactoryReset: () => ipcRenderer.invoke('data:factory-reset'),
   inventoryConvertUsdCosts: (payload) => ipcRenderer.invoke('inventory:convert-usd-costs', payload),
   inventoryBulkOpening: (payload) => ipcRenderer.invoke('inventory:bulk-opening', payload),

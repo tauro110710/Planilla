@@ -23,6 +23,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [rif, setRif] = useState(settings.rif);
   const [savedBanner, setSavedBanner] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false);
+  const [restoreBusy, setRestoreBusy] = useState(false);
   const [backupError, setBackupError] = useState<string | null>(null);
   const [integrityBusy, setIntegrityBusy] = useState(false);
   const [integrityResult, setIntegrityResult] = useState<{ok: boolean; message: string; checkedAt?: string} | null>(null);
@@ -238,6 +239,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           >
             <Download className="w-3.5 h-3.5" />
             <span>{backupBusy ? 'Generando respaldo…' : 'Descargar copia SQLite'}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={restoreBusy}
+            onClick={async () => {
+              if (!window.confirm('Restaurar reemplazará los datos actuales con el respaldo seleccionado. Se creará primero una copia de seguridad del estado actual y la aplicación se reiniciará. ¿Desea continuar?')) return;
+              setRestoreBusy(true);
+              setBackupError(null);
+              try {
+                const result = await window.planillaDesktop?.dataRestore();
+                if (!result) throw new Error('Backend local integrado no disponible.');
+                if (result.canceled) setBackupError('Restauración cancelada.');
+                else if (!result.restored || !result.restarting) throw new Error('SQLite no confirmó la restauración y reinicio.');
+              } catch (error) {
+                setRestoreBusy(false);
+                setBackupError(error instanceof Error ? error.message : 'No se pudo restaurar el respaldo.');
+              }
+            }}
+            className="inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-md hover:bg-slate-50 disabled:opacity-50"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>{restoreBusy ? 'Validando y restaurando…' : 'Restaurar desde respaldo SQLite'}</span>
           </button>
         </div>
 
