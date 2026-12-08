@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, Search, Package } from 'lucide-react';
-import { CostBasis, InventoryProduct, PLANILLA_SECTION_OPTIONS, PlanillaSectionKey } from '../types/planilla';
+import { CostBasis, InventoryProduct, PlanillaSectionKey } from '../types/planilla';
 import { formatNumberVE, formatUnitsVE, parseFlexibleNumber, round2 } from '../utils/calculations';
 import { DispatchLineRequest, getProductCostByBasis } from '../utils/inventoryDispatch';
 
