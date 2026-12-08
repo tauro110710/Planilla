@@ -62,10 +62,15 @@ async function downloadAsset(asset, target) {
   const length = Number(response.headers.get('content-length') || 0);
   if (length > MAX_INSTALLER_BYTES) throw new Error('El instalador excede el tamaño permitido.');
   const temporary = target + '.part';
-  let received = 0;
+  let received = 0, lastProgressLog = 0;
   const limiter = new Transform({ transform(chunk, encoding, callback) {
     received += chunk.length;
     if (received > MAX_INSTALLER_BYTES) return callback(new Error('El instalador excede el tamaño permitido.'));
+    if (received - lastProgressLog >= 10 * 1024 * 1024) {
+      lastProgressLog = received;
+      const percent = asset.size ? Math.min(99, Math.round(received * 100 / asset.size)) + '%' : Math.round(received / (1024 * 1024)) + ' MB';
+      logUpdater('Progreso de descarga ' + asset.name + ': ' + percent + ' (' + received + ' bytes).');
+    }
     callback(null, chunk);
   }});
   try {
