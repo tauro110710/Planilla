@@ -20,6 +20,8 @@ export interface DispatchLineRequest {
   quantity: number;
   unitCost: number;
   operationId?: string;
+  operationKind?: string;
+  reason?: string;
   purchaseUsd?: number;
   purchaseRate?: number;
   purchaseRateDate?: string;
