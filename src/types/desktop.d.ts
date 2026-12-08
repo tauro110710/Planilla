@@ -15,6 +15,7 @@ declare global {
       dataSave: (key: string, value: unknown) => Promise<{ saved: boolean }>;
       dataIntegrity: () => Promise<{ ok: boolean; checkedAt: string; message: string }>;
       dataBackup: () => Promise<{ saved?: boolean; canceled?: boolean; filePath?: string }>;
+      dataRestore: () => Promise<{ restored?: boolean; restarting?: boolean; canceled?: boolean; preRestoreBackup?: string }>;
       dataFactoryReset: () => Promise<{ success: boolean; restarting: boolean; licensePreserved: boolean }>;
       inventoryDeleteProduct: (productId: string) => Promise<{ deleted: boolean; inventory: import('./planilla').InventoryProduct[] }>;
       inventoryConvertUsdCosts: (payload: { items: Array<{ productId: string; rate: number; date: string }> }) => Promise<{ saved: boolean; convertedCount: number; inventory: import('./planilla').InventoryProduct[]; productIds: string[] }>;
