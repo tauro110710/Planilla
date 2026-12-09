@@ -491,13 +491,14 @@ function registerDataIpc(options = {}) {
       if (schemaErrors.length) throw new Error('El respaldo no es compatible con esta versión de Planilla Art.177. Faltan columnas: ' + schemaErrors.join('; '));
       // Check stored JSON payloads too, so a structurally valid but malformed backup
       // is rejected before creating the pre-restore snapshot or swapping files.
-      for (const table of ['app_state','planilla_documents','inventory_products']) {
-        const rows = candidate.prepare('SELECT value FROM app_state').all();
-        if (table === 'app_state') {
-          for (const row of rows) { try { JSON.parse(row.value); } catch { throw new Error('El respaldo contiene datos de estado dañados y no puede restaurarse.'); } }
-        } else {
-          const payloadRows = candidate.prepare('SELECT payload FROM ' + table).all();
-          for (const row of payloadRows) { try { JSON.parse(row.payload); } catch { throw new Error('El respaldo contiene registros dañados en ' + table + ' y no puede restaurarse.'); } }
+      const stateRows = candidate.prepare('SELECT value FROM app_state').all();
+      for (const row of stateRows) {
+        try { JSON.parse(row.value); } catch { throw new Error('El respaldo contiene datos de estado dañados y no puede restaurarse.'); }
+      }
+      for (const table of ['planilla_documents','inventory_products']) {
+        const payloadRows = candidate.prepare('SELECT payload FROM ' + table).all();
+        for (const row of payloadRows) {
+          try { JSON.parse(row.payload); } catch { throw new Error('El respaldo contiene registros dañados en ' + table + ' y no puede restaurarse.'); }
         }
       }
       candidate.close();
